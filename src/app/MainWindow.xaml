@@ -326,10 +326,10 @@
         <WrapPanel x:Name="OptTheme"/>
         <TextBlock Text="{DynamicResource t.playback}" Style="{StaticResource Heading}"/>
         <TextBlock Text="{DynamicResource t.playback-info}" Style="{StaticResource Note}"/>
-        <TextBlock Text="{DynamicResource t.resolution}" Style="{StaticResource Subheading}"/><WrapPanel x:Name="OptResolution"/>
-        <TextBlock Text="{DynamicResource t.codec}" Style="{StaticResource Subheading}"/><WrapPanel x:Name="OptCodec"/>
-        <TextBlock Text="{DynamicResource t.fps}" Style="{StaticResource Subheading}"/><WrapPanel x:Name="OptFps"/>
-        <TextBlock Text="{DynamicResource t.decoding}" Style="{StaticResource Subheading}"/><WrapPanel x:Name="OptDecoding"/>
+        <TextBlock Text="{DynamicResource t.resolution}" Style="{StaticResource Subheading}"/><WrapPanel x:Name="OptResolution"/><TextBlock Text="{DynamicResource t.resolution-info}" Style="{StaticResource Note}"/>
+        <TextBlock Text="{DynamicResource t.codec}" Style="{StaticResource Subheading}"/><WrapPanel x:Name="OptCodec"/><TextBlock Text="{DynamicResource t.codec-info}" Style="{StaticResource Note}"/>
+        <TextBlock Text="{DynamicResource t.fps}" Style="{StaticResource Subheading}"/><WrapPanel x:Name="OptFps"/><TextBlock Text="{DynamicResource t.fps-info}" Style="{StaticResource Note}"/>
+        <TextBlock Text="{DynamicResource t.decoding}" Style="{StaticResource Subheading}"/><WrapPanel x:Name="OptDecoding"/><TextBlock Text="{DynamicResource t.decoding-info}" Style="{StaticResource Note}"/>
         <TextBlock x:Name="TxtAdapter" Style="{StaticResource Note}"/>
         <Button x:Name="BtnRecommended" Style="{StaticResource ActionButton}" Content="{DynamicResource t.recommended}" HorizontalAlignment="Left" Margin="0,8,0,0"/>
         <StackPanel x:Name="AutostartPanel" Visibility="Collapsed">

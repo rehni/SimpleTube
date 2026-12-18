@@ -126,6 +126,7 @@ namespace SimpleTube
             {
                 var d = new Settings(); var v = Settings.Current;
                 v.resolution = d.resolution; v.fps = d.fps; v.codec = d.codec; v.decoding = d.decoding; v.columns = d.columns;
+                v.autoMaxResolution = 0; v.autoMaxFps = 0; Hardware.Current.Choose();
                 Settings.Save(); ComputeRange(); ShowSettings();
             };
             CreateHideMenu();
@@ -244,16 +245,18 @@ namespace SimpleTube
             while (skeletons.Count > n) skeletons.RemoveAt(skeletons.Count - 1);
             while (skeletons.Count < n) skeletons.Add(new Skeleton());
             searchingShown = n > 0;
-            txtStatus.Text = n > 0 ? T("searching") : updateText;        // a refresh in the background, with enough videos to choose from, is not announced
+            ShowStatus();
         }
         // The launcher writes data\updates\status.txt while it downloads an update, so the user knows something is going on
         string updateText = ""; bool searchingShown;
+        // a refresh in the background, with enough videos to choose from, is not announced
+        void ShowStatus() { txtStatus.Text = searchingShown ? T("searching") : updateText != "" ? updateText : notice; }
         void ShowUpdateStatus()
         {
             string s = "";
             try { string f = Path.Combine(Paths.UpdatesDir, "status.txt"); if (File.Exists(f)) s = File.ReadAllText(f).Trim(); } catch { }
             updateText = s == "downloading" ? T("update-downloading") : s == "ready" ? T("update-ready") : "";
-            if (!searchingShown) txtStatus.Text = updateText;
+            ShowStatus();
             // A downloaded update is used at the next start, but the program is only hidden when closed.
             // So it restarts itself while nobody uses it: hidden, nothing playing, running for a while.
             // Only with a launcher that can do it (it sets SIMPLETUBE_RESTART: the exit code that asks for the restart).
@@ -406,6 +409,7 @@ namespace SimpleTube
         void Play(Tile d)
         {
             if (mpv != null) return;
+            notice = "";
             // the next three videos of the same page follow, a short page is completed with new ones
             var queue = videos.Skip(Math.Max(0, tiles.IndexOf(d))).Take(4).Select(v => v.id).ToList();
             if (queue.Count < 4 && page != "new")
@@ -464,10 +468,13 @@ namespace SimpleTube
             if (CatalogAge() > 1) StartRefresh();
         }
 
-        class Playback { public string Id; public int Position, Duration, Watched; }
+        class Playback { public string Id; public int Position, Duration, Watched, Dropped, Height; public double Fps; }
+        Playback worst;      // the video with the most dropped frames in the last playback
+        static double DropShare(Playback p) { return p == null || p.Watched < 60 || p.Fps <= 0 ? 0 : p.Dropped / (p.Watched * p.Fps); }
         void SavePlayback(Playback p)
         {
             if (p == null) return;
+            if (DropShare(p) > DropShare(worst)) worst = p;
             var z = history[p.Id];
             z.watchedSec += p.Watched;
             if (p.Duration <= 0) return;
@@ -481,7 +488,7 @@ namespace SimpleTube
         void ImportPlayback()
         {
             if (!File.Exists(PlaybackLog)) return;
-            DateTime current = DateTime.Now; int order = 0; Playback p = null;
+            DateTime current = DateTime.Now; int order = 0; Playback p = null; worst = null;
             foreach (var r in File.ReadAllLines(PlaybackLog, Files.Utf8))
             {
                 var c = r.Split('\t');
@@ -503,11 +510,41 @@ namespace SimpleTube
                     int.TryParse(c[2], out p.Position); int.TryParse(c[4], out p.Duration); int.TryParse(c[5], out p.Watched);
                     if (c.Length > 6 && c[6] == "error") Files.Error("mpv: playback error " + p.Id);
                 }
+                else if (p != null && c[0] == "FRAMES" && c.Length > 4 && c[1] == p.Id)
+                {
+                    int.TryParse(c[2], out p.Dropped); double.TryParse(c[3], NumberStyles.Float, CultureInfo.InvariantCulture, out p.Fps); int.TryParse(c[4], out p.Height);
+                }
                 else if (c[0] == "ERROR") Files.Error("mpv: cannot load video " + (c.Length > 1 ? c[1] : ""));
             }
             SavePlayback(p);
             Files.Write(Database.HistoryFile, history);
             File.Delete(PlaybackLog);
+            CheckStutter();
+        }
+
+        // The graphics card says what it can decode, but not whether the whole computer manages it. When more than a tenth of the frames
+        // of a video watched for at least a minute were not shown, the automatic values go one step down: first 30 frames instead of 60,
+        // then a lower resolution (up to 1080p with H.264 again). Values chosen by the user are kept, only advice is shown.
+        public const double StutterShare = 0.1;
+        string notice = "";
+        void CheckStutter()
+        {
+            if (DropShare(worst) <= StutterShare) return;
+            var v = Settings.Current; var h = Hardware.Current;
+            string before = h.Codec + " " + h.Resolution + "p " + h.Fps;
+            // from what really stuttered: a video may have had less than the chosen resolution, or only 30 frames
+            int played = worst.Height > 0 ? Settings.Resolutions.Where(x => x >= 0.9 * worst.Height).DefaultIfEmpty(2160).Min() : h.Resolution;
+            int lower = Settings.Resolutions.Where(x => x < Math.Min(h.Resolution, played)).DefaultIfEmpty(0).Max();
+            if (v.fps == 0 && h.Fps > 30 && worst.Fps > 31) v.autoMaxFps = 30;
+            else if (v.resolution == 0 && lower > 0) v.autoMaxResolution = lower;
+            else
+            {
+                Files.Log("hardware.log", string.Format("Stuttering ({0:P0} of frames dropped, {1}), nothing automatic left to lower", DropShare(worst), worst.Id));
+                notice = T("stutter-manual"); ShowStatus(); return;
+            }
+            Settings.Save(); h.Choose();
+            Files.Log("hardware.log", string.Format("Stuttering ({0:P0} of frames dropped at {1}p, {2}): {3} -> {4} {5}p {6}", DropShare(worst), worst.Height, worst.Id, before, h.Codec, h.Resolution, h.Fps));
+            notice = Language.T("stutter-lowered", h.Resolution + "p, " + h.Fps + " fps"); ShowStatus();
         }
 
         // ---------------- size of items ----------------
@@ -593,7 +630,7 @@ namespace SimpleTube
             Options("OptCodec", v.codec, x => { v.codec = x; Settings.Save(); }, new[] { M("auto", Auto(Hardware.CodecName(h.Codec))) }.Concat(Settings.Codecs.Select(k => M(k, Hardware.CodecName(k)))).ToArray());
             Options("OptFps", v.fps, x => { v.fps = x; Settings.Save(); }, new[] { M(0, Auto(h.Fps.ToString())) }.Concat(Settings.FrameRates.Select(f => M(f, f.ToString()))).ToArray());
             Options("OptDecoding", v.decoding, x => { v.decoding = x; Settings.Save(); }, M("auto", Auto(h.MaxResolution.Count > 0 ? "Direct3D 11" : T("cpu"))), M("d3d11", "Direct3D 11"), M("dxva2", "DXVA2"), M("cpu", T("cpu")));
-            txtAdapter.Text = h.ToString();
+            txtAdapter.Text = h.ToString() + (v.autoMaxResolution > 0 || v.autoMaxFps > 0 ? "\n" + T("stutter-limit") : "");
             ShowAutostart();
         }
         void SetKids(int x)

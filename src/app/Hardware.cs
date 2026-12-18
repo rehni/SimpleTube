@@ -34,6 +34,18 @@ namespace SimpleTube
         int Max(string codec) { int r; return MaxResolution.TryGetValue(codec, out r) ? r : 0; }
         public void Choose()
         {
+            ChooseByComputer();
+            // lower after videos stuttered (MainWindow.CheckStutter); up to 1080p the easiest codec, H.264, is used again
+            var v = Settings.Current;
+            if (v.autoMaxResolution > 0 && Resolution > v.autoMaxResolution)
+            {
+                Resolution = v.autoMaxResolution;
+                if (Codec != "h264" && Resolution <= 1080 && (Max("h264") >= Resolution || MaxResolution.Count == 0)) Codec = "h264";
+            }
+            if (v.autoMaxFps > 0) Fps = Math.Min(Fps, v.autoMaxFps);
+        }
+        void ChooseByComputer()
+        {
             // the lowest resolution that (almost) fills the screen; 768 lines = 720p
             int r = Settings.Resolutions.Where(x => x >= 0.9 * ScreenHeight).DefaultIfEmpty(2160).Min();
             if (r < 720) r = 720;

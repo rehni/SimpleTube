@@ -5,6 +5,7 @@
 --   START     id
 --   POSITION  id position maximum duration watched        (every 30 s, so that nothing is lost when the computer is switched off)
 --   END       id position maximum duration watched reason
+--   FRAMES    id dropped fps height                        (before POSITION and END: frames the computer did not manage to show)
 --   CLOSING
 --   ERROR     address
 
@@ -248,7 +249,14 @@ mp.add_hook('on_load', 5, function()
         start_at[id] = nil
     end
 end)
+local drops_at_start = 0
+local function drops() return (mp.get_property_number('frame-drop-count', 0) or 0) + (mp.get_property_number('decoder-frame-drop-count', 0) or 0) end
+local function log_frames()
+    local fps = mp.get_property_number('container-fps', 0) or 0
+    log_line('FRAMES', cur_id, num(math.max(0, drops() - drops_at_start)), string.format('%.2f', fps), num(mp.get_property_number('height', 0) or 0))
+end
 mp.register_event('file-loaded', function()
+    drops_at_start = drops()
     cur_id = cur_path and cur_path:match('[?&]v=([%w_-]+)')
     duration = mp.get_property_number('duration', 0) or 0
     if cur_id then log_line('START', cur_id) end
@@ -266,11 +274,13 @@ end)
 mp.observe_property('duration', 'number', function(_, v) if v and v > 0 then duration = v end end)
 mp.add_periodic_timer(30, function()
     if cur_id and state == 'playing' and not mp.get_property_bool('pause') then
+        log_frames()
         log_line('POSITION', cur_id, num(pos), num(max_pos), num(duration), num(watched))
     end
 end)
 mp.register_event('end-file', function(ev)
     if cur_id then
+        log_frames()
         log_line('END', cur_id, num(pos), num(max_pos), num(duration), num(watched), ev.reason or '?')
     elseif ev.reason == 'error' then
         log_line('ERROR', tostring(cur_path))

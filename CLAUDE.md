@@ -36,6 +36,9 @@ Slogan: "A lightweight player for YouTube. Not just for kids."
 - The controls of the player (`files\player.lua`) can be seen without a window: `tools\render-player.ps1 -Out picture.jpg [-Volume 0] [-Keys 'DOWN']`.
   Use it after changing their look; mpv windows started for tests take the keyboard from the owner.
 - The slow test computer has a Pentium 987 (2 cores) and Intel HD graphics: hardware decoding of H.264 only, up to 1080p, no usable OpenGL. 720p and 30 fps is chosen there.
+- Automatic playback values come from the driver of the graphics card (`Hardware.cs`). When more than 10 % of frames of a video watched for a minute are dropped
+  (`FRAMES` lines of `player.lua`), `CheckStutter` in `MainWindow.cs` lowers them one step and remembers it in `settings.json` (`autoMaxFps`, `autoMaxResolution`).
+  Test without a video: test mode `stutter`.
 - YouTube marks only a part of the videos as made for kids (about 28 % in a Czech sample). Detection is in `Audience` in `Settings.cs`; it reads an undocumented YouTube answer and can break. Then only words in titles decide.
 - The catalog must be saved continuously: the first version saved it only after the refresh (about 2 minutes) and lost everything when closed earlier.
 - `data\` is never touched by updates.

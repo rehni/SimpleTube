@@ -20,7 +20,7 @@ Made for children, seniors and everyone in between. **Not just for kids.**
 ![No admin rights](https://img.shields.io/badge/admin%20rights-not%20needed-555)
 ![Languages: 20](https://img.shields.io/badge/languages-20-555)
 
-**[⬇ Download](#download)** &nbsp;·&nbsp; **[✨ Why SimpleTube](#why-it-is-simply-better)** &nbsp;·&nbsp; **[🖼️ Screenshots](#screenshots)** &nbsp;·&nbsp; **[🛡️ For parents](#for-parents)** &nbsp;·&nbsp; **[❓ FAQ](#faq)** &nbsp;·&nbsp; **[🛠️ For developers](#for-developers)**
+**[⬇ Download](#download)** &nbsp;·&nbsp; **[✨ Why SimpleTube](#why-it-is-simply-better)** &nbsp;·&nbsp; **[🖼️ Screenshots](#screenshots)** &nbsp;·&nbsp; **[🛡️ For parents](#for-parents)** &nbsp;·&nbsp; **[⚙️ Automatic](#simply-automatic-how-it-picks-the-picture)** &nbsp;·&nbsp; **[❓ FAQ](#faq)** &nbsp;·&nbsp; **[🛠️ For developers](#for-developers)**
 
 <img src="docs/screenshots/home-dark.jpg" alt="SimpleTube: a grid of big video pictures, a menu with New, Continue, Favorites and Watched" width="860">
 
@@ -114,7 +114,7 @@ No browser, no web page, no scripts running in the background. The window opens 
 <td width="50%" valign="top">
 
 **🎞️ Simply the right picture**<br>
-SimpleTube asks the graphics card what it can decode in hardware and picks the resolution, codec and frame rate by it: 720p at 30 fps on an old Pentium, up to 4K on a gaming PC. No stutter, no settings to try out.
+SimpleTube asks the graphics card what it can decode in hardware and picks the resolution, codec and frame rate by it: 720p at 30 fps on an old Pentium, up to 4K on a gaming PC. If videos still stutter, it notices and goes a step down by itself. [How it decides](#simply-automatic-how-it-picks-the-picture)
 
 </td>
 </tr>
@@ -186,6 +186,27 @@ English · Čeština · Slovenčina · Deutsch · Français · Español · Portu
 
 > [!NOTE]
 > YouTube marks only some videos as made for kids, so SimpleTube also reads the titles. It is a strong filter, not a guarantee: for small children, stay nearby.
+
+## Simply automatic: how it picks the picture
+
+Nothing has to be set. On every start SimpleTube asks the **driver of the graphics card** (Direct3D 11 Video) which codecs it decodes in hardware and up to which resolution. Nothing is guessed from the name of the card.
+
+| Setting | Automatic choice |
+|---|---|
+| **Resolution** | The lowest one that fills the screen (at least 720p): a 1366×768 laptop gets 720p, a Full HD screen 1080p. Never more than the card decodes. |
+| **Codec** | **H.264** up to 1080p, because it is the easiest for any computer. Above 1080p **VP9** or **AV1**, only when the card decodes them (YouTube has H.264 only up to 1080p). |
+| **Frame rate** | **60** only with at least 4 processor cores and a card that decodes VP9 or AV1 (about 2016 and newer), otherwise **30**. |
+| **Decoding** | The graphics card through Direct3D 11, then DXVA2, and the processor only when both fail. A video never fails because of it. |
+| **No answer from the card** | Very old cards, remote desktop, virtual machines: H.264 at 30 fps, 720p with 4 or more cores, 480p with fewer. |
+
+**It watches itself.** The card tells what it *can* decode, not whether the whole computer keeps up. So the player counts the frames it did not manage to show.
+When more than **a tenth of the frames** of a video watched for at least a minute are lost, the automatic values go **one step down** and the window says so:
+first 30 frames instead of 60, then a lower resolution (from 1080p down with H.264 again), down to 480p.
+Values chosen by hand are never changed; then the window only advises what to choose. **Restore recommended settings** clears what was learned.
+
+Every choice can be changed in **Settings**, where each option says what it is good for.
+
+<img src="docs/screenshots/settings-playback.jpg" alt="Playback settings: resolution, codec, frame rate and decoding, each with a short explanation" width="860">
 
 ## Download
 

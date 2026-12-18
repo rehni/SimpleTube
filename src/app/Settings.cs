@@ -18,6 +18,7 @@ namespace SimpleTube
         public int columns = 0;                // pictures in a row, 0 = by the screen width
         public int resolution = 0, fps = 0;                // 0 and "auto" = by what the computer can do (Hardware.cs)
         public string codec = "auto", decoding = "auto";
+        public int autoMaxResolution = 0, autoMaxFps = 0;  // lowered automatically when videos stutter (0 = no limit); only "auto" values follow them
         public int format = 1;                             // version of this file, for future conversions
 
         public static readonly int[] Resolutions = { 480, 720, 1080, 1440, 2160 }, FrameRates = { 30, 60 };
@@ -36,6 +37,8 @@ namespace SimpleTube
             if (!FrameRates.Contains(v.fps)) v.fps = 0;
             if (!Codecs.Contains(v.codec)) v.codec = "auto";
             if (!Decodings.Contains(v.decoding)) v.decoding = "auto";
+            if (!Resolutions.Contains(v.autoMaxResolution)) v.autoMaxResolution = 0;
+            if (!FrameRates.Contains(v.autoMaxFps)) v.autoMaxFps = 0;
             Current = v;
         }
         public static void Save() { try { Files.Write(FilePath, Current); } catch (Exception e) { Files.Error("settings: " + e.Message); } }

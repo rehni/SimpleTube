@@ -75,6 +75,23 @@ namespace SimpleTube
                         Win.Close(); await Task.Delay(500); Check("closing only hides", !Win.IsVisible && trayIcon != null, "");
                         Exit(); return;
                     }
+                    else if (co == "stutter")
+                    {
+                        // a playback with a quarter of the frames dropped lowers the automatic values one step, a smooth one does not
+                        var h = Hardware.Current; string start = h.Codec + " " + h.Resolution + "p " + h.Fps;
+                        Action<int> play = dropped => File.WriteAllText(PlaybackLog, "START\ttest1\nFRAMES\ttest1\t" + dropped + "\t" + (h.Fps > 30 ? "60.00" : "30.00") + "\t" + h.Resolution + "\nEND\ttest1\t100\t100\t500\t100\tquit\n");
+                        play(30); ImportPlayback(); Check("smooth video changes nothing", Settings.Current.autoMaxResolution == 0 && Settings.Current.autoMaxFps == 0 && notice == "", start);
+                        for (int i = 1; i <= 3; i++)
+                        {
+                            play(h.Fps > 30 ? 1500 : 750); ImportPlayback();
+                            L("stutter " + i + ": " + h.Codec + " " + h.Resolution + "p " + h.Fps + ", limits " + Settings.Current.autoMaxResolution + "p " + Settings.Current.autoMaxFps + "; " + txtStatus.Text);
+                        }
+                        Check("stutter lowers", h.Resolution < 1440 || h.Fps == 30, "");
+                        Element<RadioButton>("MenuSettings").IsChecked = true; Show("settingsPage"); settingsPage.ScrollToVerticalOffset(700); Screenshot("window-stutter");
+                        Element<Button>("BtnRecommended").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                        Check("recommended removes the limits", Settings.Current.autoMaxResolution == 0 && Settings.Current.autoMaxFps == 0 && h.Codec + " " + h.Resolution + "p " + h.Fps == start, h.Codec + " " + h.Resolution + "p " + h.Fps);
+                        history.Remove("test1"); Files.Write(Database.HistoryFile, history);
+                    }
                     else await TestAll();
                 }
                 catch (Exception x) { L("ERROR in the test: " + x); }
@@ -184,6 +201,9 @@ namespace SimpleTube
             if (Environment.GetEnvironmentVariable("SIMPLETUBE_TEST") == "look")
             {
                 Element<RadioButton>("MenuSettings").IsChecked = true; Show("settingsPage"); TestLanguages(); Screenshot("window-settings"); settingsPage.ScrollToVerticalOffset(700); Screenshot("window-settings2");
+                // the playback options for README, without the line naming this computer's graphics card
+                txtAdapter.Visibility = Visibility.Collapsed; settingsPage.ScrollToTop(); Win.UpdateLayout();
+                settingsPage.ScrollToVerticalOffset(Element<WrapPanel>("OptResolution").TranslatePoint(new Point(), settingsPage).Y - 150); Screenshot("window-settings-playback"); txtAdapter.Visibility = Visibility.Visible;
                 Element<RadioButton>("MenuOverview").IsChecked = true; Show("overview"); Screenshot("window-overview"); Settings.Current.kids = 0; ApplyTexts(); Screenshot("window-overview-normal"); Settings.Current.kids = 1; ApplyTexts();
                 Check("overview", page == "overview" && table.Items.Count == history.Count && !settingsPage.IsVisible && !scroller.IsVisible, table.Items.Count + " rows; " + txtSummary.Text);
                 for (int n = (int)-sizeSlider.Maximum; n <= (int)-sizeSlider.Minimum; n++) { sizeSlider.Value = -n; Win.UpdateLayout(); Check("menu with " + n + " columns", sideMenu.DesiredSize.Height + topBar.DesiredSize.Height <= 768.5 && Element<RadioButton>("MenuOverview").TranslatePoint(new Point(), Win).Y >= Element<RadioButton>("MenuWatched").TranslatePoint(new Point(0, Element<RadioButton>("MenuWatched").ActualHeight), Win).Y - 0.5, "" + (int)Element<RadioButton>("MenuOverview").TranslatePoint(new Point(), Win).Y); }
