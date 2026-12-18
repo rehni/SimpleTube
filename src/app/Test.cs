@@ -162,7 +162,7 @@ namespace SimpleTube
                 Settings.Current.language = j.Key;
                 foreach (int mode in new[] { 0, 1 })
                 {
-                    Settings.Current.kids = mode; ApplyTexts(); ShowSettings(); Win.UpdateLayout();
+                    Settings.Current.kids = mode; ApplyTexts(); ApplySize(); ShowSettings(); Win.UpdateLayout();
                     if (mode == 1 || j.Key == "en") Screenshot("language-" + j.Key + (mode == 0 ? "-videos" : ""));
                 }
                 Check("language " + j.Key, missing.Count == 0 && Language.T("search").Split(';').Length >= 4 && j.Value["search-young"].Split(';').Length >= 4, Language.T("title") + ", " + DateTime.Now.ToString("g", Language.Culture) + (missing.Count > 0 ? ", wrong: " + string.Join(" ", missing) : ""));

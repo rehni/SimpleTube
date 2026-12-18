@@ -344,14 +344,9 @@
         <ItemsControl x:Name="Preview" ItemTemplate="{StaticResource Skeleton}" IsHitTestVisible="False">
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
         </ItemsControl>
-        <!-- a globe, so that the language can be found by someone who does not understand the current one -->
-        <StackPanel Orientation="Horizontal">
-          <TextBlock Text="&#xE774;" FontFamily="Segoe MDL2 Assets" FontSize="26" Foreground="{DynamicResource c.accent}" VerticalAlignment="Center" Margin="0,8,10,0"/>
-          <TextBlock Text="{DynamicResource t.language}" Style="{StaticResource Heading}"/>
-        </StackPanel>
+        <TextBlock Text="{DynamicResource t.language}" Style="{StaticResource Heading}"/>
         <WrapPanel x:Name="OptLanguage"/>
-        <!-- dark and light look: a moon and a sun need no translation -->
-        <TextBlock Text="&#xE790;" FontFamily="Segoe MDL2 Assets" FontSize="26" Foreground="{DynamicResource c.accent}" Margin="0,20,0,12" HorizontalAlignment="Left"/>
+        <TextBlock Text="{DynamicResource t.theme}" Style="{StaticResource Heading}"/>
         <WrapPanel x:Name="OptTheme"/>
         <TextBlock Text="{DynamicResource t.playback}" Style="{StaticResource Heading}"/>
         <TextBlock Text="{DynamicResource t.playback-info}" Style="{StaticResource Note}"/>
