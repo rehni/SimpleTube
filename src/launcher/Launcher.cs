@@ -5,6 +5,8 @@
 //   variable SIMPLETUBE_ROOT              root folder; user data belongs to SIMPLETUBE_ROOT\data
 //   exit code 3                    the application is already running (it shows its window)
 //   argument --tray                start hidden, with an icon next to the clock (the launcher only passes it on)
+//   exit code 4                    restart to use a downloaded update; when data\updates\show-after-restart.txt exists, the launcher shows its text
+//                                  in a small window until the new application deletes the file (once its window is shown)
 //   event Local\SimpleTubeCheckUpdates   set by the application: check for updates now; data\updates\last-check.txt is written at the end of a check
 // A version that does not report twice in a row (three times if verified before) is marked as broken: the previous one is used and data returns to the state before its first start.
 using System;
@@ -17,7 +19,7 @@ using System.Threading;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
-[assembly: AssemblyVersion("1.4.0")]        // own version number of the launcher (also its file version); when it is raised, the launcher replaces itself
+[assembly: AssemblyVersion("1.5.0")]        // own version number of the launcher (also its file version); when it is raised, the launcher replaces itself
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly: AssemblyTitle("SimpleTube")]
 [assembly: AssemblyProduct("SimpleTube")]
@@ -137,12 +139,72 @@ static partial class Launcher
         try
         {
             p.WaitForExit();
-            if (p.ExitCode == RestartCode) { Log("Restart for the update"); Process.Start(new ProcessStartInfo(Path.Combine(root, "SimpleTube.exe"), "--tray") { UseShellExecute = false, WorkingDirectory = root }); }
+            if (p.ExitCode == RestartCode)
+            {
+                Log("Restart for the update");
+                string message = null;
+                try { if (File.Exists(ShowAfterRestart)) message = File.ReadAllText(ShowAfterRestart).Trim(); } catch { }
+                var next = Process.Start(new ProcessStartInfo(Path.Combine(root, "SimpleTube.exe"), "--tray") { UseShellExecute = false, WorkingDirectory = root });
+                if (!string.IsNullOrEmpty(message)) ShowRestarting(message, next);
+            }
         }
         catch (Exception e) { Log("Restart: " + e.Message); }
         return 0;
     }
     const int RestartCode = 4;
+    static readonly string ShowAfterRestart = Path.Combine(updatesDir, "show-after-restart.txt");
+
+    // A small window while the application restarts with its window, so that nobody thinks it crashed.
+    // It closes when the new application shows its window (deletes the file), when the new launcher ends, or after 90 s.
+    static void ShowRestarting(string message, Process next)
+    {
+        var dark = System.Drawing.Color.FromArgb(0x1E, 0x1E, 0x1E);
+        var form = new Form
+        {
+            FormBorderStyle = FormBorderStyle.None, StartPosition = FormStartPosition.CenterScreen, ShowInTaskbar = true, TopMost = true,
+            Size = new System.Drawing.Size(460, 130), BackColor = System.Drawing.Color.FromArgb(0xE0, 0x12, 0x2F), Padding = new Padding(3), Text = "SimpleTube"
+        };
+        try { form.Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+        // the logo of the window header (red circle, white triangle) with a small badge of two turning arrows, and the text
+        var panel = new Panel { Dock = DockStyle.Fill, BackColor = dark, UseWaitCursor = true };
+        panel.Paint += (s, e) =>
+        {
+            var g = e.Graphics; g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            var red = System.Drawing.Color.FromArgb(0xE0, 0x12, 0x2F);
+            float d = 64, x = 30, y = (panel.Height - d) / 2, k = d / 34f;
+            using (var b = new System.Drawing.SolidBrush(red)) g.FillEllipse(b, x, y, d, d);
+            float tx = x + (34 - 12) / 2f * k + 1.5f * k, ty = y + (34 - 14) / 2f * k;
+            g.FillPolygon(System.Drawing.Brushes.White, new[] { new System.Drawing.PointF(tx, ty), new System.Drawing.PointF(tx + 12 * k, ty + 7 * k), new System.Drawing.PointF(tx, ty + 14 * k) });
+            float bd = 30, bx = x + d - bd + 8, by = y + d - bd + 6;
+            using (var b = new System.Drawing.SolidBrush(dark)) g.FillEllipse(b, bx - 3, by - 3, bd + 6, bd + 6);
+            using (var b = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(0x3D, 0x3D, 0x3D))) g.FillEllipse(b, bx, by, bd, bd);
+            using (var f = new System.Drawing.Font("Segoe MDL2 Assets", 13f))
+                TextRenderer.DrawText(g, "\uE895", f, new System.Drawing.Rectangle((int)bx, (int)by + 1, (int)bd, (int)bd), System.Drawing.Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+            using (var f = new System.Drawing.Font("Segoe UI", 15f))
+                TextRenderer.DrawText(g, message, f, new System.Drawing.Rectangle((int)(x + d + 24), 0, panel.Width - (int)(x + d + 24) - 20, panel.Height), System.Drawing.Color.White, TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak);
+        };
+        form.Controls.Add(panel);
+        var sw = Stopwatch.StartNew();
+        var timer = new System.Windows.Forms.Timer { Interval = 200 };
+        timer.Tick += (s, e) =>
+        {
+            bool ended = true;
+            try { ended = next.HasExited; } catch { }
+            if (!File.Exists(ShowAfterRestart) || ended || sw.Elapsed.TotalSeconds > 90) { timer.Stop(); form.Close(); }
+        };
+#if TEST
+        // off the screen, with a picture of it for checking
+        form.StartPosition = FormStartPosition.Manual; form.Location = new System.Drawing.Point(-4000, 0);
+        form.Shown += (s, e) =>
+        {
+            form.Refresh();
+            using (var picture = new System.Drawing.Bitmap(form.Width, form.Height)) { form.DrawToBitmap(picture, new System.Drawing.Rectangle(0, 0, form.Width, form.Height)); picture.Save(Path.Combine(data, "window-restarting.png")); }
+        };
+#endif
+        form.Shown += (s, e) => timer.Start();
+        Application.Run(form);
+        Log("Restart window shown for " + (int)sw.Elapsed.TotalMilliseconds + " ms");
+    }
 
     // Returns the running application that reported it works; null = it was already running
     static Process StartApp(string extra)

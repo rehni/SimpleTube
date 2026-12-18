@@ -33,6 +33,7 @@ Slogan: "A lightweight player for YouTube. Not just for kids."
   For such tests set the environment variable `SIMPLETUBE_FIREWALL_WAIT=15` (seconds, user variable is enough): the update check of the launcher, yt-dlp -U and audience detection are then tried again after that time.
   Without it nothing waits, so users get results fast.
 - XAML is loaded at run time, so a mistake in it appears only after the start.
+- One test mode in its own folder, hidden, with results and pictures: `tools\test-mode.ps1 -Mode updatecheck` (the button to check for a new version) or `-Mode restart` (countdown, restart and the launcher's "updating" window).
 - The controls of the player (`files\player.lua`) can be seen without a window: `tools\render-player.ps1 -Out picture.jpg [-Volume 0] [-Keys 'DOWN']`.
   Use it after changing their look; mpv windows started for tests take the keyboard from the owner.
   Several states in one picture: `tools\side-by-side.ps1 -Out compare.png -Crop x,y,w,h -Zoom 3 a.jpg b.jpg …`.

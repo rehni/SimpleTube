@@ -289,7 +289,7 @@ namespace SimpleTube
                 updateAsked = true;
                 if (!AskUpdate()) { Files.Log("updates.log", "The restart for the update was postponed"); return; }
                 Files.Log("updates.log", "Restarting the application to use the downloaded update, with the window");
-                try { File.WriteAllText(ShowAfterRestart, ""); } catch { }
+                try { File.WriteAllText(ShowAfterRestart, T("update-restarting")); } catch { }        // the launcher shows this text until the new window appears
                 Exit(code);
             }
         }
@@ -788,11 +788,16 @@ namespace SimpleTube
                     var o = new MainWindow();
                     // an error in a window handler must not bring the application down
                     app.DispatcherUnhandledException += (s, e) => { Files.Error("window: " + e.Exception); e.Handled = true; };
+                    bool tray = arg.Contains("--tray");
+                    if (File.Exists(MainWindow.ShowAfterRestart))
+                    {
+                        // after a restart for an update with the window open: show it again; the launcher waits for the file to go
+                        tray = false;
+                        o.Win.ContentRendered += (s, e) => { try { File.Delete(MainWindow.ShowAfterRestart); } catch { } };
+                    }
 #if TEST
                     o.Test();
 #endif
-                    bool tray = arg.Contains("--tray");
-                    if (tray && File.Exists(MainWindow.ShowAfterRestart)) { tray = false; try { File.Delete(MainWindow.ShowAfterRestart); } catch { } }
                     if (tray) o.StartHidden();
                     return tray ? app.Run() : app.Run(o.Win);        // exit code of Shutdown(), e.g. the restart for an update
                 }

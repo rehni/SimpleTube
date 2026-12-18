@@ -344,7 +344,7 @@ only components with a newer version are downloaded. A new version is stored nex
 The launcher looks for updates 15 seconds after the start (unless it did less than 50 minutes ago) and then every hour while the application runs.
 The button **Check for a new version** in Settings asks for a check at once (the named event `Local\SimpleTubeCheckUpdates`).
 A downloaded update is applied by a restart: while the window is closed and nothing plays, or with the window open after a 30 second countdown
-(it can be postponed; never during a video).
+(it can be postponed; never during a video). Until the new window appears, a small window says that SimpleTube is updating.
 
 The launcher and the application agree only on this:
 
@@ -356,6 +356,7 @@ The launcher and the application agree only on this:
 | exit code 3 | already running, its window is shown |
 | `SIMPLETUBE_RESTART` | set by a launcher that starts the application again (hidden) when it ends with this exit code; used to apply a downloaded update |
 | argument `--tray` | start hidden with an icon next to the clock |
+| `data\updates\show-after-restart.txt` | written by the application before the restart with the window open: its text is shown by the launcher until the new application deletes the file |
 | `data\updates\status.txt` | optional, written by the launcher: `downloading` or `ready` (shown in the window) |
 
 So the whole program can be replaced by one written in another language. A version that does not report twice in a row is

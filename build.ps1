@@ -44,7 +44,7 @@ try {
     [IO.File]::WriteAllText("$tmp\Version.cs", "[assembly: System.Reflection.AssemblyVersion(`"$Version`")]", $utf8)
     $common = '/nologo', '/target:winexe', '/platform:x64', '/optimize+', '/codepage:65001', '/utf8output', '/warnaserror+', "/win32icon:$src\app.ico"
     if ($Test) { $common += '/define:TEST' }
-    & "$fw\csc.exe" $common "/out:$app\launcher.exe" /r:System.Windows.Forms.dll /r:System.Web.Extensions.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll "$src\launcher\Launcher.cs" "$src\launcher\Updates.cs"
+    & "$fw\csc.exe" $common "/out:$app\launcher.exe" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll "$src\launcher\Launcher.cs" "$src\launcher\Updates.cs"
     if ($LASTEXITCODE) { throw 'The launcher did not compile' }
     $ref = "$fw\WPF\PresentationFramework.dll", "$fw\WPF\PresentationCore.dll", "$fw\WPF\WindowsBase.dll", 'System.Xaml.dll', 'System.Web.Extensions.dll', 'System.IO.Compression.dll', 'System.IO.Compression.FileSystem.dll', 'System.Windows.Forms.dll', 'System.Drawing.dll' | ForEach-Object { "/r:$_" }
     $cs = Get-ChildItem -LiteralPath "$src\app" -Filter *.cs | ForEach-Object FullName
