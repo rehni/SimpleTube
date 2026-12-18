@@ -19,6 +19,9 @@ local cur_id, cur_path
 local pos, max_pos, duration, watched = 0, 0, 0, 0
 local state = 'loading'            -- loading / playing / closing
 local visible_until = 0
+local volume_open = false          -- the volume slider is shown: mouse over the speaker or the slider
+local volume_until = 0             -- ... or for a while after a change by the wheel or the keys
+local dragging = false             -- the volume slider is being dragged
 local ov = mp.create_osd_overlay('ass-events')
 
 local function log_line(...)
@@ -96,11 +99,20 @@ local function draw()
         e[#e + 1] = string.format('{\\an7\\pos(0,0)\\bord0\\shad0\\1c&HFFFFFF&\\p1}m %.0f %.0f l %.0f %.0f %.0f %.0f %.0f %.0f %.0f %.0f %.0f %.0f{\\p0}',
             rx, ry - 7 * s, rx + 9 * s, ry - 7 * s, rx + 24 * s, ry - 19 * s, rx + 24 * s, ry + 19 * s, rx + 9 * s, ry + 7 * s, rx, ry + 7 * s)
         local hl = mp.get_property_number('volume', 100)
+        if hl < 0.5 then
+            -- silent: the speaker is crossed out by a red line
+            local ax, ay, bx, by, t = rx - 5 * s, ry - 23 * s, rx + 30 * s, ry + 23 * s, 2.5 * s
+            local dx, dy = (by - ay) / 58 / s * t, (ax - bx) / 58 / s * t
+            e[#e + 1] = string.format('{\\an7\\pos(0,0)\\bord0\\shad0\\1c&H2F12E0&\\p1}m %.0f %.0f l %.0f %.0f %.0f %.0f %.0f %.0f{\\p0}',
+                ax + dx, ay + dy, bx + dx, by + dy, bx - dx, by - dy, ax - dx, ay - dy)
+        end
         local hy = bar.hl_bottom - (bar.hl_bottom - bar.hl_top) * math.min(100, hl) / 100
-        e[#e + 1] = rect(bar.hl, bar.hl_panel, w, bar.top, '000000', '50')
-        e[#e + 1] = rect(bar.hlx - 7 * s, bar.hl_top, bar.hlx + 7 * s, bar.hl_bottom, 'FFFFFF', '90')
-        e[#e + 1] = rect(bar.hlx - 7 * s, hy, bar.hlx + 7 * s, bar.hl_bottom, '0000FF', '00')
-        e[#e + 1] = rect(bar.hlx - 18 * s, hy - 7 * s, bar.hlx + 18 * s, hy + 7 * s, 'FFFFFF', '00')
+        if volume_open or dragging or mp.get_time() <= volume_until then
+            e[#e + 1] = rect(bar.hl, bar.hl_panel, w, bar.top, '000000', '50')
+            e[#e + 1] = rect(bar.hlx - 7 * s, bar.hl_top, bar.hlx + 7 * s, bar.hl_bottom, 'FFFFFF', '90')
+            e[#e + 1] = rect(bar.hlx - 7 * s, hy, bar.hlx + 7 * s, bar.hl_bottom, '0000FF', '00')
+            e[#e + 1] = rect(bar.hlx - 18 * s, hy - 7 * s, bar.hlx + 18 * s, hy + 7 * s, 'FFFFFF', '00')
+        end
     end
     ov.data = table.concat(e, '\n')
     ov:update()
@@ -128,7 +140,6 @@ end
 -- ---------------- controls ----------------
 local function show() visible_until = mp.get_time() + 3; draw() end
 local function pause() if state == 'playing' then mp.commandv('cycle', 'pause'); show() end end
-local dragging = false        -- the volume slider is being dragged
 local function follow_mouse(no_save)
     local _, y = mp.get_mouse_pos()
     local w, h, s, bar = layout()
@@ -144,12 +155,12 @@ local function click(ev)
     local x, y = mp.get_mouse_pos()
     local w, h, s, bar = layout()
     -- the slider is visible only with the other controls; when it is not, this is an ordinary click into the video
-    local visible = mp.get_property_bool('pause') or mp.get_time() <= visible_until
+    local visible = (mp.get_property_bool('pause') or mp.get_time() <= visible_until) and (volume_open or mp.get_time() <= volume_until)
     if w and visible and x >= bar.hl and y >= bar.hl_panel and y < bar.top then
         dragging = ev.event == 'down'
         follow_mouse(dragging)
     elseif w and y >= bar.top and x >= bar.hl then
-        show()      -- speaker: only show the controls
+        volume_open = true; show()      -- speaker: only show the controls with the volume slider
     elseif w and y >= bar.top and x >= bar.x1 - 12 * s then
         if x > bar.x2 + 12 * s or duration <= 0 then show() return end
         local p = math.max(0, math.min(1, (x - bar.x1) / (bar.x2 - bar.x1)))
@@ -173,19 +184,42 @@ local function wheel(o)
     return function()
         if state ~= 'playing' then return end
         set_volume(mp.get_property_number('volume', 100) + o)
+        volume_until = mp.get_time() + 2
         show()
     end
 end
 mp.add_forced_key_binding('WHEEL_UP', 'louder', wheel(5))
 mp.add_forced_key_binding('WHEEL_DOWN', 'quieter', wheel(-5))
+mp.add_forced_key_binding('UP', 'louder2', wheel(5), {repeatable = true})
+mp.add_forced_key_binding('DOWN', 'quieter2', wheel(-5), {repeatable = true})
 mp.add_forced_key_binding('SPACE', 'pause', pause)
+local function seek(o)
+    return function()
+        if state ~= 'playing' or duration <= 0 then return end
+        mp.commandv('seek', tostring(o), 'relative')
+        show()
+    end
+end
+mp.add_forced_key_binding('LEFT', 'back', seek(-10), {repeatable = true})
+mp.add_forced_key_binding('RIGHT', 'forward', seek(10), {repeatable = true})
 mp.add_forced_key_binding('PLAYPAUSE', 'pause2', pause)
 
 local first_move = true
 mp.observe_property('mouse-pos', 'native', function(_, v)
     if first_move then first_move = false return end
-    if dragging then follow_mouse(true)
-    elseif v and v.hover and state == 'playing' then show() end
+    if dragging then follow_mouse(true) return end
+    if not (v and v.hover and state == 'playing') then
+        if volume_open then volume_open = false; draw() end
+        return
+    end
+    -- the slider opens over the speaker and stays open while the mouse is on it
+    local w, h, s, bar = layout()
+    if w then
+        local over_speaker = v.x >= bar.hl and v.y >= bar.top
+        local over_slider = v.x >= bar.hl and v.y >= bar.hl_panel and v.y < bar.top
+        volume_open = over_speaker or (over_slider and (volume_open or mp.get_time() <= volume_until))
+    end
+    show()
 end)
 mp.observe_property('osd-dimensions', 'native', draw)
 mp.add_periodic_timer(0.5, function() if state == 'playing' then draw() end end)
