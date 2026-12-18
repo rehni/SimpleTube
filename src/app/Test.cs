@@ -1,0 +1,232 @@
+// Only in the test build (build.ps1 -Test): goes through the application off the screen and writes the results to data\test.txt.
+#if TEST
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+
+namespace SimpleTube
+{
+    public partial class MainWindow
+    {
+        static void L(string t) { File.AppendAllText(Paths.InData("test.txt"), DateTime.Now.ToString("HH:mm:ss ") + t + "\r\n", Files.Utf8); }
+        static void Check(string co, bool ok, string detail) { L((ok ? "OK    " : "ERROR ") + co + ": " + detail); }
+
+        public void Test()
+        {
+            Win.WindowState = WindowState.Normal; Win.WindowStartupLocation = WindowStartupLocation.Manual;
+            Win.Left = -4000; Win.Top = 0; Win.Width = 1366; Win.Height = 768; Win.ShowActivated = false; Win.ShowInTaskbar = false;
+            string co = Environment.GetEnvironmentVariable("SIMPLETUBE_TEST") ?? "";
+            if (Environment.GetEnvironmentVariable("SIMPLETUBE_FAIL") == Paths.MyVersion) { File.WriteAllText(Paths.InData("volume.txt"), "spoiled"); throw new Exception("intentional error"); }
+            Win.ContentRendered += async (s, e) =>
+            {
+                File.WriteAllText(Paths.InData("window.txt"), DateTime.Now.Ticks + " " + MemoryMb());
+                L("version " + Paths.MyVersion + ", window " + (int)(DateTime.Now - Process.GetCurrentProcess().StartTime).TotalMilliseconds + " ms after start");
+                try
+                {
+                    if (co == "update") { await Task.Delay(300); Show("settingsPage"); L(txtVersion.Text.Replace("\n", " ")); }
+                    else if (co == "empty") await TestEmpty();
+                    else if (co == "icon")
+                    {
+                        while (tiles.Count == 0) await Task.Delay(100);
+                        Play(tiles[0]); var sw = Stopwatch.StartNew(); while (mpv != null && !playerIconSet && sw.Elapsed.TotalSeconds < 40) await Task.Delay(100);
+                        IntPtr small = IntPtr.Zero, big = IntPtr.Zero; await Task.Delay(1000);
+                        if (mpv != null) { mpv.Refresh(); SendMessageTimeout(mpv.MainWindowHandle, GetIcon, (IntPtr)0, IntPtr.Zero, 2, 2000, out small); SendMessageTimeout(mpv.MainWindowHandle, GetIcon, (IntPtr)1, IntPtr.Zero, 2, 2000, out big); L("title: " + mpv.MainWindowTitle); }
+                        while (mpv != null && !File.Exists(PlaybackLog) && sw.Elapsed.TotalSeconds < 60) await Task.Delay(100);
+                        Check("icon of the player", playerIconSet && small == smallIcon.Handle && big == bigIcon.Handle, ""); Check("playback started", File.Exists(PlaybackLog), "");
+                        if (mpv != null) { mpv.Kill(); await Task.Delay(1500); }
+                    }
+                    else if (co == "early")
+                    {
+                        // closing long before the end of the refresh; the next start must have what was found
+                        int atStart = videos.Count, shapes = skeletons.Count; var sw = Stopwatch.StartNew(); Screenshot("window-skeleton");
+                        while (videos.Count < 40 && sw.Elapsed.TotalSeconds < 60) await Task.Delay(100);
+                        await Task.Delay(500); Win.UpdateLayout();
+                        L("at start " + atStart + " videos and " + shapes + " gray shapes, refresh " + (refresh != null ? "running" : "not running") + "; closing after " + (int)sw.Elapsed.TotalSeconds + " s with " + videos.Count + " videos and " + skeletons.Count + " shapes");
+                    }
+                    else if (co == "tray")
+                    {
+                        Win.ShowInTaskbar = false; await Task.Delay(500);
+                        Check("window opened from the tray", Win.IsVisible && trayIcon != null, "");
+                        Show("settingsPage"); await Task.Delay(300); Check("switch in settings", Element<FrameworkElement>("AutostartPanel").IsVisible && Autostart.Enabled, "");
+                        Win.Close(); await Task.Delay(500); Check("closing only hides", !Win.IsVisible && trayIcon != null, "");
+                        Exit(); return;
+                    }
+                    else await TestAll();
+                }
+                catch (Exception x) { L("ERROR in the test: " + x); }
+                Win.Close();
+            };
+        }
+
+        void Screenshot(Visual v, int w, int h, string name)
+        {
+            var r = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32); r.Render(v);
+            var en = new PngBitmapEncoder(); en.Frames.Add(BitmapFrame.Create(r));
+            using (var f = File.Create(Paths.InData(name + ".png"))) en.Save(f);
+        }
+        void Screenshot(string name) { Win.UpdateLayout(); Screenshot(Win, 1366, 768, name); }
+
+        async Task<string> Measure(Func<bool> condition, bool scroll)
+        {
+            var gaps = new List<double>(); var sw = Stopwatch.StartNew();
+            var t = new DispatcherTimer(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(15) };
+            t.Tick += (s, e) => { gaps.Add(sw.Elapsed.TotalMilliseconds); sw.Restart(); if (scroll) scroller.ScrollToVerticalOffset(scroller.VerticalOffset + 25); };
+            t.Start();
+            while (condition()) await Task.Delay(100);
+            t.Stop();
+            gaps.Sort(); gaps.Reverse();
+            return string.Format("longest stall {0:N0} ms, next {1:N0}, {2:N0}; over 100 ms: {3} of {4}", gaps[0], gaps[1], gaps[2], gaps.Count(x => x > 100), gaps.Count);
+        }
+        static long MemoryMb() { var p = Process.GetCurrentProcess(); p.Refresh(); return p.PrivateMemorySize64 / 1048576; }
+
+        async Task TestEmpty()
+        {
+            var sw = Stopwatch.StartNew(); double first = 0;
+            L("footer: " + footer.Text);
+            while (refresh != null && sw.Elapsed.TotalSeconds < 200) { await Task.Delay(200); if (first == 0 && tiles.Count > 0) { first = sw.Elapsed.TotalSeconds; L("first videos after " + (int)first + " s"); } }
+            Check("empty catalog fills up", catalog.Count > 50, catalog.Count + " videos in " + (int)sw.Elapsed.TotalSeconds + " s");
+        }
+
+        int RowSize(ItemsControl ic, out double ended)
+        {
+            double? y = null; int n = 0; ended = 0;
+            for (int i = 0; i < Math.Min(15, ic.Items.Count); i++)
+            {
+                var k = (FrameworkElement)ic.ItemContainerGenerator.ContainerFromIndex(i);
+                var b = k.TransformToAncestor(Win).Transform(new Point());
+                if (y == null) y = b.Y;
+                if (Math.Abs(b.Y - y.Value) < 1) { n++; ended = b.X + k.ActualWidth * contentScale.ScaleX; }
+            }
+            return n;
+        }
+
+        // All languages: completeness, dates, look
+        void TestLanguages()
+        {
+            string original = Settings.Current.language; var keys = Language.Keys.ToList();
+            foreach (var j in Language.All)
+            {
+                var missing = keys.Where(k => k != "title-pattern" && !j.Value.ContainsKey(k)).Concat(j.Value.Keys.Where(k => !keys.Contains(k)))
+                    .Concat(keys.Where(k => j.Value.ContainsKey(k) && Language.All["en"][k].Contains("{0}") && j.Value[k].Split(new[] { " || " }, 0).Any(t => !t.Contains("{0}")))).ToList();
+                Settings.Current.language = j.Key;
+                foreach (int mode in new[] { 0, 1 })
+                {
+                    Settings.Current.kids = mode; ApplyTexts(); ShowSettings(); Win.UpdateLayout();
+                    if (mode == 1 || j.Key == "en") Screenshot("language-" + j.Key + (mode == 0 ? "-videos" : ""));
+                }
+                Check("language " + j.Key, missing.Count == 0 && Language.T("search").Split(';').Length >= 4, Language.T("title") + ", " + DateTime.Now.ToString("g", Language.Culture) + (missing.Count > 0 ? ", wrong: " + string.Join(" ", missing) : ""));
+            }
+            Settings.Current.language = original; Settings.Current.kids = 1; ApplyTexts(); ShowSettings();
+        }
+
+        async Task TestModes()
+        {
+            Action<string> print = t => { var v = Videos("new"); L(t + ": " + v.Count + " videos (" + string.Join(", ", v.GroupBy(x => x.audience ?? "unknown").Select(g => g.Key + " " + g.Count())) + "); " + string.Join(" / ", v.Take(6).Select(x => x.title))); };
+            print("kids mode");
+            Check("kids mode without unsuitable", Videos("new").All(v => v.audience == "kids" || (v.audience == "general" && Picker.LooksForKids(v.title + " " + v.channel))), catalog.Values.Count(v => v.audience == "restricted") + " restricted, " + catalog.Values.Count(v => v.audience == "general") + " general in the catalog");
+            Settings.Current.kids = 2; print("strict"); Check("strict only marked", Videos("new").All(v => v.audience == "kids"), ""); Settings.Current.kids = 1;
+            foreach (var l in new[] { "en", "de" })
+            {
+                if (l == "en") Settings.Current.kids = 0; else Settings.Current.kids = 1;
+                Settings.Current.language = l; ModeChanged(); Show("new");
+                var sw = Stopwatch.StartNew(); double first = 0;
+                while (refresh != null && sw.Elapsed.TotalSeconds < 240) { await Task.Delay(100); if (first == 0 && tiles.Count > 0) first = sw.Elapsed.TotalSeconds; }
+                print(l + (Settings.Kids ? " kids" : " normal mode") + ", first after " + first.ToString("N0") + " s, done in " + (int)sw.Elapsed.TotalSeconds + " s");
+                Check("catalog " + l, Videos("new").Count > 30 && File.Exists(Settings.CatalogFile), Path.GetFileName(Settings.CatalogFile));
+                while (adding || tiles.Take(15).Any(d => d.Image == null) && sw.Elapsed.TotalSeconds < 260) await Task.Delay(100);
+                Screenshot("window-" + l);
+            }
+            Settings.Current.language = ""; Settings.Current.kids = 1; ModeChanged(); Show("new");
+            Check("back to the Windows language", catalog.Count > 100 && heading.Text == T("h-new"), heading.Text + ", " + catalog.Count);
+            var v2 = new Settings(); L("format: " + v2.Format() + " | " + v2.Hwdec()); v2.codec = "vp9"; v2.resolution = 1080; v2.fps = 60; v2.decoding = "cpu"; L("format: " + v2.Format() + " | " + v2.Hwdec());
+        }
+
+        async Task TestAll()
+        {
+            L("computer: " + Hardware.Current + " -> " + Hardware.Current.Codec + " " + Hardware.Current.Resolution + "p " + Hardware.Current.Fps);
+            var waiting = Stopwatch.StartNew(); while (tiles.Count < 15 && waiting.Elapsed.TotalSeconds < 120) await Task.Delay(50);
+            L("first 15 after " + waiting.ElapsedMilliseconds + " ms");
+            while (adding || tiles.Take(15).Any(d => d.Image == null)) await Task.Delay(50);
+            L("list with pictures " + (int)(DateTime.Now - Process.GetCurrentProcess().StartTime).TotalMilliseconds + " ms after start, " + tiles.Count + " of " + videos.Count + ", first: " + tiles[0].Title + " (" + tiles[0].Length + ", " + tiles[0].Info + ")");
+            Screenshot("window-new");
+            {
+                // the look under the mouse without moving the real mouse
+                var key = (DependencyPropertyKey)typeof(UIElement).GetField("IsMouseOverPropertyKey", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static).GetValue(null);
+                var c = (ContentPresenter)panel.ItemContainerGenerator.ContainerFromIndex(1); var r = (FrameworkElement)VisualTreeHelper.GetChild(c, 0);
+                r.SetValue(key, true); Win.UpdateLayout();
+                Check("tile under the mouse", ((FrameworkElement)((DataTemplate)Win.FindResource("Tile")).FindName("shadow", c)).IsVisible, "");
+            }
+            L("look as in Windows: " + (Theme.IsLight ? "light" : "dark")); Settings.Current.theme = "light"; Theme.Apply(); Screenshot("window-new-light"); Settings.Current.theme = "dark"; Theme.Apply(); Screenshot("window-new"); Settings.Current.theme = "auto"; Theme.Apply();
+            if (Environment.GetEnvironmentVariable("SIMPLETUBE_TEST") == "look")
+            {
+                Show("settingsPage"); TestLanguages(); Screenshot("window-settings"); settingsPage.ScrollToVerticalOffset(700); Screenshot("window-settings2");
+                Show("overview"); Screenshot("window-overview"); Settings.Current.kids = 0; ApplyTexts(); Screenshot("window-overview-normal"); Settings.Current.kids = 1; ApplyTexts();
+                Check("overview", page == "overview" && table.Items.Count == history.Count && !settingsPage.IsVisible && !scroller.IsVisible, table.Items.Count + " rows; " + txtSummary.Text);
+                for (int n = (int)-sizeSlider.Maximum; n <= (int)-sizeSlider.Minimum; n++) { sizeSlider.Value = -n; Win.UpdateLayout(); Check("menu with " + n + " columns", sideMenu.DesiredSize.Height + topBar.DesiredSize.Height <= 768.5 && Element<RadioButton>("MenuOverview").TranslatePoint(new Point(), Win).Y >= Element<RadioButton>("MenuWatched").TranslatePoint(new Point(0, Element<RadioButton>("MenuWatched").ActualHeight), Win).Y - 0.5, "" + (int)Element<RadioButton>("MenuOverview").TranslatePoint(new Point(), Win).Y); }
+                var q = CreateDialog(T("kids-ask"), T("turn-off"), T("back")); q.ShowActivated = false; q.Show(); q.UpdateLayout(); Screenshot(q, (int)q.ActualWidth, (int)q.ActualHeight, "window-question"); q.Close();
+                return;
+            }
+            var sw = Stopwatch.StartNew();
+            L("scrolling: " + await Measure(() => sw.Elapsed.TotalSeconds < 15, true) + "; " + tiles.Count + " tiles, memory " + MemoryMb() + " MB");
+
+            double initial = sizeSlider.Value, rowEnd; int inRow;
+            for (int n = (int)-sizeSlider.Maximum; n <= (int)-sizeSlider.Minimum; n++)
+            {
+                sizeSlider.Value = -n; scroller.ScrollToTop(); Win.UpdateLayout();
+                inRow = RowSize(panel, out rowEnd);
+                Check(n + " columns", inRow == n && Math.Abs(1349 - rowEnd) < 1.1 && sideMenu.DesiredSize.Height <= 768, "actual " + inRow + ", row ends at " + rowEnd.ToString("N1") + " of 1349");
+            }
+            Settings.Current.columns = 0; ComputeRange(); Check("size by the screen", sizeSlider.Value == initial, "" + -initial);
+            Element<RadioButton>("MenuSettings").IsChecked = true;
+            Element<RadioButton>("MenuSettings").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            await Task.Delay(800);
+            inRow = RowSize(preview, out rowEnd); Check("settings", page == "settingsPage" && inRow == -initial, "preview " + inRow + "; " + txtSize.Text + "; " + txtVersion.Text);
+            Screenshot("window-settings"); settingsPage.ScrollToVerticalOffset(700); Screenshot("window-settings2"); settingsPage.ScrollToVerticalOffset(1400); Screenshot("window-settings3"); settingsPage.ScrollToTop();
+            TestLanguages();
+            var w = CreateDialog(T("kids-ask"), T("turn-off"), T("back")); w.ShowActivated = false; w.Show(); w.UpdateLayout();
+            Screenshot(w, (int)w.ActualWidth, (int)w.ActualHeight, "window-question"); w.Close();
+
+            // sorting and hiding on an artificial history (not saved)
+            var original = history;
+            Func<int, int, bool, string, string, WatchRecord> Z = (pl, co, cancel, hr, finished) => new WatchRecord { plays = pl, completes = co, unfinished = cancel, lastPlayed = hr, lastCompleted = finished, title = "", channelId = "k" + pl, audience = "kids" };
+            history = new Dictionary<string, WatchRecord> {
+                { "a", Z(1, 0, true, "2026-12-01T10:00:00", "") }, { "b", Z(5, 2, true, "2026-12-03T10:00:00", "2026-12-01T10:00:00") },
+                { "c", Z(2, 1, false, "2026-12-02T10:00:00", "2026-12-02T10:00:00") }, { "d", Z(9, 0, true, "2026-12-02T12:00:00", "") } };
+            Func<string, string> I = st => string.Concat(Videos(st).Select(v => v.id));
+            Check("started", I("started") == "bda", I("started")); Check("favorites", I("favorites") == "dbc", I("favorites")); Check("watched", I("watched") == "cb", I("watched"));
+            Check("new starts with the unfinished one", Videos("new")[0].id == "b" && !history.ContainsKey(Videos("new")[1].id), Videos("new").Count + " videos");
+            hidden.Channels.Add("k5"); Check("hidden channel", I("started") == "da", I("started")); hidden.Channels.Remove("k5");
+            history["b"].audience = "restricted"; Check("history in the kids mode", I("started") == "da", I("started"));
+            history = original;
+
+            // playback
+            Show("started"); while (adding) await Task.Delay(50);
+            if (tiles.Count > 0)
+            {
+                var d = tiles[0]; int plays = history[d.Id].plays, startAt = history[d.Id].position;
+                sw.Restart(); Play(d);
+                string texts = "";
+                while (mpv != null && sw.Elapsed.TotalSeconds < 90) { if (!texts.EndsWith(txtOverlay.Text)) texts += " > " + txtOverlay.Text; await Task.Delay(50); }
+                if (mpv != null) { mpv.Kill(); await Task.Delay(1000); }
+                var z = history[d.Id];
+                Check("playback", z.plays == plays + 1 && overlay.Visibility == Visibility.Collapsed, "plays " + plays + " -> " + z.plays + ", position " + startAt + " -> " + z.position + ", texts" + texts);
+                var saved = Database.ReadHistory(); Check("history on disk", saved[d.Id].plays == z.plays && saved[d.Id].position == z.position, saved.Count + " records");
+            }
+            // refreshing the catalog while scrolling
+            Show("new"); if (refresh != null) L("refresh still running"); int before = catalog.Count; StartRefresh(); sw.Restart();
+            L("while searching YouTube: " + await Measure(() => refresh != null && sw.Elapsed.TotalSeconds < 360, true) + "; memory " + MemoryMb() + " MB");
+            Check("catalog refresh", refresh == null && catalog.Count >= before, before + " -> " + catalog.Count + " videos in " + (int)sw.Elapsed.TotalSeconds + " s");
+            await TestModes();
+        }
+    }
+}
+#endif

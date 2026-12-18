@@ -1,0 +1,240 @@
+// Paths, application data and choosing of videos.
+// Layout of the portable folder:
+//   SimpleTube.exe   launcher and updates (see src\launcher)
+//   app\<version>\            the application itself, each version in its own folder
+//   tools\mpv\<version>\      the player; deno and yt-dlp likewise
+//   data\                     history, catalogs, thumbnails, settings, temporary files; updates never touch it
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Web.Script.Serialization;
+
+namespace SimpleTube
+{
+    public static class Paths
+    {
+        public static readonly string AppDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
+        public static readonly string Root = Environment.GetEnvironmentVariable("SIMPLETUBE_ROOT") ?? Path.GetDirectoryName(Path.GetDirectoryName(AppDir));
+        public static readonly string Data = Path.Combine(Root, "data");
+        public static readonly string Thumbnails = Path.Combine(Data, "thumbnails");
+        public static readonly string UpdatesDir = Path.Combine(Data, "updates");
+        public static readonly string TempDir = Path.Combine(Data, "temp");
+        // the version of a tool is chosen at start, a newer downloaded one is used next time
+        public static readonly string Mpv = Program("mpv");
+        public static readonly string Deno = Program("deno");
+        public static readonly string YtDlp = Program("yt-dlp");      // it also updates itself inside its folder (Refresh.cs), because YouTube changes often
+        public static readonly string MyVersion = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.ToString(3);
+
+        // Tell the launcher that the application works (see Launcher.cs)
+        public static void ReportReady()
+        {
+            string f = Environment.GetEnvironmentVariable("SIMPLETUBE_READY");
+            if (!string.IsNullOrEmpty(f)) File.WriteAllText(f, "");
+        }
+        // Downloaded newer version of the application that waits for the next start; null = none
+        public static string PendingVersion()
+        {
+            return Versions("app").FirstOrDefault(x => Version.Parse(x) > Version.Parse(MyVersion) && !File.Exists(Path.Combine(UpdatesDir, "broken-" + x + ".txt")));
+        }
+
+        public static string DirOf(string component) { return component == "app" ? Path.Combine(Root, "app") : Path.Combine(Root, "tools", component); }
+        // Installed versions of a component, newest first
+        public static List<string> Versions(string component)
+        {
+            Version v; string s = DirOf(component), exe = component == "app" ? "component.json" : component + ".exe";
+            if (!Directory.Exists(s)) return new List<string>();
+            return Directory.GetDirectories(s).Select(Path.GetFileName).Where(x => Version.TryParse(x, out v) && File.Exists(Path.Combine(s, x, exe))).OrderByDescending(x => Version.Parse(x)).ToList();
+        }
+        public static string Program(string component) { return Path.Combine(DirOf(component), Versions(component).FirstOrDefault() ?? "0", component + ".exe"); }
+
+        public static string InData(string name) { return Path.Combine(Data, name); }
+
+        public static void Prepare()
+        {
+            foreach (var d in new[] { Data, Thumbnails, UpdatesDir, TempDir }) Directory.CreateDirectory(d);
+            // leftovers of the previous run (yt-dlp unpacks itself into the temporary folder)
+            foreach (var d in Directory.GetDirectories(TempDir)) try { Directory.Delete(d, true); } catch { }
+            foreach (var f in Directory.GetFiles(TempDir)) try { File.Delete(f); } catch { }
+            // started programs must not store anything in the user's profile
+            Environment.SetEnvironmentVariable("TEMP", TempDir);
+            Environment.SetEnvironmentVariable("TMP", TempDir);
+            Environment.SetEnvironmentVariable("DENO_DIR", Path.Combine(Data, @"cache\deno"));
+            Environment.SetEnvironmentVariable("XDG_CACHE_HOME", Path.Combine(Data, "cache"));
+        }
+    }
+
+    public static class Files
+    {
+        public static readonly Encoding Utf8 = new UTF8Encoding(false);
+        static readonly object sync = new object();
+
+        public static void Log(string file, string text)
+        {
+            try
+            {
+                lock (sync)
+                {
+                    string f = Paths.InData(file);
+                    if (File.Exists(f) && new FileInfo(f).Length > 500 * 1024) File.Delete(f);
+                    File.AppendAllText(f, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss ") + text + Environment.NewLine, Utf8);
+                }
+            }
+            catch { }
+        }
+        public static void Error(string text) { Log("errors.log", text); }
+        // For development: a firewall that asks about the first connection of a program blocks it before the user answers.
+        // SIMPLETUBE_FIREWALL_WAIT=<seconds> tries a failed connection again after that time. Off (0) by default, to stay fast.
+        public static readonly int FirewallWait = ReadFirewallWait();
+        static int ReadFirewallWait()
+        {
+            int s;
+            return int.TryParse(Environment.GetEnvironmentVariable("SIMPLETUBE_FIREWALL_WAIT"), out s) && s > 0 ? Math.Min(s, 120) : 0;
+        }
+        // Returns false when stopped.
+        public static bool Wait(int seconds, Func<bool> stop)
+        {
+            for (int i = 0; i < seconds * 4; i++) { if (stop()) return false; System.Threading.Thread.Sleep(250); }
+            return !stop();
+        }
+
+        static JavaScriptSerializer Json() { return new JavaScriptSerializer { MaxJsonLength = int.MaxValue }; }
+
+        // A damaged file (e.g. after a power cut while writing) is replaced by the previous copy .bak
+        public static T Read<T>(string f) where T : class
+        {
+            foreach (var x in new[] { f, f + ".bak" })
+            {
+                if (!File.Exists(x)) continue;
+                try { var v = Json().Deserialize<T>(File.ReadAllText(x, Utf8)); if (v != null) return v; }
+                catch (Exception e) { Error("cannot read " + Path.GetFileName(x) + ": " + e.Message); }
+            }
+            return null;
+        }
+        public static void Write(string f, object data)
+        {
+            string tmp = f + ".tmp";
+            File.WriteAllText(tmp, Json().Serialize(data), Utf8);
+            if (File.Exists(f)) File.Replace(tmp, f, f + ".bak"); else File.Move(tmp, f);
+        }
+    }
+
+    public class Video
+    {
+        public string id, title, channel, channelId, source, added, audience;      // audience: see Settings.cs
+        public int duration;
+    }
+
+    public class WatchRecord
+    {
+        public int plays, completes, watchedSec, duration, position;
+        public string lastPlayed, lastCompleted, title, channel, channelId, audience;
+        public bool? unfinished;
+        public bool kids;
+
+        // The kids mode and the normal mode have separate favorites, so that fairy tales do not decide what adults are offered
+        [ScriptIgnore] public bool ForThisMode { get { return kids == Settings.Kids; } }
+
+        [ScriptIgnore] public DateTime Played { get { return ParseTime(lastPlayed); } }
+        [ScriptIgnore] public DateTime Completed { get { return ParseTime(lastCompleted); } }
+        public static DateTime ParseTime(string s)
+        {
+            DateTime d;
+            return DateTime.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out d) ? d : DateTime.MinValue;
+        }
+
+        // Plays and completions, completions weigh more; half-life of 30 days since the last play
+        public double Preference()
+        {
+            double days = Played == DateTime.MinValue ? 0 : Math.Max(0, (DateTime.Now - Played).TotalDays);
+            return (plays + 2.0 * completes) * Math.Pow(0.5, days / 30);
+        }
+    }
+
+    public class HiddenFile { public List<string> videos = new List<string>(); public List<string> channels = new List<string>(); }
+
+    public class HiddenItems
+    {
+        public readonly HashSet<string> Videos = new HashSet<string>();
+        public readonly HashSet<string> Channels = new HashSet<string>();
+        static string FilePath { get { return Paths.InData("hidden.json"); } }
+        public static HiddenItems Read()
+        {
+            var s = new HiddenItems(); var z = Files.Read<HiddenFile>(FilePath);
+            if (z == null) return s;
+            foreach (var x in z.videos ?? new List<string>()) if (!string.IsNullOrEmpty(x)) s.Videos.Add(x);
+            foreach (var x in z.channels ?? new List<string>()) if (!string.IsNullOrEmpty(x)) s.Channels.Add(x);
+            return s;
+        }
+        public void Save() { Files.Write(FilePath, new HiddenFile { videos = Videos.ToList(), channels = Channels.ToList() }); }
+        public bool Allows(string id, string channel) { return !Videos.Contains(id) && !Channels.Contains(channel ?? ""); }
+    }
+
+    public static class Database
+    {
+
+        public static string HistoryFile { get { return Paths.InData("history.json"); } }
+
+        public static Dictionary<string, Video> ReadCatalog(string file)
+        {
+            var k = new Dictionary<string, Video>();
+            foreach (var v in Files.Read<List<Video>>(file) ?? new List<Video>()) if (v != null && !string.IsNullOrEmpty(v.id)) k[v.id] = v;
+            return k;
+        }
+        public static Dictionary<string, WatchRecord> ReadHistory()
+        {
+            var h = Files.Read<Dictionary<string, WatchRecord>>(HistoryFile) ?? new Dictionary<string, WatchRecord>();
+            foreach (var z in h.Values)
+            {
+                // complete records that lack the newer fields
+                if (z.unfinished == null) z.unfinished = z.completes == 0;
+                if (string.IsNullOrEmpty(z.lastCompleted) && z.completes > 0) z.lastCompleted = z.lastPlayed;
+            }
+            return h;
+        }
+
+    }
+
+    public static class Picker
+    {
+        const RegexOptions M = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled;
+        static readonly Dictionary<string, Regex> patterns = new Dictionary<string, Regex>();
+        // The search also returns foreign videos. Only some languages can be recognized from the title (title-pattern in languages.txt).
+        public static bool InLanguage(Video v)
+        {
+            string p = Language.T("title-pattern"); Regex r;
+            lock (patterns) if (!patterns.TryGetValue(p, out r)) patterns[p] = r = new Regex(p, M);
+            return r.IsMatch(v.title + " " + v.channel);
+        }
+        // Recognizes by words that a video is for children (YouTube marks only some of them, see Settings.cs). Words of all languages are used.
+        static readonly Regex kidsWords = new Regex(string.Join("|", Language.All.Values.Where(j => j.ContainsKey("kids-words")).Select(j => j["kids-words"])), M);
+        public static bool LooksForKids(string t) { return kidsWords.IsMatch(t); }
+        // Similar to favorites, in the chosen language and (in the kids mode) for children first, with a bit of chance. An order once given is kept, new videos go after it.
+        public static List<string> Order(Dictionary<string, Video> catalog, Dictionary<string, WatchRecord> history, List<string> previous)
+        {
+            var known = new HashSet<string>(previous);
+            var channels = new Dictionary<string, double>();
+            foreach (var z in history.Values)
+            {
+                if (string.IsNullOrEmpty(z.channelId) || !z.ForThisMode) continue;
+                double o; channels.TryGetValue(z.channelId, out o); channels[z.channelId] = o + z.Preference();
+            }
+            var random = new Random();
+            var scores = new List<KeyValuePair<string, double>>();
+            foreach (var v in catalog.Values)
+            {
+                if (known.Contains(v.id)) continue;
+                double s = v.source == "similar" ? 3 : v.source == "source" ? 2 : 1, o;
+                if (!string.IsNullOrEmpty(v.channelId) && channels.TryGetValue(v.channelId, out o)) s += Math.Min(3, o);
+                if (InLanguage(v)) s += 2;
+                if (Settings.Kids) s += (v.audience == "kids" ? 1 : 0) + (LooksForKids(v.title + " " + v.channel) ? 1.5 : 0);
+                scores.Add(new KeyValuePair<string, double>(v.id, s + 2.5 * random.NextDouble()));
+            }
+            return previous.Concat(scores.OrderByDescending(x => x.Value).Select(x => x.Key)).ToList();
+        }
+    }
+}

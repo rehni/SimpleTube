@@ -1,0 +1,656 @@
+// Main window. Pages in the left menu:
+//   new         first the last unfinished video, then suggestions the user has not seen yet (ordered by Picker.Order)
+//   started     by the time they were left, they continue where they ended
+//   favorites   played more than once, by the number of plays
+//   watched     finished at least once, by the last completion
+//   overview    statistics and hidden videos (in the kids mode called "for parents")
+//   settings    kids mode, size of the interface, language, look, playback
+// All texts are in languages.txt, in the window under the names "t.<key>".
+// Colors are in Theme.cs. The standard Windows controls highlight in blue, so they have their own look.
+using System;
+using System.Collections.Generic;
+using System.Collections.Concurrent;
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Threading;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Markup;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+
+[assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
+[assembly: AssemblyTitle("SimpleTube")]
+[assembly: AssemblyProduct("SimpleTube")]
+
+namespace SimpleTube
+{
+    public class Tile : INotifyPropertyChanged
+    {
+        public string Id { get; set; }
+        public string Title { get; set; }
+        public string Info { get; set; }
+        public string Length { get; set; }
+        public double Progress { get; set; }
+        public string Channel { get; set; }
+        public string ChannelId { get; set; }
+        internal volatile bool Cancelled;       // no longer on the screen, do not load the picture
+        ImageSource image;
+        public ImageSource Image { get { return image; } set { image = value; var h = PropertyChanged; if (h != null) h(this, new PropertyChangedEventArgs("Image")); } }
+        public event PropertyChangedEventHandler PropertyChanged;
+    }
+    // Gray shape in place of a video that is still being looked for
+    public class Skeleton { }
+    class TileSelector : DataTemplateSelector
+    {
+        public DataTemplate Tile, Skeleton;
+        public override DataTemplate SelectTemplate(object item, DependencyObject container) { return item is Skeleton ? Skeleton : Tile; }
+    }
+    public class TableRow
+    {
+        public string Title { get; set; } public string Channel { get; set; } public string Plays { get; set; }
+        public string Completed { get; set; } public string Minutes { get; set; } public string LastPlayed { get; set; }
+    }
+
+    public partial class MainWindow
+    {
+        const int BatchSize = 15;
+        public readonly Window Win;
+        readonly ScrollViewer scroller, settingsPage, overviewPage;
+        readonly ItemsControl panel, preview, table;
+        readonly TextBlock heading, footer, txtStatus, txtOverlay, txtSize, txtSummary, txtVersion, txtKids, txtAdapter;
+        readonly Border overlay;
+        readonly DockPanel topBar, sideMenu;
+        readonly StackPanel pageContent, sizePanel;
+        readonly Slider sizeSlider;
+        readonly DispatcherTimer timer;
+
+        Dictionary<string, Video> catalog; Dictionary<string, WatchRecord> history; HiddenItems hidden;
+        List<string> newOrder = new List<string>();
+        List<Video> videos = new List<Video>();
+        readonly ObservableCollection<Tile> tiles = new ObservableCollection<Tile>();
+        readonly ObservableCollection<Skeleton> skeletons = new ObservableCollection<Skeleton>();       // displayed after the tiles
+        readonly BlockingCollection<Tile> imageQueue = new BlockingCollection<Tile>();
+        List<Tile> previewTiles = new List<Tile>();
+        string page = "new";
+        int target; bool adding;
+        Process mpv; Refresher refresh; DateTime lastRefresh = DateTime.MinValue;
+        bool confirmed; readonly Stopwatch sinceShown = new Stopwatch();
+        static string PlaybackLog { get { return Paths.InData("playback.txt"); } }
+
+        T Element<T>(string name) where T : class { return (T)(object)Win.FindName(name); }
+
+        public MainWindow()
+        {
+            Theme.Apply(); Theme.FollowWindows();
+            var assembly = Assembly.GetExecutingAssembly();
+            using (var s = assembly.GetManifestResourceStream("MainWindow.xaml")) Win = (Window)XamlReader.Load(s);
+            using (var s = assembly.GetManifestResourceStream("app.ico")) Win.Icon = BitmapFrame.Create(s, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+            scroller = Element<ScrollViewer>("Scroller"); settingsPage = Element<ScrollViewer>("SettingsPage"); overviewPage = Element<ScrollViewer>("OverviewPage");
+            panel = Element<ItemsControl>("Panel"); preview = Element<ItemsControl>("Preview"); table = Element<ItemsControl>("Table");
+            heading = Element<TextBlock>("Heading"); footer = Element<TextBlock>("Footer"); txtStatus = Element<TextBlock>("TxtStatus"); txtOverlay = Element<TextBlock>("TxtOverlay");
+            txtSize = Element<TextBlock>("TxtSize"); txtSummary = Element<TextBlock>("TxtSummary"); txtVersion = Element<TextBlock>("TxtVersion"); txtKids = Element<TextBlock>("TxtKids"); txtAdapter = Element<TextBlock>("TxtAdapter");
+            overlay = Element<Border>("Overlay"); topBar = Element<DockPanel>("TopBar"); sideMenu = Element<DockPanel>("SideMenu");
+            pageContent = Element<StackPanel>("PageContent"); sizePanel = Element<StackPanel>("SizePanel"); sizeSlider = Element<Slider>("SizeSlider");
+            topBar.LayoutTransform = sideMenu.LayoutTransform = frameScale;
+            pageContent.LayoutTransform = preview.LayoutTransform = contentScale;
+            panel.ItemTemplateSelector = new TileSelector { Tile = (DataTemplate)Win.FindResource("Tile"), Skeleton = (DataTemplate)Win.FindResource("Skeleton") };
+            panel.ItemsSource = new CompositeCollection { new CollectionContainer { Collection = tiles }, new CollectionContainer { Collection = skeletons } };
+            ApplyTexts();
+
+            for (int i = 0; i < 2; i++) new Thread(LoadImages) { IsBackground = true, Priority = ThreadPriority.BelowNormal, Name = "images" }.Start();
+
+            scroller.ScrollChanged += (s, e) => LoadMoreIfNeeded();
+            sizeSlider.ValueChanged += (s, e) => { if (!updatingRange) { ApplySize(); SaveSize(); } };
+            Win.SizeChanged += (s, e) => ComputeRange();
+            panel.MouseLeftButtonUp += (s, e) => { var d = TileUnderMouse(e.OriginalSource); if (d != null) Play(d); };
+            foreach (var m in new Dictionary<string, string> { { "MenuNew", "new" }, { "MenuStarted", "started" }, { "MenuFavorites", "favorites" }, { "MenuWatched", "watched" }, { "MenuOverview", "overview" }, { "MenuSettings", "settingsPage" } })
+            {
+                string destination = m.Value;
+                Element<RadioButton>(m.Key).Click += (s, e) => Show(destination);
+            }
+            Element<Button>("BtnClose").Click += (s, e) => Win.Close();
+            Element<Button>("BtnUnhide").Click += (s, e) =>
+            {
+                hidden = new HiddenItems(); hidden.Save(); ShowOverview();
+            };
+            Element<Button>("BtnRecommended").Click += (s, e) =>
+            {
+                var d = new Settings(); var v = Settings.Current;
+                v.resolution = d.resolution; v.fps = d.fps; v.codec = d.codec; v.decoding = d.decoding; v.columns = d.columns;
+                Settings.Save(); ComputeRange(); ShowSettings();
+            };
+            CreateHideMenu();
+            PrepareTray();
+
+            timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+            timer.Tick += (s, e) => Tik();
+            Win.Closed += (s, e) => { timer.Stop(); if (sinceShown.IsRunning) Confirm(); if (refresh != null) refresh.Cancel(); };
+
+            ComputeRange();
+            history = Database.ReadHistory(); hidden = HiddenItems.Read(); catalog = Database.ReadCatalog(Settings.CatalogFile);
+            ImportPlayback();         // record from the last time (e.g. after the computer was switched off during playback)
+            LoadCatalog();
+            Show("new");
+            Win.ContentRendered += (s, e) => { sinceShown.Start(); timer.Start(); ThreadPool.QueueUserWorkItem(x => { var h = Hardware.Current; }); };
+        }
+
+        void LoadCatalog()
+        {
+            if (refresh != null) { refresh.Cancel(); refresh = null; }
+            catalog = Database.ReadCatalog(Settings.CatalogFile);
+            newOrder = Picker.Order(catalog, history, new List<string>());
+            if (CatalogAge() > 4 || (Settings.Kids && catalog.Values.Any(v => string.IsNullOrEmpty(v.audience)))) StartRefresh();
+        }
+
+        // ---------------- language and mode ----------------
+        static string T(string key) { return Language.T(key); }
+        void ApplyTexts()
+        {
+            foreach (var k in Language.Keys) Win.Resources["t." + k] = T(k);
+            Win.FlowDirection = Language.RightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+            Element<ContentControl>("TableHeader").Content = new TableRow { Title = T("col-video"), Channel = T("col-channel"), Plays = T("col-played"), Completed = T("col-finished"), Minutes = T("col-minutes"), LastPlayed = T("col-last") };
+        }
+        // After a change of the language or the kids mode: other texts and another catalog
+        void ModeChanged()
+        {
+            Settings.Save();
+            ApplyTexts();
+            LoadCatalog();
+            ApplySize();
+            ShowSettings();
+        }
+
+        static Tile TileUnderMouse(object source)
+        {
+            var f = source as FrameworkElement;
+            return f == null ? null : f.DataContext as Tile;
+        }
+
+        // ---------------- timer ----------------
+        void Tik()
+        {
+            // only after a few seconds: a version that crashes right away must be rolled back by the launcher
+            if (!confirmed && sinceShown.Elapsed.TotalSeconds > 8) Confirm();
+            SetPlayerIcon();
+            // the video is already playing: prepare the closing text under the player
+            if (mpv != null && File.Exists(PlaybackLog)) txtOverlay.Text = T("closing");
+        }
+        void Confirm()
+        {
+            if (confirmed || (videos.Count > 0 && tiles.Count == 0)) return;
+            confirmed = true;
+            try { Paths.ReportReady(); } catch (Exception e) { Files.Error("reporting to the launcher: " + e.Message); }
+        }
+
+        // ---------------- pages ----------------
+        IEnumerable<Video> FromHistory(Func<WatchRecord, bool> condition, Func<WatchRecord, DateTime> time, bool byCount)
+        {
+            return history.Where(e => condition(e.Value) && hidden.Allows(e.Key, e.Value.channelId) && Audience.Suitable(e.Value.audience, e.Value.title, e.Value.channel))
+                .OrderByDescending(e => byCount ? e.Value.plays : 0).ThenByDescending(e => time(e.Value))
+                .Select(e => new Video { id = e.Key, title = e.Value.title, channel = e.Value.channel, channelId = e.Value.channelId, duration = e.Value.duration, audience = e.Value.audience });
+        }
+        List<Video> Videos(string which)
+        {
+            switch (which)
+            {
+                case "started": return FromHistory(z => z.unfinished == true, z => z.Played, false).ToList();
+                case "favorites": return FromHistory(z => z.plays >= 2, z => z.Played, true).ToList();
+                case "watched": return FromHistory(z => z.completes >= 1, z => z.Completed, false).ToList();
+            }
+            var v = Videos("started").Take(1).ToList();
+            foreach (var id in newOrder)
+            {
+                Video x;
+                if (!history.ContainsKey(id) && catalog.TryGetValue(id, out x) && hidden.Allows(id, x.channelId) && Audience.Suitable(x.audience, x.title, x.channel)) v.Add(x);
+            }
+            return v;
+        }
+
+        static string Heading(string s) { return T(s == "started" ? "h-started" : s == "favorites" ? "h-favorites" : s == "watched" ? "h-watched" : "h-new"); }
+
+        void Show(string which)
+        {
+            page = which;
+            foreach (var d in tiles) d.Cancelled = true;
+            tiles.Clear();
+            bool isSettings = which == "settingsPage";
+            bool isOverview = which == "overview";
+            scroller.Visibility = isSettings || isOverview ? Visibility.Collapsed : Visibility.Visible;
+            overviewPage.Visibility = isOverview ? Visibility.Visible : Visibility.Collapsed;
+            settingsPage.Visibility = isSettings ? Visibility.Visible : Visibility.Collapsed;
+            if (isSettings) { videos = new List<Video>(); settingsPage.ScrollToTop(); ShowSettings(); return; }
+            if (isOverview) { videos = new List<Video>(); overviewPage.ScrollToTop(); ShowOverview(); return; }
+            heading.Text = Heading(which);
+            videos = Videos(which);
+            scroller.ScrollToTop();
+            Footer();
+            AddTiles(30);
+        }
+
+        // Three rows are filled with gray shapes until enough videos are found
+        void ShowSkeletons()
+        {
+            int n = page == "new" && refresh != null ? Math.Max(0, 3 * (int)-sizeSlider.Value - videos.Count) : 0;
+            while (skeletons.Count > n) skeletons.RemoveAt(skeletons.Count - 1);
+            while (skeletons.Count < n) skeletons.Add(new Skeleton());
+            txtStatus.Text = n > 0 ? T("searching") : "";        // a refresh in the background, with enough videos to choose from, is not announced
+        }
+        void Footer()
+        {
+            ShowSkeletons();
+            if (tiles.Count < videos.Count) footer.Text = T("loading-more");
+            else if (page != "new") footer.Text = videos.Count > 0 ? "" : T("empty");
+            else if (refresh != null) footer.Text = T("searching");
+            else footer.Text = T(videos.Count > 0 ? "end" : "offline");
+        }
+
+        // Tiles are added two at a time with low priority, so that scrolling fits in between
+        void AddTiles(int count)
+        {
+            target = count;
+            if (adding) return;
+            adding = true;
+            Win.Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(AddBatch));
+        }
+        void AddBatch()
+        {
+            int ended = Math.Min(target, videos.Count);
+            for (int n = 0; n < 2 && tiles.Count < ended; n++) tiles.Add(NewTile(videos[tiles.Count]));
+            if (tiles.Count < ended) { Win.Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(AddBatch)); return; }
+            adding = false;
+            Footer();
+            // with small pictures one batch may not fill the window, so check again after it is drawn
+            Win.Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(LoadMoreIfNeeded));
+        }
+
+        // Add more tiles before the end can be seen. When new videos run out, look for more on YouTube.
+        void LoadMoreIfNeeded()
+        {
+            if (page == "settingsPage" || page == "overview" || adding || scroller.VerticalOffset < scroller.ScrollableHeight - 1.5 * scroller.ViewportHeight) return;
+            if (tiles.Count < videos.Count) AddTiles(tiles.Count + BatchSize);
+            else if (page == "new" && refresh == null && (DateTime.Now - lastRefresh).TotalMinutes >= 2) { StartRefresh(); Footer(); }
+        }
+
+        static string Duration(int s)
+        {
+            return s >= 3600 ? string.Format("{0} {2} {1:00} {3}", s / 3600, s % 3600 / 60, T("hours"), T("minutes")) : Math.Max(1, (int)Math.Round(s / 60.0)) + " " + T("minutes");
+        }
+        Tile NewTile(Video v)
+        {
+            var d = new Tile { Id = v.id, Title = v.title ?? "", Info = v.channel ?? "", Length = Duration(v.duration), Channel = v.channel ?? "", ChannelId = v.channelId ?? "" };
+            WatchRecord h;
+            if (history.TryGetValue(v.id, out h))
+            {
+                d.Info = Language.T("played", h.plays) + (d.Channel == "" ? "" : "  ·  " + d.Channel);
+                if (h.unfinished == true && h.duration > 0) d.Progress = 212.0 * Math.Min(1.0, (double)h.position / h.duration);
+            }
+            imageQueue.Add(d);
+            return d;
+        }
+        void LoadImages()
+        {
+            foreach (var d in imageQueue.GetConsumingEnumerable())
+            {
+                if (d.Cancelled) continue;
+                try
+                {
+                    string f = ThumbnailStore.Download(d.Id);
+                    if (f == null) continue;
+                    var b = new BitmapImage();
+                    b.BeginInit(); b.CacheOption = BitmapCacheOption.OnLoad; b.DecodePixelWidth = 320; b.StreamSource = new MemoryStream(File.ReadAllBytes(f)); b.EndInit();
+                    b.Freeze();
+                    d.Image = b;
+                }
+                catch (Exception) { try { File.Delete(Path.Combine(Paths.Thumbnails, d.Id + ".jpg")); } catch { } }      // a damaged file is downloaded again next time
+            }
+        }
+
+        // ---------------- refreshing the catalog ----------------
+        static double CatalogAge()
+        {
+            return File.Exists(Settings.CatalogFile) ? (DateTime.Now - File.GetLastWriteTime(Settings.CatalogFile)).TotalHours : double.MaxValue;
+        }
+        void StartRefresh()
+        {
+            if (refresh != null) return;
+            lastRefresh = DateTime.Now;
+            Refresher o = null;
+            o = refresh = new Refresher(new List<string>(newOrder), v => Win.Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => { if (refresh == o) AcceptCatalog(v); })));
+            refresh.Start();
+        }
+        void AcceptCatalog(RefreshResult v)
+        {
+            if (v == null || v.Finished) refresh = null;
+            if (v != null)
+            {
+                catalog = v.Catalog; newOrder = v.Order;
+                bool changed = false; WatchRecord z;
+                foreach (var x in v.Audiences) if (history.TryGetValue(x.Key, out z) && string.IsNullOrEmpty(z.audience)) { z.audience = x.Value; changed = true; }
+                if (changed) Files.Write(Database.HistoryFile, history);
+            }
+            if (page != "new") return;
+            // leave the displayed tiles in place, only append new videos after them
+            var existing = new HashSet<string>(videos.Select(x => x.id));
+            videos.AddRange(Videos("new").Where(x => !existing.Contains(x.id)));
+            if (tiles.Count < 30) AddTiles(30);
+            Footer();
+            LoadMoreIfNeeded();
+        }
+
+        // ---------------- playback ----------------
+        static string Quote(string s) { return "\"" + s.Replace("\"", "") + "\""; }
+        void Play(Tile d)
+        {
+            if (mpv != null) return;
+            // the next three videos of the same page follow, a short page is completed with new ones
+            var queue = videos.Skip(Math.Max(0, tiles.IndexOf(d))).Take(4).Select(v => v.id).ToList();
+            if (queue.Count < 4 && page != "new")
+                queue.AddRange(Videos("new").Where(v => !history.ContainsKey(v.id) && !queue.Contains(v.id)).Take(4 - queue.Count).Select(v => v.id).ToList());
+            // unfinished videos continue (a few seconds earlier) if the user saw at least a minute of them
+            var position = new List<string>();
+            foreach (var id in queue) { WatchRecord h; if (history.TryGetValue(id, out h) && h.unfinished == true && h.position > 60) position.Add(id + ":" + (h.position - 5)); }
+
+            string cache = Path.Combine(Paths.Data, "cache");
+            var a = new List<string> {
+                // no configuration from the computer, everything needed is here
+                "--no-config", "--profile=fast", "--vo=gpu", "--hwdec=" + Settings.Current.Hwdec(), "--framedrop=vo",
+                Quote("--gpu-shader-cache-dir=" + Path.Combine(cache, "mpv")),
+                Quote("--ytdl-format=" + Settings.Current.Format()),
+                Quote("--script-opts-append=ytdl_hook-ytdl_path=" + Paths.YtDlp),
+                Quote("--ytdl-raw-options-append=js-runtimes=deno:" + Paths.Deno),
+                Quote("--ytdl-raw-options-append=cache-dir=" + Path.Combine(cache, "yt-dlp")),
+                "--ytdl-raw-options-append=ignore-config=",
+                "--cache=yes", "--demuxer-max-bytes=150MiB", "--demuxer-readahead-secs=30", "--sid=no", "--sub-auto=no",
+                "--fs", "--ontop", "--idle=no", "--force-window=immediate", "--keep-open=no", Quote("--title=SimpleTube"),
+                Quote("--script-opts-append=player-opening=" + T("opening")), Quote("--script-opts-append=player-closing=" + T("closing")),
+                // no mpv controls or keys, player.lua draws the controls
+                "--osc=no", "--osd-bar=no", "--taskbar-progress=no", "--osd-playing-msg=", "--input-default-bindings=no", "--input-doubleclick-time=0",
+                "--window-dragging=no", "--drag-and-drop=no", "--load-console=no", "--load-select=no", "--load-commands=no",
+                "--load-stats-overlay=no", "--load-positioning=no", "--load-context-menu=no",
+                Quote("--script=" + Path.Combine(Paths.AppDir, "player.lua")),
+                Quote("--input-conf=" + Path.Combine(Paths.AppDir, "input.conf")),
+                Quote("--script-opts-append=player-log=" + PlaybackLog)
+            };
+            if (position.Count > 0) a.Add("--script-opts-append=player-start=" + string.Join(";", position));
+#if TEST
+            a.Add(Environment.GetEnvironmentVariable("SIMPLETUBE_MPV") ?? "");
+#endif
+            a.AddRange(queue.Select(id => "https://www.youtube.com/watch?v=" + id));
+            try
+            {
+                playerIconSet = false;
+                txtOverlay.Text = T("opening");
+                overlay.Visibility = Visibility.Visible;
+                mpv = new Process { EnableRaisingEvents = true, StartInfo = new ProcessStartInfo(Paths.Mpv, string.Join(" ", a)) { UseShellExecute = false, WorkingDirectory = Paths.Data } };
+                mpv.Exited += (s, e) => Win.Dispatcher.BeginInvoke(new Action(PlaybackEnded));
+                mpv.Start();
+            }
+            catch (Exception e) { mpv = null; overlay.Visibility = Visibility.Collapsed; Files.Error("mpv did not start: " + e.Message); }
+        }
+        void PlaybackEnded()
+        {
+            mpv = null;
+            try { ImportPlayback(); } catch (Exception e) { Files.Error("writing history: " + e); }
+            Show(page);
+            overlay.Visibility = Visibility.Collapsed;
+#if !TEST
+            Win.WindowState = WindowState.Maximized; Win.Activate();
+#endif
+            if (CatalogAge() > 1) StartRefresh();
+        }
+
+        class Playback { public string Id; public int Position, Duration, Watched; }
+        void SavePlayback(Playback p)
+        {
+            if (p == null) return;
+            var z = history[p.Id];
+            z.watchedSec += p.Watched;
+            if (p.Duration <= 0) return;
+            z.duration = p.Duration;
+            bool completed = p.Position >= 0.9 * p.Duration;
+            if (completed) { z.completes++; z.lastCompleted = z.lastPlayed; }
+            z.unfinished = !completed;
+            z.position = completed ? 0 : p.Position;
+        }
+        // Turn what was played and for how long (written by player.lua) into history
+        void ImportPlayback()
+        {
+            if (!File.Exists(PlaybackLog)) return;
+            DateTime current = DateTime.Now; int order = 0; Playback p = null;
+            foreach (var r in File.ReadAllLines(PlaybackLog, Files.Utf8))
+            {
+                var c = r.Split('\t');
+                if (c[0] == "START" && c.Length > 1)
+                {
+                    SavePlayback(p);
+                    WatchRecord z;
+                    if (!history.TryGetValue(c[1], out z))
+                    {
+                        Video v; if (!catalog.TryGetValue(c[1], out v)) v = new Video();
+                        history[c[1]] = z = new WatchRecord { unfinished = true, title = v.title ?? "", channel = v.channel ?? "", channelId = v.channelId ?? "", duration = v.duration, audience = v.audience };
+                    }
+                    z.plays++; z.kids = Settings.Kids;
+                    z.lastPlayed = current.AddSeconds(order++).ToString("o");       // keep the order of the queue
+                    p = new Playback { Id = c[1] };
+                }
+                else if (p != null && (c[0] == "POSITION" || c[0] == "END") && c.Length > 5 && c[1] == p.Id)
+                {
+                    int.TryParse(c[2], out p.Position); int.TryParse(c[4], out p.Duration); int.TryParse(c[5], out p.Watched);
+                    if (c.Length > 6 && c[6] == "error") Files.Error("mpv: playback error " + p.Id);
+                }
+                else if (c[0] == "ERROR") Files.Error("mpv: cannot load video " + (c.Length > 1 ? c[1] : ""));
+            }
+            SavePlayback(p);
+            Files.Write(Database.HistoryFile, history);
+            File.Delete(PlaybackLog);
+        }
+
+        // ---------------- size of items ----------------
+        // The user chooses the number of pictures in a row. The range and the size come from the window width: a picture is
+        // a whole number of pixels wide and the few remaining pixels go to the left menu, so a row always fills the width exactly.
+        readonly ScaleTransform frameScale = new ScaleTransform(1, 1), contentScale = new ScaleTransform(1, 1);
+        bool updatingRange;
+        double? scrollRatio;
+
+        double WindowWidth { get { return Win.ActualWidth > 0 ? Win.ActualWidth : SystemParameters.PrimaryScreenWidth; } }
+        double WindowHeight { get { return Win.ActualHeight > 0 ? Win.ActualHeight : SystemParameters.PrimaryScreenHeight; } }
+
+        void ComputeRange()
+        {
+            int min = (int)Math.Max(2, Math.Round(WindowWidth / 600)), max = (int)Math.Max(min + 1, Math.Floor(WindowWidth / 145));
+            int n = Settings.Current.columns > 0 ? Settings.Current.columns : (int)Math.Round((WindowWidth - 210) / 227);
+            updatingRange = true;
+            sizeSlider.Minimum = -max; sizeSlider.Maximum = -min; sizeSlider.Value = -Math.Max(min, Math.Min(max, n));
+            updatingRange = false;
+            ApplySize();
+        }
+        void ApplySize()
+        {
+            int n = (int)-sizeSlider.Value;
+            // base: a picture is 227 units including the gap, the menu is 170 units
+            double scrollBar = SystemParameters.VerticalScrollBarWidth, maxScale = WindowHeight / 650;       // the menu must fit the height, beyond that only the pictures grow
+            double space = WindowWidth - scrollBar - 18.5, m = space / (227.0 * n + 170);
+            if (m > maxScale) m = (space - 170 * maxScale) / (227.0 * n);
+            double dpi = VisualTreeHelper.GetDpi(Win).DpiScaleX, pitch = Math.Floor(227 * m * dpi) / dpi;
+            double contentM = pitch / 227, frameM = Math.Min(contentM, maxScale), menu = space - n * pitch;
+            txtSize.Text = Language.T("per-row", n);
+            if (scrollRatio == null)
+            {
+                // after the change stay at about the same place in the list
+                scrollRatio = scroller.ExtentHeight > 0 ? scroller.VerticalOffset / scroller.ExtentHeight : 0;
+                Win.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+                {
+                    double p = scrollRatio ?? 0; scrollRatio = null;
+                    scroller.ScrollToVerticalOffset(p * scroller.ExtentHeight); LoadMoreIfNeeded();
+                }));
+            }
+            contentScale.ScaleX = contentScale.ScaleY = contentM;
+            frameScale.ScaleX = frameScale.ScaleY = frameM;
+            sideMenu.Width = menu / frameM;
+            sizePanel.Margin = new Thickness(0, 0, Math.Max(0, menu + 18 - scrollBar), 0);      // keep the slider in the middle of the window
+            ShowSkeletons();
+            if (page == "settingsPage") preview.ItemsSource = previewTiles.Take(n).ToList();
+        }
+        void SaveSize()
+        {
+            Settings.Current.columns = (int)-sizeSlider.Value; Settings.Save();
+            OptSize();
+        }
+
+        // ---------------- settings and overview ----------------
+        // A row of buttons, exactly one of which is selected
+        void Options<X>(string panel, X current, Action<X> onChange, params KeyValuePair<X, string>[] options)
+        {
+            var p = Element<WrapPanel>(panel); var style = (Style)Win.FindResource("Pill");
+            p.Children.Clear();
+            foreach (var m in options)
+            {
+                X value = m.Key;
+                var b = new RadioButton { Style = style, Content = m.Value, GroupName = panel, IsChecked = Equals(value, current) };
+                b.Click += (s, e) => onChange(value);
+                p.Children.Add(b);
+            }
+        }
+        static KeyValuePair<X, string> M<X>(X value, string text) { return new KeyValuePair<X, string>(value, text); }
+        static string Auto(string value) { return T("auto") + " (" + value + ")"; }
+        void OptSize() { Options("OptSize", Settings.Current.columns == 0, x => { Settings.Current.columns = 0; Settings.Save(); ComputeRange(); OptSize(); }, M(true, T("auto"))); }
+        void ShowOptions()
+        {
+            var v = Settings.Current; var h = Hardware.Current;
+            Options("OptKids", v.kids, SetKids, M(1, T("on")), M(2, T("strict")), M(0, T("off")));
+            txtKids.Text = T(v.kids == 0 ? "kids-off-info" : v.kids == 1 ? "kids-on-info" : "kids-strict-info");
+            Options("OptLanguage", v.language, x => { if (x != Settings.Current.language) { Settings.Current.language = x; ModeChanged(); } },
+                new[] { M("", T("by-windows") + " (" + Language.All[Language.FromWindows()]["name"] + ")") }.Concat(Language.All.OrderBy(j => j.Key == "en" ? "" : j.Key, StringComparer.Ordinal).Select(j => M(j.Key, j.Value["name"]))).ToArray());      // English, then by the ISO code
+            Options("OptTheme", v.theme, x => { v.theme = x; Settings.Save(); Theme.Apply(); }, M("auto", T("auto")), M("dark", "\uE708"), M("light", "\uE706"));
+            foreach (RadioButton b in Element<WrapPanel>("OptTheme").Children.Cast<RadioButton>().Skip(1)) { b.FontFamily = new FontFamily("Segoe MDL2 Assets"); b.LayoutTransform = new ScaleTransform(1.3, 1.3); }
+            OptSize();
+            Options("OptResolution", v.resolution, x => { v.resolution = x; Settings.Save(); }, new[] { M(0, Auto(h.Resolution + "p")) }.Concat(Settings.Resolutions.Select(r => M(r, r == 2160 ? "4K" : r + "p"))).ToArray());
+            Options("OptCodec", v.codec, x => { v.codec = x; Settings.Save(); }, new[] { M("auto", Auto(Hardware.CodecName(h.Codec))) }.Concat(Settings.Codecs.Select(k => M(k, Hardware.CodecName(k)))).ToArray());
+            Options("OptFps", v.fps, x => { v.fps = x; Settings.Save(); }, new[] { M(0, Auto(h.Fps.ToString())) }.Concat(Settings.FrameRates.Select(f => M(f, f.ToString()))).ToArray());
+            Options("OptDecoding", v.decoding, x => { v.decoding = x; Settings.Save(); }, M("auto", Auto(h.MaxResolution.Count > 0 ? "Direct3D 11" : T("cpu"))), M("d3d11", "Direct3D 11"), M("dxva2", "DXVA2"), M("cpu", T("cpu")));
+            txtAdapter.Text = h.ToString();
+            ShowAutostart();
+        }
+        void SetKids(int x)
+        {
+            if (x == Settings.Current.kids) return;
+            // a less strict mode cannot be turned on by a single mistake
+            if (x == 0 && !Ask(T("kids-ask"), T("turn-off"), T("back"))) { ShowOptions(); return; }
+            Settings.Current.kids = x; ModeChanged();
+        }
+
+        void ShowSettings()
+        {
+            ShowOptions();
+            string pending = Paths.PendingVersion();
+            txtVersion.Text = "SimpleTube  ·  " + Language.T("version", Paths.MyVersion) + (pending == null ? "" : "\n" + Language.T("new-version", pending));
+            previewTiles = Videos("new").Take((int)-sizeSlider.Minimum).Select(NewTile).ToList();
+            preview.ItemsSource = previewTiles.Take((int)-sizeSlider.Value).ToList();
+        }
+        void ShowOverview()
+        {
+            int seconds = history.Values.Sum(z => z.watchedSec);
+            txtSummary.Text = string.Join("     ", T("col-played") + ": " + history.Values.Sum(z => z.plays), T("col-finished") + ": " + history.Values.Sum(z => z.completes),
+                T("total-time") + ": " + Duration(seconds), T("hidden") + ": " + (hidden.Videos.Count + hidden.Channels.Count));
+            // the last 200 are enough, a longer table would take long to draw on a slow computer
+            table.ItemsSource = history.Values.OrderByDescending(z => z.Played).Take(200).Select(z => new TableRow
+            {
+                Title = z.title, Channel = z.channel, Plays = z.plays.ToString(), Completed = z.completes.ToString(), Minutes = Math.Round(z.watchedSec / 60.0).ToString(),
+                LastPlayed = z.Played.ToString("g", Language.Culture)
+            }).ToList();
+        }
+
+        void CreateHideMenu()
+        {
+            Tile selected = null;
+            var style = (Style)Win.FindResource("PopupItem");
+            var video = new MenuItem { Style = style };
+            var channel = new MenuItem { Style = style };
+            video.Click += (s, e) =>
+            {
+                if (!Ask(Language.T("hide-video", selected.Title), T("hide"), T("back"))) return;
+                hidden.Videos.Add(selected.Id); hidden.Save(); Show(page);
+            };
+            channel.Click += (s, e) =>
+            {
+                if (selected.ChannelId == "" || !Ask(Language.T("hide-channel", selected.Channel), T("hide"), T("back"))) return;
+                hidden.Channels.Add(selected.ChannelId); hidden.Save(); Show(page);
+            };
+            panel.ContextMenu = new ContextMenu { FontSize = 17, Style = (Style)Win.FindResource("PopupMenu"), Items = { video, channel } };
+            panel.ContextMenuOpening += (s, e) =>
+            {
+                selected = TileUnderMouse(e.OriginalSource);
+                if (selected == null) { e.Handled = true; return; }
+                // a TextBlock, so that an underscore in the title is not an access key
+                video.Header = new TextBlock { Text = Language.T("hide-video", selected.Title), MaxWidth = 700, TextTrimming = TextTrimming.CharacterEllipsis };
+                channel.Header = new TextBlock { Text = Language.T("hide-channel", selected.Channel), MaxWidth = 700, TextTrimming = TextTrimming.CharacterEllipsis };
+            };
+        }
+
+        // A question in the look of the application; without "cancel" it has only one button
+        internal Window CreateDialog(string text, string confirm, string cancel)
+        {
+            var w = new Window { Title = "SimpleTube", FlowDirection = Win.FlowDirection, WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, SizeToContent = SizeToContent.WidthAndHeight, ShowInTaskbar = false,
+                FontFamily = new FontFamily("Segoe UI"), Background = Theme.Brush("c.card"), BorderBrush = Theme.Brush("c.accent"), BorderThickness = new Thickness(3) };
+            if (Win.IsVisible) { w.Owner = Win; w.WindowStartupLocation = WindowStartupLocation.CenterOwner; } else w.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            var style = (Style)Win.FindResource("ActionButton");
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+            var b = new Button { Style = style, Content = confirm, MinWidth = 130, IsDefault = cancel == null, IsCancel = cancel == null };
+            b.Click += (s, e) => w.DialogResult = true;
+            buttons.Children.Add(b);
+            if (cancel != null) buttons.Children.Add(new Button { Style = style, Content = cancel, MinWidth = 130, IsCancel = true, Margin = new Thickness(16, 0, 0, 0), Background = Theme.Brush("c.hover"), Foreground = Theme.Brush("c.text") });
+            var sp = new StackPanel { Margin = new Thickness(30, 24, 30, 24) };
+            sp.Children.Add(new TextBlock { Text = text, FontSize = 20, Foreground = Theme.Brush("c.text"), TextWrapping = TextWrapping.Wrap, MaxWidth = 620, Margin = new Thickness(0, 0, 0, 24) });
+            sp.Children.Add(buttons);
+            w.Content = sp;
+            return w;
+        }
+        bool Ask(string text, string confirm, string cancel) { return CreateDialog(text, confirm, cancel).ShowDialog() == true; }
+    }
+
+    static class Program
+    {
+#if TEST
+        public const string MutexName = "SimpleTubeAppTest";
+#else
+        public const string MutexName = "SimpleTubeApp";
+#endif
+        [STAThread]
+        static int Main(string[] arg)
+        {
+            bool first;
+            using (new Mutex(true, @"Local\" + MutexName, out first))
+            {
+                if (!first) { MainWindow.ShowRunning(); return 3; }         // already running (the launcher does not count it as a failure)
+                try
+                {
+                    Paths.Prepare();
+                    System.Net.ServicePointManager.DefaultConnectionLimit = 8;
+                    Settings.Load();
+                    var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
+                    var o = new MainWindow();
+                    // an error in a window handler must not bring the application down
+                    app.DispatcherUnhandledException += (s, e) => { Files.Error("window: " + e.Exception); e.Handled = true; };
+#if TEST
+                    o.Test();
+#endif
+                    if (arg.Contains("--tray")) { o.StartHidden(); app.Run(); } else app.Run(o.Win);
+                    return 0;
+                }
+                catch (Exception e)
+                {
+                    Files.Error("start: " + e);
+                    return 1;
+                }
+            }
+        }
+    }
+}

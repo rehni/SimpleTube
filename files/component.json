@@ -1,0 +1,8 @@
+{
+  "name": "app",
+  "version": "0.2.1",
+  "run": "PlayerApp.exe",
+  "args": "",
+  "tools": ["mpv", "deno", "yt-dlp"],
+  "repository": "rehni/SimpleTube"
+}

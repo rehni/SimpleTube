@@ -1,0 +1,103 @@
+// Start with Windows: the application waits next to the clock and its window opens at once. Only in the installed version (src\setup), off by default.
+// While it is on, closing the window only hides it.
+using System;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Windows;
+using Microsoft.Win32;
+using Forms = System.Windows.Forms;
+
+namespace SimpleTube
+{
+    static class Autostart
+    {
+        const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run", UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\";
+#if TEST
+        const string Name = "SimpleTubeTest";
+#else
+        const string Name = "SimpleTube";
+#endif
+        public static bool Installed
+        {
+            get { using (var k = Registry.CurrentUser.OpenSubKey(UninstallKey + Name)) return k != null && string.Equals(k.GetValue("InstallLocation") as string, Paths.Root, StringComparison.OrdinalIgnoreCase); }
+        }
+        public static bool Enabled
+        {
+            get { if (!Installed) return false; using (var k = Registry.CurrentUser.OpenSubKey(RunKey)) return k != null && k.GetValue(Name) != null; }
+            set { using (var k = Registry.CurrentUser.CreateSubKey(RunKey)) if (value) k.SetValue(Name, "\"" + System.IO.Path.Combine(Paths.Root, "SimpleTube.exe") + "\" --tray"); else k.DeleteValue(Name, false); }
+        }
+    }
+
+    public partial class MainWindow
+    {
+        Forms.NotifyIcon trayIcon; bool exiting;
+
+        [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int process);
+        static EventWaitHandle ShowRequest() { return new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\" + Program.MutexName + "Show"); }
+        // Called by a second copy of the program: the running one shows its window
+        public static void ShowRunning() { AllowSetForegroundWindow(-1); using (var r = ShowRequest()) r.Set(); }
+
+        // The window of mpv gets the icon of this application, otherwise the taskbar shows the logo of mpv
+        [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr window, int message, IntPtr w, IntPtr l, int flags, int timeout, out IntPtr result);
+        const int GetIcon = 0x7F, SetIcon = 0x80;
+        System.Drawing.Icon smallIcon, bigIcon; bool playerIconSet;
+        static System.Drawing.Icon LoadIcon(System.Drawing.Size size) { using (var s = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("app.ico")) return new System.Drawing.Icon(s, size); }
+        void SetPlayerIcon()
+        {
+            if (mpv == null || playerIconSet) return;
+            try
+            {
+                mpv.Refresh(); IntPtr w = mpv.MainWindowHandle, r;
+                if (w == IntPtr.Zero) return;
+                if (bigIcon == null) { smallIcon = LoadIcon(Forms.SystemInformation.SmallIconSize); bigIcon = LoadIcon(Forms.SystemInformation.IconSize); }
+                SendMessageTimeout(w, SetIcon, (IntPtr)0, smallIcon.Handle, 2, 500, out r); SendMessageTimeout(w, SetIcon, (IntPtr)1, bigIcon.Handle, 2, 500, out r);
+                playerIconSet = true;
+            }
+            catch (InvalidOperationException) { }       // the player has just ended
+        }
+
+        void PrepareTray()
+        {
+            ThreadPool.RegisterWaitForSingleObject(ShowRequest(), (s, timeout) => Win.Dispatcher.BeginInvoke(new Action(ShowWindow)), null, Timeout.Infinite, false);
+            Win.Closing += (s, e) => { if (trayIcon != null && !exiting) { e.Cancel = true; Win.Hide(); } };
+            Win.Closed += (s, e) => RemoveTray();
+            Application.Current.SessionEnding += (s, e) => exiting = true;
+            if (Autostart.Enabled) CreateTray();
+        }
+        void CreateTray()
+        {
+            if (trayIcon != null) return;
+            trayIcon = new Forms.NotifyIcon { Icon = LoadIcon(Forms.SystemInformation.SmallIconSize), Text = "SimpleTube" };
+            trayIcon.MouseClick += (s, e) => { if (e.Button == Forms.MouseButtons.Left) ShowWindow(); };
+            var open = new Forms.MenuItem("", (s, e) => ShowWindow()); var exit = new Forms.MenuItem("", (s, e) => Exit());
+            trayIcon.ContextMenu = new Forms.ContextMenu(new[] { open, exit });
+            trayIcon.ContextMenu.Popup += (s, e) => { open.Text = T("open"); exit.Text = T("exit"); };        // the language may have changed
+            trayIcon.Visible = true;
+        }
+        void RemoveTray() { if (trayIcon != null) { trayIcon.Visible = false; trayIcon.Dispose(); trayIcon = null; } }
+        void Exit() { exiting = true; Win.Close(); Application.Current.Shutdown(); }
+
+        void ShowWindow()
+        {
+            Win.Show();
+#if !TEST
+            Win.WindowState = WindowState.Maximized; Win.Activate();
+#endif
+        }
+        // Started with Windows: no window, only the icon. The launcher learns that the program works.
+        public void StartHidden()
+        {
+            CreateTray();
+            var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+            t.Tick += (s, e) => { t.Stop(); Confirm(); };
+            t.Start();
+        }
+
+        void ShowAutostart()
+        {
+            bool installed = Autostart.Installed;
+            Element<FrameworkElement>("AutostartPanel").Visibility = installed ? Visibility.Visible : Visibility.Collapsed;
+            if (installed) Options("OptAutostart", Autostart.Enabled, x => { Autostart.Enabled = x; if (x) CreateTray(); else RemoveTray(); }, M(true, T("on")), M(false, T("off")));
+        }
+    }
+}

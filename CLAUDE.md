@@ -1,0 +1,46 @@
+# SimpleTube: notes for continuing the work
+
+Read README.md first: folder structure, updates, building.
+
+## Goal
+
+A click-only YouTube player for people who cannot use a computer well, and for children, on slow old Windows computers.
+Slogan: "A lightweight player for YouTube. Not just for kids."
+
+## Decisions of the owner
+
+- Communicate with the owner in Czech.
+- The program, file names, comments and logs are in English only. Other languages are only in `files\languages.txt`, which must stay complete for all 20 languages.
+- Version numbers: second number for features and look, third only for bug fixes. 0.x until the owner declares a release.
+- Colors: only shades of red, white, black and gray. No blue or purple.
+- Windows only. No administrator rights. Do not change drivers, Secure Boot, Windows Defender or other system security settings.
+- Download helper programs only from official sources (mpv.io links, GitHub releases of yt-dlp and deno).
+- Every part must be easy to update, and the updater must be able to replace the whole program by one in another technology.
+- The installer is for the current user only. Program Files would break automatic updates.
+- Published on GitHub as `rehni/SimpleTube` (public, updates come from its releases). License GPL-3.0.
+
+## Folders outside Git
+
+- `programs\` has mpv, yt-dlp and deno. Build: `.\build.ps1 -Release .\release -Tools .\programs`. Newer versions are put into the same places.
+- `tests-laptop\` has the test scripts in Czech from the laptop where this was written. They contain fixed paths, a sample catalog and history they need are not included,
+  so adapt them before use: full test (test-syp), installer (test-instal), quick look with screenshots (pohled), early closing (predcasne). They use the test build (`-Test`, src\app\Test.cs).
+- Stop everything else while the tests run, they also measure smooth scrolling.
+
+## Good to know
+
+- C# 5 only: the compiler that is part of Windows (`csc.exe`) is used, nothing is installed. No `$""`, `?.` or `nameof`.
+- An aggressive firewall on the development computer blocks the first connection of each new program before the owner can allow it.
+  For such tests set the environment variable `SIMPLETUBE_FIREWALL_WAIT=3` (seconds): failed connections are then tried again after that time.
+  Without it nothing waits, so users get results fast.
+- XAML is loaded at run time, so a mistake in it appears only after the start.
+- The slow test computer has a Pentium 987 (2 cores) and Intel HD graphics: hardware decoding of H.264 only, up to 1080p, no usable OpenGL. 720p and 30 fps is chosen there.
+- YouTube marks only a part of the videos as made for kids (about 28 % in a Czech sample). Detection is in `Audience` in `Settings.cs`; it reads an undocumented YouTube answer and can break. Then only words in titles decide.
+- The catalog must be saved continuously: the first version saved it only after the refresh (about 2 minutes) and lost everything when closed earlier.
+- `data\` is never touched by updates.
+
+## Publishing on GitHub
+
+- The icon `src\app.ico` resembles the YouTube logo. The rules of YouTube do not allow that, replace it (the red circle from the header of the window is a good choice).
+- Licenses: `LICENSE` (GPL-3.0) is added to the application by the build; mpv, yt-dlp and deno need their LICENSE file next to the exe in `programs\`.
+- The programs are not signed, so Windows warns about an unknown publisher.
+- Never tested so far: updates from a real GitHub release, Windows 11, translations read by native speakers.

@@ -1,0 +1,233 @@
+-- Playback in mpv: simple controls and a log for statistics.
+--   left click = pause / resume, click on the timeline = seek, right button, Esc, Backspace, Delete, Q, Stop = quit
+-- Options (script-opts): player-opening, player-closing = texts while loading and closing, player-log = where to write, player-start = "id:seconds;id:seconds" (where to continue)
+-- Written lines (separated by tabs):
+--   START     id
+--   POSITION  id position maximum duration watched        (every 30 s, so that nothing is lost when the computer is switched off)
+--   END       id position maximum duration watched reason
+--   CLOSING
+--   ERROR     address
+
+local msg = require 'mp.msg'
+local log_file = mp.get_opt('player-log')
+local text_opening, text_closing = mp.get_opt('player-opening') or '…', mp.get_opt('player-closing') or '…'
+local start_at = {}
+for id, s in (mp.get_opt('player-start') or ''):gmatch('([%w_-]+):(%d+)') do start_at[id] = tonumber(s) end
+
+local cur_id, cur_path
+local pos, max_pos, duration, watched = 0, 0, 0, 0
+local state = 'loading'            -- loading / playing / closing
+local visible_until = 0
+local ov = mp.create_osd_overlay('ass-events')
+
+local function log_line(...)
+    local line = table.concat({...}, '\t')
+    msg.info(line)
+    if not log_file then return end
+    local f, err = io.open(log_file, 'a')
+    if not f then msg.error('cannot write: ' .. tostring(err)) return end
+    f:write(line, '\n')
+    f:close()
+end
+local function num(x) return string.format('%.0f', x) end
+
+-- ---------------- drawing ----------------
+local function time(s)
+    s = math.floor(s)
+    local h, m = math.floor(s / 3600), math.floor(s / 60) % 60
+    if duration >= 3600 then return string.format('%d:%02d:%02d', h, m, s % 60) end
+    return string.format('%d:%02d', m, s % 60)
+end
+local function rect(x1, y1, x2, y2, color, alpha)
+    return string.format('{\\an7\\pos(0,0)\\bord0\\shad0\\1c&H%s&\\1a&H%s&\\p1}m %.0f %.0f l %.0f %.0f %.0f %.0f %.0f %.0f{\\p0}',
+        color, alpha, x1, y1, x2, y1, x2, y2, x1, y2)
+end
+local function triangle(x, y, v)
+    return string.format('{\\an7\\pos(0,0)\\bord0\\shad0\\1c&HFFFFFF&\\p1}m %.0f %.0f l %.0f %.0f %.0f %.0f{\\p0}',
+        x, y, x + v * 0.9, y + v / 2, x, y + v)
+end
+local function text(x, y, an, size, t, extra)
+    t = t:gsub('\\', '/'):gsub('{', '('):gsub('}', ')'):gsub('\n', ' ')
+    return string.format('{\\an%d\\pos(%.0f,%.0f)\\q2\\bord0\\shad0\\b1\\fs%.0f\\1c&HFFFFFF&%s}%s', an, x, y, size, extra or '', t)
+end
+local function layout()
+    local w, h = mp.get_osd_size()
+    if not w or w < 10 then return nil end
+    local s = h / 768
+    return w, h, s, { x1 = 190 * s, x2 = w - 225 * s, y = h - 45 * s, top = h - 90 * s,
+        -- volume: speaker at the very bottom right, a vertical slider above it (hl = left edge of the column)
+        hl = w - 90 * s, hlx = w - 45 * s, hl_top = h - 290 * s, hl_bottom = h - 110 * s, hl_panel = h - 315 * s }
+end
+
+local function draw()
+    local w, h, s, bar = layout()
+    if not w then return end
+    ov.res_x, ov.res_y = w, h
+    local e = {}
+    if state ~= 'playing' then
+        e[1] = rect(0, 0, w, h, '000000', '00')
+        e[2] = text(w / 2, h / 2, 5, 48 * s, state == 'quit' and text_closing or text_opening)
+    else
+        local pause = mp.get_property_bool('pause')
+        if not pause and mp.get_time() > visible_until then ov:remove() return end
+        e[#e + 1] = rect(0, 0, w, 70 * s, '000000', '50')
+        e[#e + 1] = text(28 * s, 35 * s, 4, 32 * s, mp.get_property('media-title') or '',
+            string.format('\\clip(0,0,%.0f,%.0f)', w - 28 * s, 70 * s))
+        e[#e + 1] = rect(0, bar.top, w, h, '000000', '50')
+        if pause then
+            e[#e + 1] = triangle(28 * s, bar.y - 19 * s, 38 * s)
+            e[#e + 1] = rect(w / 2 - 80 * s, h / 2 - 80 * s, w / 2 + 80 * s, h / 2 + 80 * s, '000000', '50')
+            e[#e + 1] = triangle(w / 2 - 38 * s, h / 2 - 50 * s, 100 * s)
+        else
+            e[#e + 1] = rect(28 * s, bar.y - 18 * s, 39 * s, bar.y + 18 * s, 'FFFFFF', '00')
+            e[#e + 1] = rect(48 * s, bar.y - 18 * s, 59 * s, bar.y + 18 * s, 'FFFFFF', '00')
+        end
+        e[#e + 1] = text(bar.x1 - 18 * s, bar.y, 6, 24 * s, time(pos))
+        e[#e + 1] = text(bar.x2 + 18 * s, bar.y, 4, 24 * s, time(duration))
+        local p = duration > 0 and math.min(1, pos / duration) or 0
+        local px = bar.x1 + (bar.x2 - bar.x1) * p
+        e[#e + 1] = rect(bar.x1, bar.y - 7 * s, bar.x2, bar.y + 7 * s, 'FFFFFF', '90')
+        e[#e + 1] = rect(bar.x1, bar.y - 7 * s, px, bar.y + 7 * s, '0000FF', '00')
+        e[#e + 1] = rect(px - 7 * s, bar.y - 17 * s, px + 7 * s, bar.y + 17 * s, 'FFFFFF', '00')
+        -- speaker and the vertical volume slider above it
+        local rx, ry = bar.hlx - 12 * s, bar.y
+        e[#e + 1] = string.format('{\\an7\\pos(0,0)\\bord0\\shad0\\1c&HFFFFFF&\\p1}m %.0f %.0f l %.0f %.0f %.0f %.0f %.0f %.0f %.0f %.0f %.0f %.0f{\\p0}',
+            rx, ry - 7 * s, rx + 9 * s, ry - 7 * s, rx + 24 * s, ry - 19 * s, rx + 24 * s, ry + 19 * s, rx + 9 * s, ry + 7 * s, rx, ry + 7 * s)
+        local hl = mp.get_property_number('volume', 100)
+        local hy = bar.hl_bottom - (bar.hl_bottom - bar.hl_top) * math.min(100, hl) / 100
+        e[#e + 1] = rect(bar.hl, bar.hl_panel, w, bar.top, '000000', '50')
+        e[#e + 1] = rect(bar.hlx - 7 * s, bar.hl_top, bar.hlx + 7 * s, bar.hl_bottom, 'FFFFFF', '90')
+        e[#e + 1] = rect(bar.hlx - 7 * s, hy, bar.hlx + 7 * s, bar.hl_bottom, '0000FF', '00')
+        e[#e + 1] = rect(bar.hlx - 18 * s, hy - 7 * s, bar.hlx + 18 * s, hy + 7 * s, 'FFFFFF', '00')
+    end
+    ov.data = table.concat(e, '\n')
+    ov:update()
+end
+
+-- ---------------- volume ----------------
+-- Remembered in volume.txt next to the file with statistics.
+local volume_file = log_file and log_file:gsub('[^/\\]+$', 'volume.txt')
+if volume_file then
+    local f = io.open(volume_file, 'r')
+    local v = f and tonumber(f:read('*l') or '')
+    if f then f:close() end
+    -- at least 20, so that the next video does not start silent
+    if v then mp.set_property_number('volume', math.max(20, math.min(100, v))) end
+end
+local function set_volume(v, no_save)
+    v = math.max(0, math.min(100, math.floor(v + 0.5)))
+    mp.set_property_number('volume', v)
+    if volume_file and not no_save then
+        local f = io.open(volume_file, 'w')
+        if f then f:write(num(v), '\n') f:close() end
+    end
+end
+
+-- ---------------- controls ----------------
+local function show() visible_until = mp.get_time() + 3; draw() end
+local function pause() if state == 'playing' then mp.commandv('cycle', 'pause'); show() end end
+local dragging = false        -- the volume slider is being dragged
+local function follow_mouse(no_save)
+    local _, y = mp.get_mouse_pos()
+    local w, h, s, bar = layout()
+    if w then set_volume((bar.hl_bottom - y) / (bar.hl_bottom - bar.hl_top) * 100, no_save) end
+    show()
+end
+local function click(ev)
+    if ev.event == 'up' then
+        if dragging then dragging = false; follow_mouse() end
+        return
+    elseif ev.event ~= 'down' and ev.event ~= 'press' then return end
+    if state ~= 'playing' then return end
+    local x, y = mp.get_mouse_pos()
+    local w, h, s, bar = layout()
+    -- the slider is visible only with the other controls; when it is not, this is an ordinary click into the video
+    local visible = mp.get_property_bool('pause') or mp.get_time() <= visible_until
+    if w and visible and x >= bar.hl and y >= bar.hl_panel and y < bar.top then
+        dragging = ev.event == 'down'
+        follow_mouse(dragging)
+    elseif w and y >= bar.top and x >= bar.hl then
+        show()      -- speaker: only show the controls
+    elseif w and y >= bar.top and x >= bar.x1 - 12 * s then
+        if x > bar.x2 + 12 * s or duration <= 0 then show() return end
+        local p = math.max(0, math.min(1, (x - bar.x1) / (bar.x2 - bar.x1)))
+        mp.commandv('seek', tostring(p * math.max(0, duration - 5)), 'absolute')
+        show()
+    else pause() end
+end
+local function quit()
+    if state == 'quit' then return end
+    state = 'quit'
+    mp.set_property_bool('pause', true)
+    draw()
+    log_line('CLOSING')
+    mp.add_timeout(0.1, function() mp.command('quit') end)
+end
+mp.add_forced_key_binding('MBTN_LEFT', 'click', click, {complex = true})
+for i, k in ipairs({'MBTN_RIGHT', 'MBTN_BACK', 'ESC', 'BS', 'DEL', 'q', 'Q', 'STOP', 'GO_BACK'}) do
+    mp.add_forced_key_binding(k, 'quit' .. i, quit)
+end
+local function wheel(o)
+    return function()
+        if state ~= 'playing' then return end
+        set_volume(mp.get_property_number('volume', 100) + o)
+        show()
+    end
+end
+mp.add_forced_key_binding('WHEEL_UP', 'louder', wheel(5))
+mp.add_forced_key_binding('WHEEL_DOWN', 'quieter', wheel(-5))
+mp.add_forced_key_binding('SPACE', 'pause', pause)
+mp.add_forced_key_binding('PLAYPAUSE', 'pause2', pause)
+
+local first_move = true
+mp.observe_property('mouse-pos', 'native', function(_, v)
+    if first_move then first_move = false return end
+    if dragging then follow_mouse(true)
+    elseif v and v.hover and state == 'playing' then show() end
+end)
+mp.observe_property('osd-dimensions', 'native', draw)
+mp.add_periodic_timer(0.5, function() if state == 'playing' then draw() end end)
+
+-- ---------------- progress of the video ----------------
+mp.register_event('start-file', function()
+    cur_id, cur_path = nil, mp.get_property('path')
+    pos, max_pos, duration, watched = 0, 0, 0, 0
+    if state ~= 'quit' then state = 'loading'; draw() end
+end)
+mp.add_hook('on_load', 5, function()
+    local id = (mp.get_property('path') or ''):match('[?&]v=([%w_-]+)')
+    if id and start_at[id] then
+        mp.set_property('file-local-options/start', tostring(start_at[id]))
+        start_at[id] = nil
+    end
+end)
+mp.register_event('file-loaded', function()
+    cur_id = cur_path and cur_path:match('[?&]v=([%w_-]+)')
+    duration = mp.get_property_number('duration', 0) or 0
+    if cur_id then log_line('START', cur_id) end
+end)
+mp.register_event('playback-restart', function()
+    if state == 'loading' then state = 'playing'; visible_until = mp.get_time() + 3; draw() end
+end)
+mp.observe_property('time-pos', 'number', function(_, v)
+    if not v or not cur_id then return end
+    local d = v - pos
+    if d > 0 and d < 2 then watched = watched + d end      -- skipped time does not count
+    pos = v
+    if v > max_pos then max_pos = v end
+end)
+mp.observe_property('duration', 'number', function(_, v) if v and v > 0 then duration = v end end)
+mp.add_periodic_timer(30, function()
+    if cur_id and state == 'playing' and not mp.get_property_bool('pause') then
+        log_line('POSITION', cur_id, num(pos), num(max_pos), num(duration), num(watched))
+    end
+end)
+mp.register_event('end-file', function(ev)
+    if cur_id then
+        log_line('END', cur_id, num(pos), num(max_pos), num(duration), num(watched), ev.reason or '?')
+    elseif ev.reason == 'error' then
+        log_line('ERROR', tostring(cur_path))
+    end
+    cur_id = nil
+end)
+draw()

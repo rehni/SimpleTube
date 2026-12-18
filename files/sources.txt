@@ -1,0 +1,6 @@
+# Extra video sources, one per line. Lines starting with # are ignored.
+# Searches for each language are in languages.txt; similar videos are found automatically from what is watched.
+#   search: <query>         YouTube search
+#   channel: <link>         newest videos of a channel, e.g. https://www.youtube.com/@MasaaMedved
+#   playlist: <link>        playlist, e.g. https://www.youtube.com/playlist?list=...
+#   video: <link>           one video

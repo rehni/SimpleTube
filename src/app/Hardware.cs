@@ -1,0 +1,108 @@
+// What this computer can do. Nothing is guessed from the name of the graphics card: its driver itself tells which codecs
+// it can decode and up to which resolution (D3D11 Video). The "Automatic" settings are chosen from that.
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text;
+
+namespace SimpleTube
+{
+    public class Hardware
+    {
+        public string Adapter = "";
+        public readonly Dictionary<string, int> MaxResolution = new Dictionary<string, int>();      // codec -> highest resolution, missing = not supported
+        public int ScreenHeight = 1080, Cores = Environment.ProcessorCount;
+        // chosen values
+        public string Codec = "h264";
+        public int Resolution = 720, Fps = 30;
+
+        static readonly Lazy<Hardware> current = new Lazy<Hardware>(Detect);
+        public static Hardware Current { get { return current.Value; } }
+
+        static Hardware Detect()
+        {
+            var h = new Hardware();
+            try { h.ScreenHeight = GetSystemMetrics(1); } catch { }
+            try { var d = new DisplayDevice(); d.cb = Marshal.SizeOf(d); for (uint i = 0; EnumDisplayDevices(null, i, ref d, 0); i++) if ((d.StateFlags & 4) != 0) { h.Adapter = d.DeviceString.Trim(); break; } } catch { }
+            try { h.DetectDecoders(); } catch (Exception e) { Files.Error("graphics detection: " + e.Message); }
+            h.Choose();
+            Files.Log("hardware.log", h + "; screen " + h.ScreenHeight + ", cores " + h.Cores + " -> " + h.Codec + " " + h.Resolution + "p " + h.Fps + " fps");
+            return h;
+        }
+
+        int Max(string codec) { int r; return MaxResolution.TryGetValue(codec, out r) ? r : 0; }
+        public void Choose()
+        {
+            // the lowest resolution that (almost) fills the screen; 768 lines = 720p
+            int r = Settings.Resolutions.Where(x => x >= 0.9 * ScreenHeight).DefaultIfEmpty(2160).Min();
+            if (r < 720) r = 720;
+            if (MaxResolution.Count == 0) { Codec = "h264"; Resolution = Cores >= 4 ? Math.Min(r, 720) : 480; Fps = 30; return; }
+            // H.264 is the easiest for the computer, but YouTube offers it only up to 1080p
+            string k = null;
+            if (r > 1080) k = new[] { "vp9", "av1" }.FirstOrDefault(x => Max(x) >= r);
+            if (k == null) { r = Math.Min(r, 1080); k = new[] { "h264", "vp9", "av1" }.FirstOrDefault(x => Max(x) >= r) ?? MaxResolution.OrderByDescending(x => x.Value).First().Key; }
+            Codec = k; Resolution = Math.Min(r, Max(k));
+            // cards without VP9 are older than about 2016, keep them at 30 frames
+            Fps = Cores >= 4 && (Max("vp9") > 0 || Max("av1") > 0) ? 60 : 30;
+        }
+
+        public override string ToString()
+        {
+            return Adapter + ": " + (MaxResolution.Count == 0 ? "–" : string.Join(", ", MaxResolution.Select(x => CodecName(x.Key) + " " + x.Value + "p")));
+        }
+        public static string CodecName(string codec) { return codec == "h264" ? "H.264" : codec == "vp9" ? "VP9" : "AV1"; }
+
+        // ---------------- D3D11 ----------------
+        [DllImport("user32.dll")] static extern int GetSystemMetrics(int i);
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        struct DisplayDevice
+        {
+            public int cb;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string DeviceName;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string DeviceString;
+            public int StateFlags;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string DeviceID;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string DeviceKey;
+        }
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool EnumDisplayDevices(string device, uint i, ref DisplayDevice d, uint flags);
+        [DllImport("d3d11.dll")]
+        static extern int D3D11CreateDevice(IntPtr adapter, int driver, IntPtr software, uint flags, IntPtr levels, uint count, uint sdk, out IntPtr device, IntPtr level, IntPtr context);
+
+        [StructLayout(LayoutKind.Sequential)] struct Descriptor { public Guid Profile; public uint Width, Height; public int Format; }
+        [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate uint CountFn(IntPtr d);
+        [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int ProfileFn(IntPtr d, uint i, out Guid g);
+        [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int ConfigFn(IntPtr d, ref Descriptor p, out uint count);
+        static T Method<T>(IntPtr instance, int order) { return Marshal.GetDelegateForFunctionPointer<T>(Marshal.ReadIntPtr(Marshal.ReadIntPtr(instance), order * IntPtr.Size)); }
+
+        void DetectDecoders()
+        {
+            IntPtr d, v;
+            Marshal.ThrowExceptionForHR(D3D11CreateDevice(IntPtr.Zero, 1, IntPtr.Zero, 0x800, IntPtr.Zero, 0, 7, out d, IntPtr.Zero, IntPtr.Zero));      // the real card, for video
+            try
+            {
+                var iid = new Guid("10EC4D5B-975A-4689-B9E4-D0AAC30FE333");      // ID3D11VideoDevice
+                Marshal.ThrowExceptionForHR(Marshal.QueryInterface(d, ref iid, out v));
+                try
+                {
+                    var profiles = new HashSet<Guid>(); uint n = Method<CountFn>(v, 11)(v); Guid g;
+                    for (uint i = 0; i < n; i++) if (Method<ProfileFn>(v, 12)(v, i, out g) >= 0) profiles.Add(g);
+                    var config = Method<ConfigFn>(v, 14);
+                    foreach (var k in new Dictionary<string, string> { { "h264", "1b81be68-a0c7-11d3-b984-00c04f2e73c5" }, { "vp9", "463707f8-a1d0-4585-876d-83aa6d60b89e" }, { "av1", "b8be4ccb-cf53-46ba-8d59-d6b8a6da5d2a" } })
+                    {
+                        var profile = new Guid(k.Value);
+                        if (!profiles.Contains(profile)) continue;
+                        foreach (int r in Settings.Resolutions.Reverse())
+                        {
+                            var p = new Descriptor { Profile = profile, Width = (uint)(r * 16 / 9 + 1) & ~1u, Height = (uint)r, Format = 103 };      // NV12
+                            uint count;
+                            if (config(v, ref p, out count) >= 0 && count > 0) { MaxResolution[k.Key] = r; break; }
+                        }
+                    }
+                }
+                finally { Marshal.Release(v); }
+            }
+            finally { Marshal.Release(d); }
+        }
+    }
+}
