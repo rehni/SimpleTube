@@ -283,6 +283,7 @@
       <RadioButton x:Name="MenuStarted" DockPanel.Dock="Top" Style="{StaticResource Menu}" Content="{DynamicResource t.started}" Tag="&#xE768;"/>
       <RadioButton x:Name="MenuFavorites" DockPanel.Dock="Top" Style="{StaticResource Menu}" Content="{DynamicResource t.favorites}" Tag="&#xEB52;"/>
       <RadioButton x:Name="MenuWatched" DockPanel.Dock="Top" Style="{StaticResource Menu}" Content="{DynamicResource t.watched}" Tag="&#xE73E;"/>
+      <TextBlock x:Name="MenuVersion" DockPanel.Dock="Bottom" FontSize="13" Foreground="{DynamicResource c.dim}" HorizontalAlignment="Center" Margin="0,0,0,10"/>
       <RadioButton x:Name="MenuSettings" DockPanel.Dock="Bottom" Style="{StaticResource Menu}" Content="{DynamicResource t.settings}" Tag="&#xE713;"/>
       <RadioButton x:Name="MenuOverview" DockPanel.Dock="Bottom" Style="{StaticResource Menu}" Content="{DynamicResource t.overview}" Tag="&#xE9D2;"/>
     </DockPanel>
