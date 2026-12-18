@@ -12,7 +12,6 @@ A lightweight player for YouTube that plays smoothly on very old and slow Window
 Made for children, seniors and everyone in between. **Not just for kids.**
 
 [![Latest release](https://img.shields.io/github/v/release/rehni/SimpleTube?label=release&color=d8152e)](https://github.com/rehni/SimpleTube/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/rehni/SimpleTube/total?color=d8152e)](https://github.com/rehni/SimpleTube/releases)
 ![No ads](https://img.shields.io/badge/ads-none-d8152e)
 ![No sign-in](https://img.shields.io/badge/sign--in-not%20needed-d8152e)
 [![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-d8152e?logo=windows&logoColor=white)](#requirements)
