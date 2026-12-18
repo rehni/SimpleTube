@@ -111,11 +111,18 @@ namespace SimpleTube
             sizeSlider.ValueChanged += (s, e) => { if (!updatingRange) { ApplySize(); SaveSize(); } };
             Win.SizeChanged += (s, e) => ComputeRange();
             panel.MouseLeftButtonUp += (s, e) => { var d = TileUnderMouse(e.OriginalSource); if (d != null) Play(d); };
-            foreach (var m in new Dictionary<string, string> { { "MenuNew", "new" }, { "MenuStarted", "started" }, { "MenuFavorites", "favorites" }, { "MenuWatched", "watched" }, { "MenuOverview", "overview" }, { "MenuSettings", "settingsPage" } })
+            var menus = new Dictionary<string, string> { { "MenuNew", "new" }, { "MenuStarted", "started" }, { "MenuFavorites", "favorites" }, { "MenuWatched", "watched" }, { "MenuOverview", "overview" }, { "MenuSettings", "settingsPage" } };
+            foreach (var m in menus)
             {
                 string destination = m.Value;
-                Element<RadioButton>(m.Key).Click += (s, e) => Show(destination);
+                Element<RadioButton>(m.Key).Click += (s, e) =>
+                {
+                    // the pages for parents may be behind the parental lock (ParentalLock.cs)
+                    if ((destination == "overview" || destination == "settingsPage") && !Unlock()) { Element<RadioButton>(menus.First(x => x.Value == page).Key).IsChecked = true; return; }
+                    Show(destination);
+                };
             }
+            Win.IsVisibleChanged += (s, e) => { if (!Win.IsVisible) Relock(); };
             Element<Button>("BtnClose").Click += (s, e) => Win.Close();
             Element<Button>("BtnMinimize").Click += (s, e) => Win.WindowState = WindowState.Minimized;      // stays on the taskbar
             Element<Button>("BtnUnhide").Click += (s, e) =>
@@ -234,6 +241,7 @@ namespace SimpleTube
             settingsPage.Visibility = isSettings ? Visibility.Visible : Visibility.Collapsed;
             if (isSettings) { videos = new List<Video>(); settingsPage.ScrollToTop(); ShowSettings(); return; }
             if (isOverview) { videos = new List<Video>(); overviewPage.ScrollToTop(); ShowOverview(); return; }
+            unlocked = false;
             videos = Videos(which);
             scroller.ScrollToTop();
             Footer();
@@ -623,6 +631,8 @@ namespace SimpleTube
             var v = Settings.Current; var h = Hardware.Current;
             Options("OptKids", v.kids, SetKids, M(2, T("mode-kids")), M(1, T("mode-young")), M(0, T("mode-all")));
             txtKids.Text = T(v.kids == 0 ? "kids-off-info" : v.kids == 1 ? "kids-on-info" : "kids-strict-info");
+            Options("OptLock", Locked, ChangeLock, M(true, T("on")), M(false, T("off")));
+            Element<TextBlock>("TxtLock").Text = Language.T("lock-info", ShortPath(LockFile));
             Options("OptLanguage", v.language, x => { if (x != Settings.Current.language) { Settings.Current.language = x; ModeChanged(); } },
                 new[] { M("", T("by-windows") + " (" + Language.All[Language.FromWindows()]["name"] + ")") }.Concat(Language.All.OrderBy(j => j.Key == "en" ? "" : j.Key, StringComparer.Ordinal).Select(j => M(j.Key, j.Value["name"]))).ToArray());      // English, then by the ISO code
             Options("OptTheme", v.theme, x => { v.theme = x; Settings.Save(); Theme.Apply(); }, M("auto", T("auto")), M("dark", "\uE708"), M("light", "\uE706"));
@@ -672,12 +682,12 @@ namespace SimpleTube
             var channel = new MenuItem { Style = style };
             video.Click += (s, e) =>
             {
-                if (!Ask(Language.T("hide-video", selected.Title), T("hide"), T("back"))) return;
+                if (!Unlock() || !Ask(Language.T("hide-video", selected.Title), T("hide"), T("back"))) return;
                 hidden.Videos.Add(selected.Id); hidden.Save(); Show(page);
             };
             channel.Click += (s, e) =>
             {
-                if (selected.ChannelId == "" || !Ask(Language.T("hide-channel", selected.Channel), T("hide"), T("back"))) return;
+                if (selected.ChannelId == "" || !Unlock() || !Ask(Language.T("hide-channel", selected.Channel), T("hide"), T("back"))) return;
                 hidden.Channels.Add(selected.ChannelId); hidden.Save(); Show(page);
             };
             panel.ContextMenu = new ContextMenu { FontSize = 17, Style = (Style)Win.FindResource("PopupMenu"), Items = { video, channel } };

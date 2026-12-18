@@ -38,7 +38,7 @@ Add-Type -AssemblyName System.Drawing
 $jpg = [Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq 'image/jpeg' }
 $q = New-Object Drawing.Imaging.EncoderParameters 1
 $q.Param[0] = New-Object Drawing.Imaging.EncoderParameter ([Drawing.Imaging.Encoder]::Quality), 88L
-$names = @{ 'window-new' = 'home-dark'; 'window-new-light' = 'home-light'; 'window-settings' = 'settings'; 'window-settings-playback' = 'settings-playback'; 'window-question' = 'kids-question' }
+$names = @{ 'window-new' = 'home-dark'; 'window-new-light' = 'home-light'; 'window-settings' = 'settings'; 'window-settings-playback' = 'settings-playback'; 'window-question' = 'kids-question'; 'window-pin' = 'pin' }
 foreach ($k in $names.Keys) {
     $png = Join-Path $Work "data\$k.png"
     if (-not (Test-Path $png)) { Write-Warning "missing $k"; continue }

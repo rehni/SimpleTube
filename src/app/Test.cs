@@ -208,6 +208,8 @@ namespace SimpleTube
                 Check("overview", page == "overview" && table.Items.Count == history.Count && !settingsPage.IsVisible && !scroller.IsVisible, table.Items.Count + " rows; " + txtSummary.Text);
                 for (int n = (int)-sizeSlider.Maximum; n <= (int)-sizeSlider.Minimum; n++) { sizeSlider.Value = -n; Win.UpdateLayout(); Check("menu with " + n + " columns", sideMenu.DesiredSize.Height + topBar.DesiredSize.Height <= 768.5 && Element<RadioButton>("MenuOverview").TranslatePoint(new Point(), Win).Y >= Element<RadioButton>("MenuWatched").TranslatePoint(new Point(0, Element<RadioButton>("MenuWatched").ActualHeight), Win).Y - 0.5, "" + (int)Element<RadioButton>("MenuOverview").TranslatePoint(new Point(), Win).Y); }
                 var q = CreateDialog(T("kids-ask"), T("mode-all"), T("back")); q.ShowActivated = false; q.Show(); q.UpdateLayout(); Screenshot(q, (int)q.ActualWidth, (int)q.ActualHeight, "window-question"); q.Close();
+                var pd = PinDialog(T("pin-enter"), x => { }); pd.ShowActivated = false; pd.Show(); pd.UpdateLayout(); Screenshot(pd, (int)pd.ActualWidth, (int)pd.ActualHeight, "window-pin"); pd.Close();
+                bool hadLock = Locked; if (!hadLock) { SetPin("2468"); Check("parental lock", Locked && PinMatches("2468") && !PinMatches("2469"), File.ReadAllText(LockFile).Length + " characters in the file"); File.Delete(LockFile); }
                 return;
             }
             var sw = Stopwatch.StartNew();

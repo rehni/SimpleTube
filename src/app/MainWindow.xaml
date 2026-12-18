@@ -303,6 +303,9 @@
         <TextBlock Text="{DynamicResource t.kids}" Style="{StaticResource Heading}" Margin="0,2,0,10"/>
         <WrapPanel x:Name="OptKids"/>
         <TextBlock x:Name="TxtKids" Style="{StaticResource Note}"/>
+        <TextBlock Text="{DynamicResource t.lock}" Style="{StaticResource Heading}"/>
+        <WrapPanel x:Name="OptLock"/>
+        <TextBlock x:Name="TxtLock" Style="{StaticResource Note}"/>
         <TextBlock Text="{DynamicResource t.size}" Style="{StaticResource Heading}"/>
         <WrapPanel x:Name="OptSize"/>
         <!-- the slider is always in the middle of the window (margin set by ApplySize), so that it does not move away under the mouse -->

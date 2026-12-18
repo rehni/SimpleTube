@@ -94,7 +94,7 @@ A picture is a video. Click it and it plays, full screen. Click anywhere to paus
 <td width="33%" valign="top">
 
 ### 🧸 Simply safe for children
-The **Kids** and **Young** modes offer only videos YouTube marks as made for kids, or whose title clearly says so. A parent can hide any video or a whole channel with one click.
+The **Kids** and **Young** modes offer only videos YouTube marks as made for kids, or whose title clearly says so. A parent can hide any video or a whole channel with one click, and a **parental lock** with a PIN keeps the settings in the parent's hands.
 
 </td>
 </tr>
@@ -176,6 +176,8 @@ English · Čeština · Slovenčina · Deutsch · Français · Español · Portu
 
 ## For parents
 
+<img src="docs/screenshots/pin.jpg" align="right" width="210" alt="The parental lock: a PIN typed on big number buttons">
+
 - **Three modes by age**, chosen in Settings under **Who is watching** and shown next to the name in the header:
   - **Kids**: only videos that YouTube marks as made for kids. For the youngest.
   - **Young**: also other videos whose title or channel is clearly for children (fairy tales, cartoons, puppets, bedtime stories…).
@@ -184,6 +186,8 @@ English · Čeština · Slovenčina · Deutsch · Français · Español · Portu
   In Kids and Young, videos that YouTube's restricted mode does not allow are hidden.
 - **Hide a video or a whole channel** with a right click on its picture. Hidden videos can be offered again from **For parents**.
 - **For parents** shows what was played, what was watched to the end and how much time was spent.
+- **Parental lock**: with a PIN of 4 digits, Settings, For parents and hiding videos are only for those who know it, so a child cannot change the mode or the playback.
+  The PIN is typed on big buttons on the screen. After 5 wrong attempts it waits a minute. A forgotten PIN? Delete the file `data\parental-lock.txt` shown in Settings.
 - Switching to Unrestricted asks first.
 - No comments, no Shorts, no live chat, no links out of the app.
 
@@ -269,6 +273,12 @@ Loading a video can take a moment longer for that reason. A sponsor message spok
 <summary><b>Why does closing the window not end the program?</b></summary>
 
 It keeps waiting next to the clock, so it opens instantly next time and can update itself. To end it, right-click the icon next to the clock and choose **Exit**.
+</details>
+
+<details>
+<summary><b>Can a child change the settings?</b></summary>
+
+Not with the **parental lock** on. Settings, For parents and hiding videos then ask for your PIN of 4 digits. If you forget it, delete the file `parental-lock.txt` in the `data` folder of SimpleTube (Settings shows where it is) and the lock is off.
 </details>
 
 <details>
