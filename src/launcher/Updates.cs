@@ -29,13 +29,26 @@ static partial class Launcher
         CleanUp();
         try { ReplaceSelf(); } catch (Exception e) { Log("Launcher replacement: " + e.Message); }
         SetStatus(null);        // the application that runs now is the newest one
+        // the application asks for a check at once with this event (the button in its settings)
+        using (var request = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\SimpleTubeCheckUpdates" + Suffix))
+        {
 #if TEST
-        CheckForUpdates(true);
-        application.WaitForExit();
+            bool now = true;
 #else
-        if (application.WaitForExit(15000)) return;       // let the application start first
-        do CheckForUpdates(false); while (!application.WaitForExit(3600 * 1000));
+            if (application.WaitForExit(15000)) return;       // let the application start first
+            bool now = false;
 #endif
+            while (true)
+            {
+                CheckForUpdates(now);
+                now = false;
+                for (int s = 0; s < 3600 && !now; s++)      // about once an hour
+                {
+                    if (application.WaitForExit(0)) return;
+                    now = request.WaitOne(1000);
+                }
+            }
+        }
     }
 
     static void CheckForUpdates(bool now)
@@ -69,7 +82,6 @@ static partial class Launcher
                 manifest = DownloadText(files + "update.json");
             }
             components = new JavaScriptSerializer().Deserialize<UpdateManifest>(manifest).components;
-            File.WriteAllText(checkFile, "");
             // the application last and only if everything else succeeded, because it may need newer tools
             bool ok = true;
             foreach (var c in components.OrderBy(x => x.name == "app" ? 1 : 0))
@@ -79,6 +91,8 @@ static partial class Launcher
                 catch (Exception e) { ok = false; Log(c.name + " " + c.version + " could not be updated: " + e.Message); }
             }
             SetStatus(downloaded ? "ready" : null);
+            // written last: the application takes a newer file as the end of a check it asked for
+            File.WriteAllText(checkFile, "");
         }
         catch (Exception e) { Log("Checking for updates failed: " + e.Message); SetStatus(downloaded ? "ready" : null); }
     }

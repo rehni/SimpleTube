@@ -14,7 +14,8 @@ namespace SimpleTube
     {
         public string language = "";           // "" = as in Windows
         public string theme = "auto";          // auto = as in Windows, dark, light
-        public int kids = 0;                   // modes by age: 0 Unrestricted, 1 Young, 2 Kids (only videos marked as made for kids)
+        public int kids = 0;                   // modes by age: 0 Unrestricted, 1 Young (what YouTube's restricted mode allows, nothing for the smallest), 2 Kids (only videos marked as made for kids)
+        public bool youngSearch = false;       // the search page in the Young mode, turned on by a parent
         public int columns = 0;                // pictures in a row, 0 = by the screen width
         public int resolution = 0, fps = 0;                // 0 and "auto" = by what the computer can do (Hardware.cs)
         public string codec = "auto", decoding = "auto";
@@ -43,8 +44,9 @@ namespace SimpleTube
         }
         public static void Save() { try { Files.Write(FilePath, Current); } catch (Exception e) { Files.Error("settings: " + e.Message); } }
         public static bool Kids { get { return Current.kids > 0; } }
+        public static bool Young { get { return Current.kids == 1; } }
         // Each language and mode has its own catalog of videos
-        public static string CatalogFile { get { return Paths.InData("catalog-" + Language.Code + (Kids ? "-kids" : "") + ".json"); } }
+        public static string CatalogFile { get { return Paths.InData("catalog-" + Language.Code + (Young ? "-young" : Kids ? "-kids" : "") + ".json"); } }
 
         // Format selection for yt-dlp: first the chosen codec, and if the video does not have it, anything up to the chosen resolution
         public string Format()
@@ -145,11 +147,17 @@ namespace SimpleTube
         }
 
         // May the video be offered in the current mode?
+        //   Kids   only videos marked as made for kids
+        //   Young  what YouTube's restricted mode allows, without videos for the smallest (little-words) and without young-block words
+        // When the mark cannot be recognized, only words decide, and Young becomes stricter, not looser.
         public static bool Suitable(string audience, string title, string channel)
         {
             if (!Settings.Kids) return true;
-            if (string.IsNullOrEmpty(audience)) return Unavailable && Picker.LooksForKids(title + " " + channel);
-            return audience == "kids" || (audience == "general" && Settings.Current.kids == 1 && Picker.LooksForKids(title + " " + channel));
+            string t = title + " " + channel;
+            if (!Settings.Young) return audience == "kids" || (string.IsNullOrEmpty(audience) && Unavailable && Picker.LooksForKids(t));
+            if (Picker.ForLittleOnes(t) || Picker.Blocked(t)) return false;
+            if (string.IsNullOrEmpty(audience)) return Unavailable && Picker.LooksForKids(t);
+            return audience == "kids" || audience == "general";
         }
     }
 }

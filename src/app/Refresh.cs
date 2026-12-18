@@ -1,5 +1,5 @@
 // Looking for new videos in the background (yt-dlp): queries by language (languages.txt), sources from sources.txt, videos similar to favorites, and thumbnails.
-// In the kids mode the audience of each video is detected once (Audience in Settings.cs).
+// In the modes for children the audience of each video is detected once (Audience in Settings.cs).
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -18,7 +18,7 @@ namespace SimpleTube
     {
         const int MaxVideos = 800;
         // the strict kids mode keeps only about a quarter of the found videos, so it looks for more
-        static int PerSource { get { return Settings.Current.kids == 2 ? 80 : 40; } }
+        static int PerSource { get { return Settings.Current.kids == 2 ? 80 : Settings.Young ? 50 : 40; } }
         readonly Action<RefreshResult> report;
         readonly List<string> previous;
         readonly string file = Settings.CatalogFile, language = Language.Code;
@@ -114,10 +114,10 @@ namespace SimpleTube
         }
 
         static readonly string[] live = { "is_live", "is_upcoming", "post_live" };
-        void Find(string address, int count, string source, bool onlyLanguage)
+        // Videos of a search, a channel or a playlist, without live streams, short clips and endless loops
+        List<Video> List(string address, int count, string source)
         {
-            if (cancelled) return;
-            int exitCode, found = 0;
+            int exitCode; var list = new List<Video>();
             string v = YtDlp(string.Format("--ignore-config --cache-dir \"{0}\" --encoding utf-8 --js-runtimes \"deno:{1}\" --extractor-args \"youtube:lang={4}\" --flat-playlist --playlist-end {2} --ignore-errors --no-warnings " +
                 "--print \"%(id)s\t%(duration)s\t%(channel)s\t%(channel_id)s\t%(live_status)s\t%(title)s\" \"{3}\"",
                 Path.Combine(Paths.Data, @"cache\yt-dlp"), Paths.Deno, count, address.Replace("\"", ""), language == "zh" ? "zh-CN" : language), out exitCode);
@@ -127,7 +127,19 @@ namespace SimpleTube
                 if (c.Length < 6 || c[0].Length != 11 || live.Contains(c[4])) continue;
                 double length; double.TryParse(c[1], NumberStyles.Float, CultureInfo.InvariantCulture, out length);
                 if (length < 150 || length > 4 * 3600) continue;       // no short clips or endless loops
-                var n = new Video { id = c[0], title = c[5], channel = c[2], channelId = c[3], duration = (int)length, source = source, added = DateTime.Now.ToString("o") };
+                list.Add(new Video { id = c[0], title = c[5], channel = c[2], channelId = c[3], duration = (int)length, source = source, added = DateTime.Now.ToString("o") });
+            }
+            if (exitCode != 0 && list.Count == 0) throw new WebException("yt-dlp ended with " + exitCode);
+            return list;
+        }
+        void Find(string address, int count, string source, bool onlyLanguage)
+        {
+            if (cancelled) return;
+            int found = 0;
+            List<Video> list;
+            try { list = List(address, count, source); } catch (WebException) { list = new List<Video>(); }
+            foreach (var n in list)
+            {
                 if (onlyLanguage && !Picker.InLanguage(n)) continue;
                 found++;
                 Video s;
@@ -142,6 +154,19 @@ namespace SimpleTube
         }
         static int Weight(string z) { return z == "similar" ? 2 : z == "source" ? 1 : 0; }
         void Search(string query, string source) { Find("ytsearch" + PerSource + ":" + query, PerSource, source, true); }
+
+        // The search page (Search.cs): videos for what the user wrote, in the modes for children with their audience detected.
+        // Throws WebException when nothing could be loaded. Called from a background thread.
+        public static List<Video> SearchNow(string query, int count)
+        {
+            var list = new Refresher(new List<string>(), x => { }).List("ytsearch" + count + ":" + query.Replace(":", " "), count, "search");
+            if (Settings.Kids)
+            {
+                var byId = list.GroupBy(v => v.id).ToDictionary(g => g.Key, g => g.First());
+                Audience.CheckAll(byId.Keys.ToList(), () => false, (id, audience) => { lock (byId) byId[id].audience = audience; });
+            }
+            return list;
+        }
 
         // Name of the show from the title: the part before | • - ( : and emoji, at most 5 words
         static string ShowName(string title)
@@ -176,7 +201,7 @@ namespace SimpleTube
                     if (exitCode == 0 && !cancelled) File.WriteAllText(updatesDir, v);
                 }
 
-                foreach (var q in Language.T("search").Split(';')) Search(q.Trim(), "search");
+                foreach (var q in Language.T(Settings.Young ? "search-young" : "search").Split(';')) Search(q.Trim(), "search");
                 foreach (var r0 in File.ReadAllLines(Path.Combine(Paths.AppDir, "sources.txt"), Files.Utf8))
                 {
                     var m = Regex.Match(r0.Trim(), @"^(\w+)\s*:\s*(.+)$");

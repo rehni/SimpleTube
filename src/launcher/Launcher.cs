@@ -5,6 +5,7 @@
 //   variable SIMPLETUBE_ROOT              root folder; user data belongs to SIMPLETUBE_ROOT\data
 //   exit code 3                    the application is already running (it shows its window)
 //   argument --tray                start hidden, with an icon next to the clock (the launcher only passes it on)
+//   event Local\SimpleTubeCheckUpdates   set by the application: check for updates now; data\updates\last-check.txt is written at the end of a check
 // A version that does not report twice in a row (three times if verified before) is marked as broken: the previous one is used and data returns to the state before its first start.
 using System;
 using System.Collections.Generic;
@@ -16,7 +17,7 @@ using System.Threading;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
-[assembly: AssemblyVersion("1.3.0")]        // own version number of the launcher (also its file version); when it is raised, the launcher replaces itself
+[assembly: AssemblyVersion("1.4.0")]        // own version number of the launcher (also its file version); when it is raised, the launcher replaces itself
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly: AssemblyTitle("SimpleTube")]
 [assembly: AssemblyProduct("SimpleTube")]

@@ -137,9 +137,10 @@ namespace SimpleTube
         public string lastPlayed, lastCompleted, title, channel, channelId, audience;
         public bool? unfinished;
         public bool kids;
+        public int mode = -1;        // Settings.kids when played; -1 in older records, which know only kids
 
-        // The kids mode and the normal mode have separate favorites, so that fairy tales do not decide what adults are offered
-        [ScriptIgnore] public bool ForThisMode { get { return kids == Settings.Kids; } }
+        // Each mode has its own favorites, so that fairy tales do not decide what adults or older children are offered
+        [ScriptIgnore] public bool ForThisMode { get { return (mode >= 0 ? mode : kids ? 2 : 0) == Settings.Current.kids; } }
 
         [ScriptIgnore] public DateTime Played { get { return ParseTime(lastPlayed); } }
         [ScriptIgnore] public DateTime Completed { get { return ParseTime(lastCompleted); } }
@@ -213,8 +214,12 @@ namespace SimpleTube
             return r.IsMatch(v.title + " " + v.channel);
         }
         // Recognizes by words that a video is for children (YouTube marks only some of them, see Settings.cs). Words of all languages are used.
-        static readonly Regex kidsWords = new Regex(string.Join("|", Language.All.Values.Where(j => j.ContainsKey("kids-words")).Select(j => j["kids-words"])), M);
+        static Regex Words(string key) { return new Regex(string.Join("|", Language.All.Values.Where(j => j.ContainsKey(key)).Select(j => "(" + j[key] + ")")), M); }
+        static readonly Regex kidsWords = Words("kids-words"), littleWords = Words("little-words"), blockWords = Words("young-block");
         public static bool LooksForKids(string t) { return kidsWords.IsMatch(t); }
+        // Young: videos for the smallest children, and words of topics not suitable for them (horror, violence, pranks...)
+        public static bool ForLittleOnes(string t) { return littleWords.IsMatch(t); }
+        public static bool Blocked(string t) { return blockWords.IsMatch(t); }
         // Similar to favorites, in the chosen language and (in the kids mode) for children first, with a bit of chance. An order once given is kept, new videos go after it.
         public static List<string> Order(Dictionary<string, Video> catalog, Dictionary<string, WatchRecord> history, List<string> previous)
         {
@@ -233,7 +238,7 @@ namespace SimpleTube
                 double s = v.source == "similar" ? 3 : v.source == "source" ? 2 : 1, o;
                 if (!string.IsNullOrEmpty(v.channelId) && channels.TryGetValue(v.channelId, out o)) s += Math.Min(3, o);
                 if (InLanguage(v)) s += 2;
-                if (Settings.Kids) s += (v.audience == "kids" ? 1 : 0) + (LooksForKids(v.title + " " + v.channel) ? 1.5 : 0);
+                if (Settings.Kids && !Settings.Young) s += (v.audience == "kids" ? 1 : 0) + (LooksForKids(v.title + " " + v.channel) ? 1.5 : 0);
                 scores.Add(new KeyValuePair<string, double>(v.id, s + 2.5 * random.NextDouble()));
             }
             return previous.Concat(scores.OrderByDescending(x => x.Value).Select(x => x.Key)).ToList();

@@ -1,10 +1,11 @@
 // Main window. Pages in the left menu:
 //   new         first the last unfinished video, then suggestions the user has not seen yet (ordered by Picker.Order)
+//   find        search (Search.cs), only in Unrestricted and, when a parent allows it, in Young
 //   started     by the time they were left, they continue where they ended
 //   favorites   played more than once, by the number of plays
 //   watched     finished at least once, by the last completion
 //   overview    statistics and hidden videos (in the kids mode called "for parents")
-//   settings    kids mode, size of the interface, language, look, playback
+//   settings    mode by age, parental lock, size of the interface, language, look, playback
 // All texts are in languages.txt, in the window under the names "t.<key>".
 // Colors are in Theme.cs. The standard Windows controls highlight in blue, so they have their own look.
 using System;
@@ -103,6 +104,7 @@ namespace SimpleTube
             pageContent.LayoutTransform = preview.LayoutTransform = contentScale;
             panel.ItemTemplateSelector = new TileSelector { Tile = (DataTemplate)Win.FindResource("Tile"), Skeleton = (DataTemplate)Win.FindResource("Skeleton") };
             panel.ItemsSource = new CompositeCollection { new CollectionContainer { Collection = tiles }, new CollectionContainer { Collection = skeletons } };
+            PrepareSearch();
             ApplyTexts();
 
             for (int i = 0; i < 2; i++) new Thread(LoadImages) { IsBackground = true, Priority = ThreadPriority.BelowNormal, Name = "images" }.Start();
@@ -111,7 +113,7 @@ namespace SimpleTube
             sizeSlider.ValueChanged += (s, e) => { if (!updatingRange) { ApplySize(); SaveSize(); } };
             Win.SizeChanged += (s, e) => ComputeRange();
             panel.MouseLeftButtonUp += (s, e) => { var d = TileUnderMouse(e.OriginalSource); if (d != null) Play(d); };
-            var menus = new Dictionary<string, string> { { "MenuNew", "new" }, { "MenuStarted", "started" }, { "MenuFavorites", "favorites" }, { "MenuWatched", "watched" }, { "MenuOverview", "overview" }, { "MenuSettings", "settingsPage" } };
+            var menus = new Dictionary<string, string> { { "MenuNew", "new" }, { "MenuSearch", "find" }, { "MenuStarted", "started" }, { "MenuFavorites", "favorites" }, { "MenuWatched", "watched" }, { "MenuOverview", "overview" }, { "MenuSettings", "settingsPage" } };
             foreach (var m in menus)
             {
                 string destination = m.Value;
@@ -138,6 +140,7 @@ namespace SimpleTube
             };
             CreateHideMenu();
             PrepareTray();
+            Element<Button>("BtnCheckUpdates").Click += (s, e) => CheckUpdatesNow();
 
             timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
             timer.Tick += (s, e) => Tik();
@@ -169,6 +172,7 @@ namespace SimpleTube
             Element<TextBlock>("MenuVersion").Text = Language.T("version", Paths.MyVersion);
             Element<Border>("KidsBadge").Visibility = Settings.Kids ? Visibility.Visible : Visibility.Collapsed;
             Element<TextBlock>("KidsBadgeText").Text = T(Settings.Current.kids == 2 ? "mode-kids" : "mode-young");
+            ShowSearchMenu();
             Win.FlowDirection = Language.RightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
             Element<ContentControl>("TableHeader").Content = new TableRow { Title = T("col-video"), Channel = T("col-channel"), Plays = T("col-played"), Completed = T("col-finished"), Minutes = T("col-minutes"), LastPlayed = T("col-last") };
         }
@@ -218,6 +222,7 @@ namespace SimpleTube
                 case "started": return FromHistory(z => z.unfinished == true, z => z.Played, false).ToList();
                 case "favorites": return FromHistory(z => z.plays >= 2, z => z.Played, true).ToList();
                 case "watched": return FromHistory(z => z.completes >= 1, z => z.Completed, false).ToList();
+                case "find": return found.ToList();
             }
             var v = Videos("started").Take(1).ToList();
             foreach (var id in newOrder)
@@ -242,6 +247,8 @@ namespace SimpleTube
             if (isSettings) { videos = new List<Video>(); settingsPage.ScrollToTop(); ShowSettings(); return; }
             if (isOverview) { videos = new List<Video>(); overviewPage.ScrollToTop(); ShowOverview(); return; }
             unlocked = false;
+            Element<FrameworkElement>("SearchBar").Visibility = which == "find" ? Visibility.Visible : Visibility.Collapsed;
+            if (which == "find") ShowSearchPage();
             videos = Videos(which);
             scroller.ScrollToTop();
             Footer();
@@ -289,6 +296,34 @@ namespace SimpleTube
         }
         bool updateAsked;
         const int UpdateCountdown = 30;
+
+        // The button at the end of the settings: the launcher checks for a new version at once (see Updates.cs).
+        // It writes data\updates\last-check.txt at the end of the check and status.txt while it downloads.
+#if TEST
+        const string LauncherSuffix = "Test";
+#else
+        const string LauncherSuffix = "";
+#endif
+        DateTime checkAsked; DispatcherTimer checkTimer;
+        void CheckUpdatesNow()
+        {
+            try { using (var e = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\SimpleTubeCheckUpdates" + LauncherSuffix)) e.Set(); }
+            catch (Exception e) { Files.Error("asking for an update check: " + e.Message); }
+            checkAsked = DateTime.Now;
+            Element<TextBlock>("TxtUpdateCheck").Text = T("update-checking");
+            if (checkTimer == null) { checkTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) }; checkTimer.Tick += (s, e) => CheckProgress(); }
+            checkTimer.Start();
+        }
+        void CheckProgress()
+        {
+            string status = "", last = Path.Combine(Paths.UpdatesDir, "last-check.txt");
+            try { string f = Path.Combine(Paths.UpdatesDir, "status.txt"); if (File.Exists(f)) status = File.ReadAllText(f).Trim(); } catch { }
+            bool checkedNow = File.Exists(last) && File.GetLastWriteTime(last) >= checkAsked.AddSeconds(-2);
+            string text = status == "downloading" ? T("update-downloading") : status == "ready" && checkedNow ? T("update-ready")
+                : checkedNow ? T("update-none") : (DateTime.Now - checkAsked).TotalSeconds > 60 ? T("update-failed") : T("update-checking");
+            Element<TextBlock>("TxtUpdateCheck").Text = text;
+            if (text != T("update-checking") && text != T("update-downloading")) { checkTimer.Stop(); ShowUpdateStatus(); if (page == "settingsPage") ShowSettings(); }
+        }
         // the application started after the restart shows its window, although the launcher starts it next to the clock
         public static readonly string ShowAfterRestart = Path.Combine(Paths.UpdatesDir, "show-after-restart.txt");
         bool AskUpdate()
@@ -316,6 +351,7 @@ namespace SimpleTube
         {
             ShowSkeletons();
             if (tiles.Count < videos.Count) footer.Text = T("loading-more");
+            else if (page == "find") footer.Text = findStatus;
             else if (page != "new") footer.Text = videos.Count > 0 ? "" : T("empty");
             else if (refresh != null) footer.Text = T("searching");
             else footer.Text = T(videos.Count > 0 ? "end" : "offline");
@@ -508,10 +544,10 @@ namespace SimpleTube
                     WatchRecord z;
                     if (!history.TryGetValue(c[1], out z))
                     {
-                        Video v; if (!catalog.TryGetValue(c[1], out v)) v = new Video();
+                        var v = KnownVideo(c[1]);
                         history[c[1]] = z = new WatchRecord { unfinished = true, title = v.title ?? "", channel = v.channel ?? "", channelId = v.channelId ?? "", duration = v.duration, audience = v.audience };
                     }
-                    z.plays++; z.kids = Settings.Kids;
+                    z.plays++; z.kids = Settings.Kids; z.mode = Settings.Current.kids;
                     z.lastPlayed = current.AddSeconds(order++).ToString("o");       // keep the order of the queue
                     p = new Playback { Id = c[1] };
                 }
@@ -580,7 +616,7 @@ namespace SimpleTube
         {
             int n = (int)-sizeSlider.Value;
             // base: a picture is 227 units including the gap, the menu is 170 units
-            double scrollBar = SystemParameters.VerticalScrollBarWidth, maxScale = WindowHeight / 650;       // the menu must fit the height, beyond that only the pictures grow
+            double scrollBar = SystemParameters.VerticalScrollBarWidth, maxScale = WindowHeight / (SearchAllowed ? 790 : 650);       // the menu must fit the height, beyond that only the pictures grow
             double space = WindowWidth - scrollBar - 18.5, m = space / (227.0 * n + 170);
             if (m > maxScale) m = (space - 170 * maxScale) / (227.0 * n);
             double dpi = VisualTreeHelper.GetDpi(Win).DpiScaleX, pitch = Math.Floor(227 * m * dpi) / dpi;
@@ -631,6 +667,8 @@ namespace SimpleTube
             var v = Settings.Current; var h = Hardware.Current;
             Options("OptKids", v.kids, SetKids, M(2, T("mode-kids")), M(1, T("mode-young")), M(0, T("mode-all")));
             txtKids.Text = T(v.kids == 0 ? "kids-off-info" : v.kids == 1 ? "kids-on-info" : "kids-strict-info");
+            Element<FrameworkElement>("YoungSearchPanel").Visibility = Settings.Young ? Visibility.Visible : Visibility.Collapsed;
+            Options("OptYoungSearch", v.youngSearch, x => { v.youngSearch = x; Settings.Save(); ShowSearchMenu(); ApplySize(); }, M(true, T("on")), M(false, T("off")));
             Options("OptLock", Locked, ChangeLock, M(true, T("on")), M(false, T("off")));
             Element<TextBlock>("TxtLock").Text = Language.T("lock-info", ShortPath(LockFile));
             Options("OptLanguage", v.language, x => { if (x != Settings.Current.language) { Settings.Current.language = x; ModeChanged(); } },

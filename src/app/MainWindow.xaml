@@ -283,6 +283,7 @@
     </DockPanel>
     <DockPanel x:Name="SideMenu" Width="170" Grid.Row="1" Background="{DynamicResource c.back}" LastChildFill="False">
       <RadioButton x:Name="MenuNew" DockPanel.Dock="Top" Style="{StaticResource Menu}" Content="{DynamicResource t.new}" Tag="&#xE734;" IsChecked="True"/>
+      <RadioButton x:Name="MenuSearch" DockPanel.Dock="Top" Style="{StaticResource Menu}" Content="{DynamicResource t.find}" Tag="&#xE721;" Visibility="Collapsed"/>
       <RadioButton x:Name="MenuStarted" DockPanel.Dock="Top" Style="{StaticResource Menu}" Content="{DynamicResource t.started}" Tag="&#xE768;"/>
       <RadioButton x:Name="MenuFavorites" DockPanel.Dock="Top" Style="{StaticResource Menu}" Content="{DynamicResource t.favorites}" Tag="&#xEB52;"/>
       <RadioButton x:Name="MenuWatched" DockPanel.Dock="Top" Style="{StaticResource Menu}" Content="{DynamicResource t.watched}" Tag="&#xE73E;"/>
@@ -292,6 +293,23 @@
     </DockPanel>
     <ScrollViewer x:Name="Scroller" Grid.Row="1" Grid.Column="1" VerticalScrollBarVisibility="Visible" PanningMode="VerticalOnly">
       <StackPanel x:Name="PageContent" Margin="18,8,0,20" HorizontalAlignment="Stretch">
+        <!-- the search page (Search.cs): a box, a button and earlier searches to click again -->
+        <StackPanel x:Name="SearchBar" Visibility="Collapsed" Margin="0,4,18,18">
+          <TextBlock Text="{DynamicResource t.find-prompt}" Style="{StaticResource Heading}" Margin="0,0,0,12"/>
+          <StackPanel Orientation="Horizontal">
+            <Border Width="560" CornerRadius="12" Background="{DynamicResource c.card}" BorderBrush="{DynamicResource c.accent}" BorderThickness="2">
+              <TextBox x:Name="FindBox" FontSize="22" Padding="12,9" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource c.text}"
+                       CaretBrush="{DynamicResource c.text}" SelectionBrush="{DynamicResource c.accent}" VerticalContentAlignment="Center" MaxLength="100"/>
+            </Border>
+            <Button x:Name="BtnFind" Style="{StaticResource ActionButton}" Margin="12,0,0,0" Padding="24,0">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="20" VerticalAlignment="Center" Margin="0,2,10,0"/>
+                <TextBlock Text="{DynamicResource t.find}" FontSize="20" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
+          </StackPanel>
+          <WrapPanel x:Name="FindRecent" Margin="0,16,0,0"/>
+        </StackPanel>
         <ItemsControl x:Name="Panel">
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
         </ItemsControl>
@@ -303,6 +321,11 @@
         <TextBlock Text="{DynamicResource t.kids}" Style="{StaticResource Heading}" Margin="0,2,0,10"/>
         <WrapPanel x:Name="OptKids"/>
         <TextBlock x:Name="TxtKids" Style="{StaticResource Note}"/>
+        <StackPanel x:Name="YoungSearchPanel" Visibility="Collapsed">
+          <TextBlock Text="{DynamicResource t.find-young}" Style="{StaticResource Subheading}"/>
+          <WrapPanel x:Name="OptYoungSearch"/>
+          <TextBlock Text="{DynamicResource t.find-young-info}" Style="{StaticResource Note}"/>
+        </StackPanel>
         <TextBlock Text="{DynamicResource t.lock}" Style="{StaticResource Heading}"/>
         <WrapPanel x:Name="OptLock"/>
         <TextBlock x:Name="TxtLock" Style="{StaticResource Note}"/>
@@ -343,6 +366,10 @@
           <WrapPanel x:Name="OptAutostart"/>
         </StackPanel>
         <TextBlock x:Name="TxtVersion" FontSize="14" Foreground="{DynamicResource c.dim}" Margin="0,22,0,0"/>
+        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+          <Button x:Name="BtnCheckUpdates" Style="{StaticResource ActionButton}" Content="{DynamicResource t.update-check}"/>
+          <TextBlock x:Name="TxtUpdateCheck" FontSize="16" Foreground="{DynamicResource c.text}" VerticalAlignment="Center" Margin="16,0,18,0" TextWrapping="Wrap"/>
+        </StackPanel>
       </StackPanel>
     </ScrollViewer>
     <ScrollViewer x:Name="OverviewPage" Grid.Row="1" Grid.Column="1" VerticalScrollBarVisibility="Visible" PanningMode="VerticalOnly" Visibility="Collapsed">

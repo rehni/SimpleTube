@@ -34,6 +34,16 @@ namespace SimpleTube
                 {
                     if (co == "update") { await Task.Delay(300); Show("settingsPage"); L(txtVersion.Text.Replace("\n", " ")); }
                     else if (co == "empty") await TestEmpty();
+                    else if (co == "updatecheck")
+                    {
+                        // the button at the end of the settings: the launcher checks at once and the answer appears next to it
+                        Show("settingsPage"); await Task.Delay(500);
+                        Element<Button>("BtnCheckUpdates").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                        var t = Element<TextBlock>("TxtUpdateCheck"); var sw = Stopwatch.StartNew();
+                        while (checkTimer.IsEnabled && sw.Elapsed.TotalSeconds < 90) await Task.Delay(200);
+                        Check("manual update check", t.Text != T("update-failed") && t.Text != T("update-checking"), t.Text + " after " + (int)sw.Elapsed.TotalSeconds + " s");
+                        settingsPage.ScrollToEnd(); Screenshot("window-update-check");
+                    }
                     else if (co == "restart")
                     {
                         // a downloaded update with the window open: the countdown, then the restart with the window
@@ -155,7 +165,7 @@ namespace SimpleTube
                     Settings.Current.kids = mode; ApplyTexts(); ShowSettings(); Win.UpdateLayout();
                     if (mode == 1 || j.Key == "en") Screenshot("language-" + j.Key + (mode == 0 ? "-videos" : ""));
                 }
-                Check("language " + j.Key, missing.Count == 0 && Language.T("search").Split(';').Length >= 4, Language.T("title") + ", " + DateTime.Now.ToString("g", Language.Culture) + (missing.Count > 0 ? ", wrong: " + string.Join(" ", missing) : ""));
+                Check("language " + j.Key, missing.Count == 0 && Language.T("search").Split(';').Length >= 4 && j.Value["search-young"].Split(';').Length >= 4, Language.T("title") + ", " + DateTime.Now.ToString("g", Language.Culture) + (missing.Count > 0 ? ", wrong: " + string.Join(" ", missing) : ""));
             }
             Settings.Current.language = original; Settings.Current.kids = 1; ApplyTexts(); ShowSettings();
         }
@@ -164,7 +174,7 @@ namespace SimpleTube
         {
             Action<string> print = t => { var v = Videos("new"); L(t + ": " + v.Count + " videos (" + string.Join(", ", v.GroupBy(x => x.audience ?? "unknown").Select(g => g.Key + " " + g.Count())) + "); " + string.Join(" / ", v.Take(6).Select(x => x.title))); };
             print("kids mode");
-            Check("kids mode without unsuitable", Videos("new").All(v => v.audience == "kids" || (v.audience == "general" && Picker.LooksForKids(v.title + " " + v.channel))), catalog.Values.Count(v => v.audience == "restricted") + " restricted, " + catalog.Values.Count(v => v.audience == "general") + " general in the catalog");
+            Check("young mode without unsuitable", Videos("new").All(v => (v.audience == "kids" || v.audience == "general") && !Picker.ForLittleOnes(v.title + " " + v.channel) && !Picker.Blocked(v.title + " " + v.channel)), catalog.Values.Count(v => v.audience == "restricted") + " restricted, " + catalog.Values.Count(v => v.audience == "general") + " general in the catalog");
             Settings.Current.kids = 2; print("strict"); Check("strict only marked", Videos("new").All(v => v.audience == "kids"), ""); Settings.Current.kids = 1;
             foreach (var l in new[] { "en", "de" })
             {
@@ -180,6 +190,22 @@ namespace SimpleTube
             Settings.Current.language = ""; Settings.Current.kids = 1; ModeChanged(); Show("new");
             Check("back to the Windows language", catalog.Count > 100 && Language.Code == Language.FromWindows(), Language.Code + ", " + catalog.Count);
             var v2 = new Settings(); L("format: " + v2.Format() + " | " + v2.Hwdec()); v2.codec = "vp9"; v2.resolution = 1080; v2.fps = 60; v2.decoding = "cpu"; L("format: " + v2.Format() + " | " + v2.Hwdec());
+        }
+
+        // The search page in the Young mode: results only of what the mode allows
+        async Task TestSearch()
+        {
+            Settings.Current.kids = 1; Settings.Current.youngSearch = true; ApplyTexts(); ApplySize();
+            Check("search in the menu", Element<RadioButton>("MenuSearch").IsVisible, "");
+            Element<RadioButton>("MenuSearch").IsChecked = true; findBox.Text = "lego build"; Find(findBox.Text);
+            var sw = Stopwatch.StartNew();
+            while (findStatus == T("find-searching") && sw.Elapsed.TotalSeconds < 90) await Task.Delay(100);
+            L("search: " + found.Count + " videos after " + (int)sw.Elapsed.TotalSeconds + " s; " + string.Join(" / ", found.Take(6).Select(v => v.title)));
+            Check("search results", found.Count > 0 && found.All(v => Audience.Suitable(v.audience, v.title, v.channel)), findStatus);
+            while ((adding || tiles.Take(10).Any(d => d.Image == null)) && sw.Elapsed.TotalSeconds < 120) await Task.Delay(100);
+            Screenshot("window-search");
+            Settings.Current.kids = 2; ApplyTexts(); Check("no search in Kids", !Element<RadioButton>("MenuSearch").IsVisible, "");
+            Settings.Current.kids = 1; ApplyTexts(); ApplySize(); Element<RadioButton>("MenuOverview").IsChecked = true; Show("overview");
         }
 
         async Task TestAll()
@@ -206,7 +232,9 @@ namespace SimpleTube
                 settingsPage.ScrollToVerticalOffset(Element<WrapPanel>("OptResolution").TranslatePoint(new Point(), settingsPage).Y - 150); Screenshot("window-settings-playback"); txtAdapter.Visibility = Visibility.Visible;
                 Element<RadioButton>("MenuOverview").IsChecked = true; Show("overview"); Screenshot("window-overview"); Settings.Current.kids = 0; ApplyTexts(); Screenshot("window-overview-normal"); Settings.Current.kids = 1; ApplyTexts();
                 Check("overview", page == "overview" && table.Items.Count == history.Count && !settingsPage.IsVisible && !scroller.IsVisible, table.Items.Count + " rows; " + txtSummary.Text);
-                for (int n = (int)-sizeSlider.Maximum; n <= (int)-sizeSlider.Minimum; n++) { sizeSlider.Value = -n; Win.UpdateLayout(); Check("menu with " + n + " columns", sideMenu.DesiredSize.Height + topBar.DesiredSize.Height <= 768.5 && Element<RadioButton>("MenuOverview").TranslatePoint(new Point(), Win).Y >= Element<RadioButton>("MenuWatched").TranslatePoint(new Point(0, Element<RadioButton>("MenuWatched").ActualHeight), Win).Y - 0.5, "" + (int)Element<RadioButton>("MenuOverview").TranslatePoint(new Point(), Win).Y); }
+                await TestSearch();
+                for (int n = (int)-sizeSlider.Maximum; n <= (int)-sizeSlider.Minimum; n++) { sizeSlider.Value = -n; Win.UpdateLayout(); Check("menu with " + n + " columns", sideMenu.DesiredSize.Height + topBar.DesiredSize.Height <= 768.5 && Element<RadioButton>("MenuOverview").TranslatePoint(new Point(), Win).Y >= Element<RadioButton>("MenuWatched").TranslatePoint(new Point(0, Element<RadioButton>("MenuWatched").ActualHeight), Win).Y - 0.5
+                    && Element<RadioButton>("MenuSettings").TranslatePoint(new Point(), Win).Y >= Element<RadioButton>("MenuOverview").TranslatePoint(new Point(0, Element<RadioButton>("MenuOverview").ActualHeight), Win).Y - 0.5, "" + (int)Element<RadioButton>("MenuOverview").TranslatePoint(new Point(), Win).Y); }
                 var q = CreateDialog(T("kids-ask"), T("mode-all"), T("back")); q.ShowActivated = false; q.Show(); q.UpdateLayout(); Screenshot(q, (int)q.ActualWidth, (int)q.ActualHeight, "window-question"); q.Close();
                 var pd = PinDialog(T("pin-enter"), x => { }); pd.ShowActivated = false; pd.Show(); pd.UpdateLayout(); Screenshot(pd, (int)pd.ActualWidth, (int)pd.ActualHeight, "window-pin"); pd.Close();
                 bool hadLock = Locked; if (!hadLock) { SetPin("2468"); Check("parental lock", Locked && PinMatches("2468") && !PinMatches("2469"), File.ReadAllText(LockFile).Length + " characters in the file"); File.Delete(LockFile); }

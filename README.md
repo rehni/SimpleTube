@@ -67,7 +67,7 @@ Click a picture and it plays. Click to pause, right-click to go back. That is al
 <td width="25%" valign="top">
 
 **🙂 Simple use**<br>
-Four places: New, Continue, Favorites, Watched. Nobody gets lost, nothing to learn.
+Four places: New, Continue, Favorites, Watched, and Search when you want it. Nobody gets lost, nothing to learn.
 
 </td>
 <td width="25%" valign="top">
@@ -90,13 +90,13 @@ Our test potato is a laptop with a 2-core **Pentium 987** and Intel HD graphics,
 <td width="33%" valign="top">
 
 ### 👆 Simply click and watch
-A picture is a video. Click it and it plays, full screen. Click anywhere to pause, right-click to go back. No menus to get lost in, no account, nothing to type.
+A picture is a video. Click it and it plays, full screen. Click anywhere to pause, right-click to go back. No menus to get lost in, no account, nothing you have to type.
 
 </td>
 <td width="33%" valign="top">
 
 ### 🧸 Simply safe for children
-The **Kids** and **Young** modes offer only videos YouTube marks as made for kids, or whose title clearly says so. A parent can hide any video or a whole channel with one click, and a **parental lock** with a PIN keeps the settings in the parent's hands.
+**Kids** offers only videos YouTube marks as made for kids. **Young** offers what YouTube's restricted mode allows, without baby videos, horror or pranks. A parent can hide any video or a whole channel with one click, and a **parental lock** with a PIN keeps the settings in the parent's hands.
 
 </td>
 </tr>
@@ -174,6 +174,10 @@ English · Čeština · Slovenčina · Deutsch · Français · Español · Portu
 <td width="50%"><img src="docs/screenshots/settings.jpg" alt="Settings: who is watching, interface size, language"><br><sub><b>Settings on one page.</b> Who is watching, the size of everything, language and the look.</sub></td>
 <td width="50%" align="center"><img src="docs/screenshots/kids-question.jpg" alt="A question: Unrestricted? Videos that are not meant for children will be offered too."><br><sub><b>Clear questions.</b> Nothing important changes without asking.</sub></td>
 </tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/search.jpg" alt="Search: a box with the words lego build, an earlier search to click again, and a grid of found videos"><br><sub><b>Search when you want it.</b> Write, click, watch. Earlier searches stay to click again.</sub></td>
+<td width="50%" valign="top"><br><sub><b>Always up to date.</b> Updates come by themselves. Impatient? <b>Check for a new version</b> at the end of Settings.</sub></td>
+</tr>
 </table>
 
 ## For parents
@@ -182,10 +186,10 @@ English · Čeština · Slovenčina · Deutsch · Français · Español · Portu
 
 - **Three modes by age**, chosen in Settings under **Who is watching** and shown next to the name in the header:
   - **Kids**: only videos that YouTube marks as made for kids. For the youngest.
-  - **Young**: also other videos whose title or channel is clearly for children (fairy tales, cartoons, puppets, bedtime stories…).
+  - **Young**: for older children. Science, animals, space, Lego, Minecraft, drawing, sport… Every video must pass YouTube's restricted mode,
+    and word lists in 20 languages leave out videos for the smallest (nursery rhymes, Peppa, Thomas…) and horror, violence or pranks.
   - **Unrestricted**: everything, as on YouTube. This is where a new installation starts.
-
-  In Kids and Young, videos that YouTube's restricted mode does not allow are hidden.
+- **Search**: a box to write what to watch, with earlier searches to click again. Always in Unrestricted; in Young only when a parent turns it on, and the results pass the same checks; never in Kids.
 - **Hide a video or a whole channel** with a right click on its picture. Hidden videos can be offered again from **For parents**.
 - **For parents** shows what was played, what was watched to the end and how much time was spent.
 - **Parental lock**: with a PIN of 4 digits, Settings, For parents and hiding videos are only for those who know it, so a child cannot change the mode or the playback.
@@ -194,7 +198,7 @@ English · Čeština · Slovenčina · Deutsch · Français · Español · Portu
 - No comments, no Shorts, no live chat, no links out of the app.
 
 > [!NOTE]
-> YouTube marks only some videos as made for kids, so SimpleTube also reads the titles. It is a strong filter, not a guarantee: for small children, stay nearby.
+> SimpleTube asks YouTube about every video and also reads the titles. It is a strong filter, not a guarantee: for small children, stay nearby.
 
 ## Simply automatic: how it picks the picture
 
@@ -338,6 +342,7 @@ Each component has its own version and is updated separately. The GitHub release
 (replaced with every version; the release of a version has only the installer and the portable zip);
 only components with a newer version are downloaded. A new version is stored next to the old one and used at the next start.
 The launcher looks for updates 15 seconds after the start (unless it did less than 50 minutes ago) and then every hour while the application runs.
+The button **Check for a new version** in Settings asks for a check at once (the named event `Local\SimpleTubeCheckUpdates`).
 A downloaded update is applied by a restart: while the window is closed and nothing plays, or with the window open after a 30 second countdown
 (it can be postponed; never during a video).
 
