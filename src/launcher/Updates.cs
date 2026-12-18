@@ -28,6 +28,7 @@ static partial class Launcher
         foreach (var d in Directory.GetDirectories(updatesDir, "new-*")) try { Directory.Delete(d, true); } catch { }       // unfinished downloads
         CleanUp();
         try { ReplaceSelf(); } catch (Exception e) { Log("Launcher replacement: " + e.Message); }
+        SetStatus(null);
 #if TEST
         CheckForUpdates(true);
         application.WaitForExit();
@@ -64,22 +65,33 @@ static partial class Launcher
             foreach (var c in components.OrderBy(x => x.name == "app" ? 1 : 0))
             {
                 if (c.name == "app" && !ok) { Log("The application waits until the other components are downloaded"); break; }
-                try { Download(c, baseUrl); }
+                try { if (Download(c, baseUrl)) downloaded = true; }
                 catch (Exception e) { ok = false; Log(c.name + " " + c.version + " could not be updated: " + e.Message); }
             }
+            SetStatus(downloaded ? "ready" : null);
         }
-        catch (Exception e) { Log("Checking for updates failed: " + e.Message); }
+        catch (Exception e) { Log("Checking for updates failed: " + e.Message); SetStatus(downloaded ? "ready" : null); }
+    }
+    // data\updates\status.txt tells the application what is going on: "downloading" or "ready" (used at the next start).
+    // Optional: an application that does not read it still works.
+    static bool downloaded;
+    static void SetStatus(string status)
+    {
+        string f = Path.Combine(updatesDir, "status.txt");
+        try { if (status == null) File.Delete(f); else File.WriteAllText(f, status); } catch { }
     }
 
-    static void Download(Component c, string baseUrl)
+    // Returns true when a new version was downloaded
+    static bool Download(Component c, string baseUrl)
     {
         if (!Regex.IsMatch(c.name ?? "", "^[a-z0-9][a-z0-9-]*$") || !Regex.IsMatch(c.version ?? "", @"^\d+\.\d+\.\d+$") || !Regex.IsMatch(c.sha256 ?? "", "^[0-9a-fA-F]{64}$")) throw new Exception("invalid update.json");
         string target = Path.Combine(DirOf(c.name), c.version); var existing = Versions(c.name).FirstOrDefault();
-        if (existing != null && Version.Parse(c.version) <= Version.Parse(existing.version)) return;      // a broken version counts too, it is not downloaded again
+        if (existing != null && Version.Parse(c.version) <= Version.Parse(existing.version)) return false;      // a broken version counts too, it is not downloaded again
         string url = Regex.IsMatch(c.url ?? "", @"^[\w.-]+\.zip$") ? baseUrl + "/latest/download/" + c.url : c.url;
         if (url == null || (!url.StartsWith(baseUrl + "/") && !url.StartsWith("https://github.com/"))) throw new Exception("address not allowed");
 
         string tempDir = Path.Combine(updatesDir, "new-" + Guid.NewGuid().ToString("N"));
+        SetStatus("downloading");
         try
         {
             string dir = Path.Combine(tempDir, c.version), zip = Path.Combine(tempDir, "new.zip");
@@ -113,6 +125,7 @@ static partial class Launcher
                 }
             }
             Log("Downloaded: " + c.name + " " + c.version + ", will be used at the next start");
+            return true;
         }
         finally { try { Directory.Delete(tempDir, true); } catch { } }
     }

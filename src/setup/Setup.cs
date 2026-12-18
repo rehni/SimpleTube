@@ -42,10 +42,12 @@ static class Setup
     static string MenuLink { get { return Path.Combine(startMenu, "SimpleTube.lnk"); } }
 
     // ---------------- texts (languages.txt of the application) ----------------
-    static Dictionary<string, string> texts; static string code = "en";
+    static Dictionary<string, Dictionary<string, string>> all;
+    static Dictionary<string, string> texts; static string code = "en", windowsCode = "en";
+    static string SettingsFile { get { return Path.Combine(installDir, "data", "settings.json"); } }
     static void ReadTexts()
     {
-        var all = new Dictionary<string, Dictionary<string, string>>(); Dictionary<string, string> j = null;
+        all = new Dictionary<string, Dictionary<string, string>>(); Dictionary<string, string> j = null;
         using (var r = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("languages.txt"), Encoding.UTF8))
             for (string s; (s = r.ReadLine()) != null; )
             {
@@ -54,13 +56,33 @@ static class Setup
                 int i = s.IndexOf(" = "); if (i > 0) j[s.Substring(0, i).Trim()] = s.Substring(i + 3).Trim().Replace("\\n", "\n");
             }
         string k = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
-        if (all.ContainsKey(k)) code = k;
-        texts = all["en"]; foreach (var t in all[code]) texts[t.Key] = t.Value;
+        if (all.ContainsKey(k)) windowsCode = k;
+        // a language chosen before (in the installer or in the application) is offered again
+        string chosen = ReadSettings().ContainsKey("language") ? ReadSettings()["language"] as string : null;
+        SetLanguage(!string.IsNullOrEmpty(chosen) && all.ContainsKey(chosen) ? chosen : windowsCode);
+    }
+    static void SetLanguage(string c)
+    {
+        code = c;
+        texts = new Dictionary<string, string>(all["en"]); foreach (var t in all[code]) texts[t.Key] = t.Value;
+    }
+    static Dictionary<string, object> ReadSettings()
+    {
+        try { return new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<Dictionary<string, object>>(File.ReadAllText(SettingsFile, Encoding.UTF8)) ?? new Dictionary<string, object>(); }
+        catch { return new Dictionary<string, object>(); }
+    }
+    // The application uses the language of the installation; the language of Windows is kept as "follow Windows"
+    static void SaveLanguage(string c)
+    {
+        var v = ReadSettings();
+        v["language"] = c == windowsCode ? "" : c;
+        Directory.CreateDirectory(Path.GetDirectoryName(SettingsFile));
+        File.WriteAllText(SettingsFile, new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(v), new UTF8Encoding(false));
     }
     static string T(string key) { return texts[key]; }
 
     // ---------------- installation ----------------
-    static void Install(bool onDesktop, bool inMenu, bool autostart, Action<double> progress)
+    static void Install(bool onDesktop, bool inMenu, bool autostart, string language, Action<double> progress)
     {
         StopApp();
         Directory.CreateDirectory(installDir);
@@ -100,6 +122,7 @@ static class Setup
         }
         finally { try { if (Directory.Exists(temp)) Directory.Delete(temp, true); } catch { } }
 
+        if (language != null) SaveLanguage(language);
         if (onDesktop) CreateLink(DesktopLink);
         if (inMenu) CreateLink(MenuLink);
         using (var k = Registry.CurrentUser.CreateSubKey(RunKey)) if (autostart) k.SetValue(Name, "\"" + exe + "\" --tray"); else k.DeleteValue(Name, false);
@@ -194,10 +217,19 @@ static class Setup
     }
     static TextBlock NewText(string text, double size, string color) { return new TextBlock { Text = text, FontSize = size, Foreground = C(color), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 18) }; }
 
+    static bool working;
     internal static Window CreateWindow(bool removing)
     {
         var w = new Window { Title = "SimpleTube", Width = 560, SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterScreen, Background = C("#0F0F0F"),
-            FontFamily = new FontFamily("Segoe UI"), FlowDirection = code == "ar" ? FlowDirection.RightToLeft : FlowDirection.LeftToRight };
+            FontFamily = new FontFamily("Segoe UI") };
+        w.Closing += (s, e) => e.Cancel = working;
+        Fill(w, removing, false);
+        return w;
+    }
+    // Content of the window, built again after a change of the language
+    static void Fill(Window w, bool removing, bool languagesOpen)
+    {
+        w.FlowDirection = code == "ar" ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         var page = new StackPanel { Margin = new Thickness(30, 26, 30, 28) }; w.Content = page;
         var logo = new Grid { Width = 44, Height = 44, FlowDirection = FlowDirection.LeftToRight, Margin = new Thickness(0, 0, 14, 0) };
         logo.Children.Add(new System.Windows.Shapes.Ellipse { Fill = C("#E0122F") });
@@ -206,7 +238,6 @@ static class Setup
         head.Children.Add(logo); head.Children.Add(new TextBlock { Text = "SimpleTube", FontSize = 30, FontWeight = FontWeights.Bold, Foreground = C("#F1F1F1"), VerticalAlignment = VerticalAlignment.Center });
         page.Children.Add(head);
         var body = new StackPanel(); page.Children.Add(body);
-        bool working = false; w.Closing += (s, e) => e.Cancel = working;
 
         Action<string, Button[]> finish = (text, buttons) =>
         {
@@ -232,19 +263,34 @@ static class Setup
             finish(T("uninstall-ask"), new[] {
                 NewButton(T("uninstall"), "#E0122F", () => run(T("uninstall-working"), p => Uninstall(), () => finish(T("uninstall-done"), new[] { NewButton(T("close"), "#3D3D3D", w.Close) }))),
                 NewButton(T("back"), "#3D3D3D", w.Close) });
-            return w;
+            return;
         }
         body.Children.Add(NewText(T("slogan"), 16, "#AAAAAA"));
+        // language of the installation and of the application: one button, the list opens below it
+        body.Children.Add(new WrapPanel { Margin = new Thickness(0, 0, 0, 16), Children = { NewButton(T("language") + ":  " + all[code]["name"] + (languagesOpen ? "  \u25B4" : "  \u25BE"), "#3D3D3D", () => Fill(w, false, !languagesOpen)) } });
+        if (languagesOpen)
+        {
+            var list = new WrapPanel { Margin = new Thickness(0, 0, 0, 12) };
+            foreach (var c in all.Keys)
+            {
+                string c0 = c;
+                var b = NewButton(all[c]["name"], c == code ? "#E0122F" : "#272727", () => { SetLanguage(c0); Fill(w, false, false); });
+                b.FontSize = 15; b.Margin = new Thickness(0, 0, 8, 8);
+                list.Children.Add(b);
+            }
+            body.Children.Add(list);
+            return;
+        }
         bool before = File.Exists(exe); string run0; using (var k = Registry.CurrentUser.OpenSubKey(RunKey)) run0 = k == null ? null : k.GetValue(Name) as string;
         var c1 = NewCheck(T("setup-desktop"), true); var c2 = NewCheck(T("setup-menu"), true); var c3 = NewCheck(T("autostart"), before && run0 != null);
         foreach (var c in new[] { c1, c2, c3 }) body.Children.Add(c);
         body.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0), Children = { NewButton(T("setup-install"), "#E0122F", () =>
         {
             bool a = c1.IsChecked == true, b = c2.IsChecked == true, c = c3.IsChecked == true;
-            run(T("setup-working"), p => Install(a, b, c, p), () => finish(T("setup-done"), new[] {
+            string language = code;
+            run(T("setup-working"), p => Install(a, b, c, language, p), () => finish(T("setup-done"), new[] {
                 NewButton(T("open"), "#E0122F", () => { Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = installDir }); w.Close(); }), NewButton(T("close"), "#3D3D3D", w.Close) }));
         }) } });
-        return w;
     }
 
     [STAThread]
@@ -254,15 +300,15 @@ static class Setup
         bool removing = Assembly.GetExecutingAssembly().GetManifestResourceInfo("package.zip") == null, silent = arg.Contains("--silent");
         if (silent)
         {
-            try { if (removing) Uninstall(); else Install(!arg.Contains("--no-desktop"), !arg.Contains("--no-menu"), arg.Contains("--autostart"), x => { }); return 0; }
+            try { if (removing) Uninstall(); else Install(!arg.Contains("--no-desktop"), !arg.Contains("--no-menu"), arg.Contains("--autostart"), null, x => { }); return 0; }
             catch (Exception e) { try { File.WriteAllText(Path.Combine(Path.GetTempPath(), "simpletube-setup-error.txt"), e.ToString()); } catch { } return 1; }
         }
 #if TEST
         if (arg.Contains("--screenshot"))
         {
-            var t = CreateWindow(removing); t.WindowStartupLocation = WindowStartupLocation.Manual; t.Left = -4000; t.ShowActivated = false; t.Show(); t.UpdateLayout();
+            var t = CreateWindow(removing); bool langs = arg.Contains("--languages"); if (langs) Fill(t, false, true); t.WindowStartupLocation = WindowStartupLocation.Manual; t.Left = -4000; t.ShowActivated = false; t.Show(); t.UpdateLayout();
             var v = (FrameworkElement)t.Content; var m = new System.Windows.Media.Imaging.RenderTargetBitmap((int)v.ActualWidth + 60, (int)v.ActualHeight + 54, 96, 96, PixelFormats.Pbgra32); m.Render(t);
-            var en = new System.Windows.Media.Imaging.PngBitmapEncoder(); en.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(m)); using (var f = File.Create(Path.Combine(testDir, removing ? "uninstall.png" : "setup.png"))) en.Save(f);
+            var en = new System.Windows.Media.Imaging.PngBitmapEncoder(); en.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(m)); using (var f = File.Create(Path.Combine(testDir, removing ? "uninstall.png" : langs ? "setup-languages.png" : "setup.png"))) en.Save(f);
             return 0;
         }
 #endif

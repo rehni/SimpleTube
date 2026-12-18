@@ -51,6 +51,7 @@ The launcher and the application agree only on this:
 | `SIMPLETUBE_ROOT` | root folder, user data belongs to `data\` in it |
 | exit code 3 | already running, its window is shown |
 | argument `--tray` | start hidden with an icon next to the clock |
+| `data\updates\status.txt` | optional, written by the launcher: `downloading` or `ready` (shown in the window) |
 
 So the whole program can be replaced by one written in another language. A version that does not report twice in a row is
 marked as broken, the previous one is started and data is restored from the backup made before the first start of the new one.

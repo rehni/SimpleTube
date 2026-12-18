@@ -1,6 +1,6 @@
 -- Playback in mpv: simple controls and a log for statistics.
 --   left click = pause / resume, click on the timeline = seek, right button, Esc, Backspace, Delete, Q, Stop = quit
--- Options (script-opts): player-opening, player-closing = texts while loading and closing, player-log = where to write, player-start = "id:seconds;id:seconds" (where to continue)
+-- Options (script-opts): player-opening, player-closing = texts while loading and closing, player-noads = note under the loading text, player-log = where to write, player-start = "id:seconds;id:seconds" (where to continue)
 -- Written lines (separated by tabs):
 --   START     id
 --   POSITION  id position maximum duration watched        (every 30 s, so that nothing is lost when the computer is switched off)
@@ -11,6 +11,7 @@
 local msg = require 'mp.msg'
 local log_file = mp.get_opt('player-log')
 local text_opening, text_closing = mp.get_opt('player-opening') or '…', mp.get_opt('player-closing') or '…'
+local text_noads = mp.get_opt('player-noads') or ''      -- loading takes a while, the user should know why
 local start_at = {}
 for id, s in (mp.get_opt('player-start') or ''):gmatch('([%w_-]+):(%d+)') do start_at[id] = tonumber(s) end
 
@@ -67,6 +68,7 @@ local function draw()
     if state ~= 'playing' then
         e[1] = rect(0, 0, w, h, '000000', '00')
         e[2] = text(w / 2, h / 2, 5, 48 * s, state == 'quit' and text_closing or text_opening)
+        if state ~= 'quit' and text_noads ~= '' then e[3] = text(w / 2, h / 2 + 70 * s, 5, 28 * s, text_noads, '\\b0\\1c&HAAAAAA&') end
     else
         local pause = mp.get_property_bool('pause')
         if not pause and mp.get_time() > visible_until then ov:remove() return end

@@ -34,6 +34,15 @@ namespace SimpleTube
                 {
                     if (co == "update") { await Task.Delay(300); Show("settingsPage"); L(txtVersion.Text.Replace("\n", " ")); }
                     else if (co == "empty") await TestEmpty();
+                    else if (co == "header")
+                    {
+                        // the minimize button and the text about a downloaded update
+                        File.WriteAllText(Path.Combine(Paths.UpdatesDir, "status.txt"), "downloading"); ShowUpdateStatus(); Screenshot("window-update-downloading");
+                        File.WriteAllText(Path.Combine(Paths.UpdatesDir, "status.txt"), "ready"); ShowUpdateStatus(); Screenshot("window-update-ready");
+                        File.Delete(Path.Combine(Paths.UpdatesDir, "status.txt"));
+                        var b = Element<Button>("BtnMinimize"); b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); await Task.Delay(300);
+                        Check("minimize button", b.IsVisible && Win.WindowState == WindowState.Minimized, Win.WindowState.ToString());
+                    }
                     else if (co == "icon")
                     {
                         while (tiles.Count == 0) await Task.Delay(100);

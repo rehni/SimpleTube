@@ -117,6 +117,7 @@ namespace SimpleTube
                 Element<RadioButton>(m.Key).Click += (s, e) => Show(destination);
             }
             Element<Button>("BtnClose").Click += (s, e) => Win.Close();
+            Element<Button>("BtnMinimize").Click += (s, e) => Win.WindowState = WindowState.Minimized;      // stays on the taskbar
             Element<Button>("BtnUnhide").Click += (s, e) =>
             {
                 hidden = new HiddenItems(); hidden.Save(); ShowOverview();
@@ -132,6 +133,8 @@ namespace SimpleTube
 
             timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
             timer.Tick += (s, e) => Tik();
+            var updates = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+            updates.Tick += (s, e) => ShowUpdateStatus(); updates.Start();
             Win.Closed += (s, e) => { timer.Stop(); if (sinceShown.IsRunning) Confirm(); if (refresh != null) refresh.Cancel(); };
 
             ComputeRange();
@@ -241,7 +244,17 @@ namespace SimpleTube
             int n = page == "new" && refresh != null ? Math.Max(0, 3 * (int)-sizeSlider.Value - videos.Count) : 0;
             while (skeletons.Count > n) skeletons.RemoveAt(skeletons.Count - 1);
             while (skeletons.Count < n) skeletons.Add(new Skeleton());
-            txtStatus.Text = n > 0 ? T("searching") : "";        // a refresh in the background, with enough videos to choose from, is not announced
+            searchingShown = n > 0;
+            txtStatus.Text = n > 0 ? T("searching") : updateText;        // a refresh in the background, with enough videos to choose from, is not announced
+        }
+        // The launcher writes data\updates\status.txt while it downloads an update, so the user knows something is going on
+        string updateText = ""; bool searchingShown;
+        void ShowUpdateStatus()
+        {
+            string s = "";
+            try { string f = Path.Combine(Paths.UpdatesDir, "status.txt"); if (File.Exists(f)) s = File.ReadAllText(f).Trim(); } catch { }
+            updateText = s == "downloading" ? T("update-downloading") : s == "ready" ? T("update-ready") : "";
+            if (!searchingShown) txtStatus.Text = updateText;
         }
         void Footer()
         {
@@ -371,6 +384,7 @@ namespace SimpleTube
                 "--cache=yes", "--demuxer-max-bytes=150MiB", "--demuxer-readahead-secs=30", "--sid=no", "--sub-auto=no",
                 "--fs", "--ontop", "--idle=no", "--force-window=immediate", "--keep-open=no", Quote("--title=SimpleTube"),
                 Quote("--script-opts-append=player-opening=" + T("opening")), Quote("--script-opts-append=player-closing=" + T("closing")),
+                Quote("--script-opts-append=player-noads=" + T("no-ads")),
                 // no mpv controls or keys, player.lua draws the controls
                 "--osc=no", "--osd-bar=no", "--taskbar-progress=no", "--osd-playing-msg=", "--input-default-bindings=no", "--input-doubleclick-time=0",
                 "--window-dragging=no", "--drag-and-drop=no", "--load-console=no", "--load-select=no", "--load-commands=no",

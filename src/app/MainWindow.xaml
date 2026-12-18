@@ -84,6 +84,26 @@
         </Setter.Value>
       </Setter>
     </Style>
+    <!-- minimizes the window to the taskbar -->
+    <Style x:Key="MinimizeButton" TargetType="Button">
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Grid Background="Transparent">
+              <Border x:Name="b" Background="{DynamicResource c.control}" CornerRadius="12" Margin="10,8,0,6">
+                <Path Data="M0,0 L18,0" Stroke="{DynamicResource c.text}" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,8,0,0"/>
+              </Border>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{DynamicResource c.hover}"/></Trigger>
+              <Trigger Property="IsPressed" Value="True"><Setter TargetName="b" Property="Opacity" Value="0.7"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
     <Style x:Key="CloseButton" TargetType="Button">
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
@@ -255,6 +275,7 @@
       </Border>
       <TextBlock Text="{DynamicResource t.title}" FontSize="27" FontWeight="Bold" Foreground="{DynamicResource c.text}" VerticalAlignment="Center" Margin="0,0,0,2"/>
       <Button x:Name="BtnClose" Style="{StaticResource CloseButton}" DockPanel.Dock="Right" Width="78"/>
+      <Button x:Name="BtnMinimize" Style="{StaticResource MinimizeButton}" DockPanel.Dock="Right" Width="66"/>
       <TextBlock x:Name="TxtStatus" DockPanel.Dock="Right" Margin="0,0,20,0" VerticalAlignment="Center" FontSize="15" Foreground="{DynamicResource c.dim}"/>
     </DockPanel>
     <DockPanel x:Name="SideMenu" Width="170" Grid.Row="1" Background="{DynamicResource c.back}" LastChildFill="False">
