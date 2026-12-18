@@ -34,6 +34,12 @@ namespace SimpleTube
                 {
                     if (co == "update") { await Task.Delay(300); Show("settingsPage"); L(txtVersion.Text.Replace("\n", " ")); }
                     else if (co == "empty") await TestEmpty();
+                    else if (co == "restart")
+                    {
+                        // a downloaded update with the window open: the countdown, then the restart with the window
+                        L("restart for the update, code " + Environment.GetEnvironmentVariable("SIMPLETUBE_RESTART"));
+                        File.WriteAllText(Path.Combine(Paths.UpdatesDir, "status.txt"), "ready"); ShowUpdateStatus();
+                    }
                     else if (co == "header")
                     {
                         // the minimize button and the text about a downloaded update

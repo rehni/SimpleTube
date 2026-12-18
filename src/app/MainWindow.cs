@@ -258,12 +258,46 @@ namespace SimpleTube
             // So it restarts itself while nobody uses it: hidden, nothing playing, running for a while.
             // Only with a launcher that can do it (it sets SIMPLETUBE_RESTART: the exit code that asks for the restart).
             int code;
-            if (s == "ready" && !Win.IsVisible && mpv == null && (DateTime.Now - Process.GetCurrentProcess().StartTime).TotalMinutes > 1
-                && int.TryParse(Environment.GetEnvironmentVariable("SIMPLETUBE_RESTART"), out code))
+            if (s != "ready" || mpv != null || exiting || !int.TryParse(Environment.GetEnvironmentVariable("SIMPLETUBE_RESTART"), out code)) return;
+            if (!Win.IsVisible && (DateTime.Now - Process.GetCurrentProcess().StartTime).TotalMinutes > 1)
             {
                 Files.Log("updates.log", "Restarting the application to use the downloaded update");
                 Exit(code);
             }
+            // in the window: a countdown, without a click the program restarts and shows the window again; once per run
+            else if (Win.IsVisible && !updateAsked && Win.OwnedWindows.Count == 0)
+            {
+                updateAsked = true;
+                if (!AskUpdate()) { Files.Log("updates.log", "The restart for the update was postponed"); return; }
+                Files.Log("updates.log", "Restarting the application to use the downloaded update, with the window");
+                try { File.WriteAllText(ShowAfterRestart, ""); } catch { }
+                Exit(code);
+            }
+        }
+        bool updateAsked;
+        const int UpdateCountdown = 30;
+        // the application started after the restart shows its window, although the launcher starts it next to the clock
+        public static readonly string ShowAfterRestart = Path.Combine(Paths.UpdatesDir, "show-after-restart.txt");
+        bool AskUpdate()
+        {
+            var w = CreateDialog(Language.T("update-restart", UpdateCountdown.ToString()), T("update-now"), T("update-later"));
+            var text = (TextBlock)((StackPanel)w.Content).Children[0];
+#if TEST
+            w.ShowActivated = false; w.WindowStartupLocation = WindowStartupLocation.Manual; w.Left = -4000; w.Top = 0;      // not on the screen of the user
+            w.ContentRendered += (s, e) => { w.UpdateLayout(); Screenshot(w, (int)w.ActualWidth, (int)w.ActualHeight, "window-update-countdown"); };
+#endif
+            int left = UpdateCountdown;
+            var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            timer.Tick += (s, e) =>
+            {
+                if (--left <= 0) { timer.Stop(); w.DialogResult = true; return; }
+                text.Text = Language.T("update-restart", left.ToString());
+            };
+            timer.Start();
+#if TEST
+            w.Closed += (s, e) => L("countdown closed, result " + w.DialogResult + " after " + (UpdateCountdown - left) + " s");
+#endif
+            try { return w.ShowDialog() == true; } finally { timer.Stop(); }
         }
         void Footer()
         {
@@ -665,8 +699,10 @@ namespace SimpleTube
 #if TEST
                     o.Test();
 #endif
-                    if (arg.Contains("--tray")) o.StartHidden();
-                    return arg.Contains("--tray") ? app.Run() : app.Run(o.Win);        // exit code of Shutdown(), e.g. the restart for an update
+                    bool tray = arg.Contains("--tray");
+                    if (tray && File.Exists(MainWindow.ShowAfterRestart)) { tray = false; try { File.Delete(MainWindow.ShowAfterRestart); } catch { } }
+                    if (tray) o.StartHidden();
+                    return tray ? app.Run() : app.Run(o.Win);        // exit code of Shutdown(), e.g. the restart for an update
                 }
                 catch (Exception e)
                 {

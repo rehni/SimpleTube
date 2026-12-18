@@ -44,6 +44,8 @@ Each component has its own version and is updated separately. The GitHub release
 (replaced with every version; the release of a version has only the installer and the portable zip);
 only components with a newer version are downloaded. A new version is stored next to the old one and used at the next start.
 The launcher looks for updates 15 seconds after the start (unless it did less than 50 minutes ago) and then every hour while the application runs.
+A downloaded update is applied by a restart: while the window is closed and nothing plays, or with the window open after a 30 second countdown
+(it can be postponed; never during a video).
 
 The launcher and the application agree only on this:
 
