@@ -119,6 +119,9 @@ static class Setup
             string updates = Path.Combine(installDir, "data", "updates");
             foreach (var v in Directory.GetDirectories(Path.Combine(installDir, "app")).Select(Path.GetFileName))
                 foreach (var kind in new[] { "broken-", "attempts-" }) { string f = Path.Combine(updates, kind + v + ".txt"); if (File.Exists(f)) File.Delete(f); }
+            // the first start after the installation looks for updates at once, even if an older version did a while ago
+            string lastCheck = Path.Combine(updates, "last-check.txt");
+            if (File.Exists(lastCheck)) File.Delete(lastCheck);
         }
         finally { try { if (Directory.Exists(temp)) Directory.Delete(temp, true); } catch { } }
 
