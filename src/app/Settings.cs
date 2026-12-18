@@ -14,7 +14,7 @@ namespace SimpleTube
     {
         public string language = "";           // "" = as in Windows
         public string theme = "auto";          // auto = as in Windows, dark, light
-        public int kids = 1;                   // 0 off, 1 on, 2 strict (only videos marked as made for kids)
+        public int kids = 0;                   // modes by age: 0 Unrestricted, 1 Young, 2 Kids (only videos marked as made for kids)
         public int columns = 0;                // pictures in a row, 0 = by the screen width
         public int resolution = 0, fps = 0;                // 0 and "auto" = by what the computer can do (Hardware.cs)
         public string codec = "auto", decoding = "auto";

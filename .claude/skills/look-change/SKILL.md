@@ -8,7 +8,8 @@ description: Routine after a change of the look or the texts of SimpleTube - che
 Talk to the owner in Czech. Everything runs hidden; test windows are drawn off the screen.
 
 1. **Texts**: every key of `[en]` in `files\languages.txt` must exist in all 20 languages (LF line endings,
-   no BOM). The look test checks it: 20 lines `OK    language xx` and no ERROR.
+   no BOM). Quick check in seconds: `powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File tools/check-languages.ps1`
+   (exit code 0 = all fine). The look test checks it too: 20 lines `OK    language xx` and no ERROR.
 2. **Pictures and tests** (about 4 minutes, in the background):
    ```
    powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File tools/readme-shots.ps1 > "$TEMP/readme-shots.log" 2>&1

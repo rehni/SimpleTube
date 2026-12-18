@@ -74,7 +74,7 @@ Four places: New, Continue, Favorites, Watched. Nobody gets lost, nothing to lea
 <td width="25%" valign="top">
 
 **⚙️ Simple setup**<br>
-Nothing. Language, picture quality and who is watching are chosen for you on the first start.
+Nothing. Language and picture quality are chosen for you on the first start. For children, a parent picks **Kids** or **Young** in Settings once.
 
 </td>
 </tr>
@@ -184,7 +184,7 @@ English · Čeština · Slovenčina · Deutsch · Français · Español · Portu
 - **Three modes by age**, chosen in Settings under **Who is watching** and shown next to the name in the header:
   - **Kids**: only videos that YouTube marks as made for kids. For the youngest.
   - **Young**: also other videos whose title or channel is clearly for children (fairy tales, cartoons, puppets, bedtime stories…).
-  - **Unrestricted**: everything, as on YouTube.
+  - **Unrestricted**: everything, as on YouTube. This is where a new installation starts.
 
   In Kids and Young, videos that YouTube's restricted mode does not allow are hidden.
 - **Hide a video or a whole channel** with a right click on its picture. Hidden videos can be offered again from **For parents**.

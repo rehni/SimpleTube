@@ -43,7 +43,7 @@ Slogan: "A lightweight player for YouTube. Not just for kids."
 - YouTube marks only a part of the videos as made for kids (about 28 % in a Czech sample). Detection is in `Audience` in `Settings.cs`; it reads an undocumented YouTube answer and can break. Then only words in titles decide.
 - The catalog must be saved continuously: the first version saved it only after the refresh (about 2 minutes) and lost everything when closed earlier.
 - `data\` is never touched by updates.
-- Modes by age (`kids` in `settings.json`): 2 = Kids (only videos YouTube marks for kids), 1 = Young (also `kids-words` in titles), 0 = Unrestricted.
+- Modes by age (`kids` in `settings.json`): 2 = Kids (only videos YouTube marks for kids), 1 = Young (also `kids-words` in titles), 0 = Unrestricted (the default).
   The parental lock (`ParentalLock.cs`) keeps a salted hash of the PIN in `data\parental-lock.txt`; deleting that file removes the lock.
 
 ## Publishing on GitHub

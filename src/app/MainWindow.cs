@@ -651,6 +651,8 @@ namespace SimpleTube
             // a less strict mode cannot be turned on by a single mistake
             if (x == 0 && !Ask(T("kids-ask"), T("mode-all"), T("back"))) { ShowOptions(); return; }
             Settings.Current.kids = x; ModeChanged();
+            // a parent who chooses a mode for children gets the lock offered at once
+            if (x > 0 && !Locked && Ask(T("lock-offer"), T("lock-set"), T("not-now"))) ChangeLock(true);
         }
 
         void ShowSettings()
