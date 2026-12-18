@@ -190,6 +190,17 @@ local function wheel(o)
 end
 mp.add_forced_key_binding('WHEEL_UP', 'louder', wheel(5))
 mp.add_forced_key_binding('WHEEL_DOWN', 'quieter', wheel(-5))
+-- M: silent, again M: back to the volume before
+local last_volume = mp.get_property_number('volume', 100)
+mp.observe_property('volume', 'number', function(_, v) if v and v >= 0.5 then last_volume = v end end)
+local function mute()
+    if state ~= 'playing' then return end
+    if mp.get_property_number('volume', 100) >= 0.5 then set_volume(0) else set_volume(last_volume >= 0.5 and last_volume or 50) end
+    volume_until = mp.get_time() + 2
+    show()
+end
+mp.add_forced_key_binding('m', 'mute', mute)
+mp.add_forced_key_binding('M', 'mute2', mute)
 mp.add_forced_key_binding('UP', 'louder2', wheel(5), {repeatable = true})
 mp.add_forced_key_binding('DOWN', 'quieter2', wheel(-5), {repeatable = true})
 mp.add_forced_key_binding('SPACE', 'pause', pause)
