@@ -50,6 +50,13 @@ namespace SimpleTube
                         L("restart for the update, code " + Environment.GetEnvironmentVariable("SIMPLETUBE_RESTART"));
                         File.WriteAllText(Path.Combine(Paths.UpdatesDir, "status.txt"), "ready"); ShowUpdateStatus();
                     }
+                    else if (co == "restartmin")
+                    {
+                        // a downloaded update with the window minimized: no question, a quiet restart after a minute, back minimized
+                        L("window " + Win.WindowState + ", launcher text " + File.Exists(ShowAfterRestart));
+                        Win.WindowState = WindowState.Minimized;
+                        for (int i = 0; i < 90; i++) { File.WriteAllText(Path.Combine(Paths.UpdatesDir, "status.txt"), "ready"); ShowUpdateStatus(); await Task.Delay(1000); }
+                    }
                     else if (co == "header")
                     {
                         // the minimize button and the text about a downloaded update

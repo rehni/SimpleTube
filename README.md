@@ -343,7 +343,7 @@ Each component has its own version and is updated separately. The GitHub release
 only components with a newer version are downloaded. A new version is stored next to the old one and used at the next start.
 The launcher looks for updates 15 seconds after the start (unless it did less than 50 minutes ago) and then every hour while the application runs.
 The button **Check for a new version** in Settings asks for a check at once (the named event `Local\SimpleTubeCheckUpdates`).
-A downloaded update is applied by a restart: while the window is closed and nothing plays, or with the window open after a 30 second countdown
+A downloaded update is applied by a restart: quietly while the window is closed or minimized and nothing plays (a minimized window comes back minimized), or with the window open after a 30 second countdown
 (it can be postponed; never during a video). Until the new window appears, a small window says that SimpleTube is updating.
 
 The launcher and the application agree only on this:

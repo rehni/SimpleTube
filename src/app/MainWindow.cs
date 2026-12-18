@@ -278,13 +278,16 @@ namespace SimpleTube
             // Only with a launcher that can do it (it sets SIMPLETUBE_RESTART: the exit code that asks for the restart).
             int code;
             if (s != "ready" || mpv != null || exiting || !int.TryParse(Environment.GetEnvironmentVariable("SIMPLETUBE_RESTART"), out code)) return;
-            if (!Win.IsVisible && (DateTime.Now - Process.GetCurrentProcess().StartTime).TotalMinutes > 1)
+            bool minimized = Win.IsVisible && Win.WindowState == WindowState.Minimized;
+            if ((!Win.IsVisible || minimized) && (DateTime.Now - Process.GetCurrentProcess().StartTime).TotalMinutes > 1)
             {
-                Files.Log("updates.log", "Restarting the application to use the downloaded update");
+                // hidden or minimized: quietly, no question and no window of the launcher; a minimized one comes back minimized
+                Files.Log("updates.log", "Restarting the application to use the downloaded update" + (minimized ? ", minimized" : ""));
+                if (minimized) try { File.WriteAllText(MinimizedAfterRestart, ""); } catch { }
                 Exit(code);
             }
             // in the window: a countdown, without a click the program restarts and shows the window again; once per run
-            else if (Win.IsVisible && !updateAsked && Win.OwnedWindows.Count == 0)
+            else if (Win.IsVisible && !minimized && !updateAsked && Win.OwnedWindows.Count == 0)
             {
                 updateAsked = true;
                 if (!AskUpdate()) { Files.Log("updates.log", "The restart for the update was postponed"); return; }
@@ -325,6 +328,7 @@ namespace SimpleTube
         }
         // the application started after the restart shows its window, although the launcher starts it next to the clock
         public static readonly string ShowAfterRestart = Path.Combine(Paths.UpdatesDir, "show-after-restart.txt");
+        public static readonly string MinimizedAfterRestart = Path.Combine(Paths.UpdatesDir, "minimized-after-restart.txt");
         bool AskUpdate()
         {
             var w = CreateDialog(Language.T("update-restart", UpdateCountdown.ToString()), T("update-now"), T("update-later"));
@@ -795,9 +799,23 @@ namespace SimpleTube
                         tray = false;
                         o.Win.ContentRendered += (s, e) => { try { File.Delete(MainWindow.ShowAfterRestart); } catch { } };
                     }
+                    bool minimized = tray && File.Exists(MainWindow.MinimizedAfterRestart);
 #if TEST
                     o.Test();
 #endif
+                    if (minimized)
+                    {
+                        // it was minimized before a quiet restart for an update: back on the taskbar, minimized
+                        tray = false;
+                        try { File.Delete(MainWindow.MinimizedAfterRestart); } catch { }
+                        o.Win.ShowActivated = false; o.Win.WindowState = WindowState.Minimized;
+#if !TEST
+                        // a window that starts minimized would come back in its normal size; it is maximized as always
+                        EventHandler restore = null;
+                        restore = (s, e) => { if (o.Win.WindowState == WindowState.Normal) { o.Win.StateChanged -= restore; o.Win.WindowState = WindowState.Maximized; } };
+                        o.Win.StateChanged += restore;
+#endif
+                    }
                     if (tray) o.StartHidden();
                     return tray ? app.Run() : app.Run(o.Win);        // exit code of Shutdown(), e.g. the restart for an update
                 }

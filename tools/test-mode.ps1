@@ -1,5 +1,6 @@
 # Runs one test mode of the test build (src\app\Test.cs) in its own folder, hidden, and prints its results.
 #   tools\test-mode.ps1 -Mode updatecheck     the button "Check for a new version" (picture window-update-check.png)
+#   tools\test-mode.ps1 -Mode restartmin      the same minimized: quietly, no question, back minimized
 #   tools\test-mode.ps1 -Mode restart         countdown, restart with the window and the launcher's "updating" window (window-restarting.png)
 # The tools are linked from the installed SimpleTube, because the firewall blocks copies in new folders.
 param([Parameter(Mandatory)][string]$Mode, [string]$Work = "$env:TEMP\simpletube-test-mode", [string]$Language = 'cs', [int]$Seconds = 180)
@@ -16,6 +17,8 @@ foreach ($t in Get-ChildItem (Join-Path $Work 'tools\*\*') -Directory) {
     $i = Join-Path "$env:LOCALAPPDATA\Programs\SimpleTube\tools" ($t.Parent.Name + '\' + $t.Name)
     if (Test-Path $i) { [IO.Directory]::Delete($t.FullName, $true); New-Item -ItemType Junction -Path $t.FullName -Target $i | Out-Null }
 }
+# only the update check needs the internet: elsewhere updates are off (no repository), so the firewall asks nothing
+if ($Mode -ne 'updatecheck') { Get-ChildItem "$Work\app\*\component.json" | % { $j = Get-Content $_ -Raw | ConvertFrom-Json; $j.repository = ''; [IO.File]::WriteAllText($_.FullName, ($j | ConvertTo-Json)) } }
 New-Item -ItemType Directory "$Work\data" | Out-Null
 [IO.File]::WriteAllText("$Work\data\settings.json", "{`"language`":`"$Language`"}")
 $env:SIMPLETUBE_TEST = $Mode
@@ -26,8 +29,8 @@ do {
     Start-Sleep 1
     $starts = @(Select-String -Path "$Work\data\test.txt" -Pattern 'version ' -ErrorAction SilentlyContinue).Count
     $running = @(Get-Process SimpleTube, PlayerApp -ErrorAction SilentlyContinue | ? { $_.Path -like "$Work\*" }).Count
-} while ((Get-Date) -lt $end -and $running -and !($Mode -eq 'restart' -and $starts -ge 2))
-if ($Mode -eq 'restart') { Start-Sleep 3 } elseif ($running) { 'TIMEOUT' }
+} while ((Get-Date) -lt $end -and $running -and !($Mode -like 'restart*' -and $starts -ge 2))
+if ($Mode -like 'restart*') { Start-Sleep 3 } elseif ($running) { 'TIMEOUT' }
 Stop-Mine
 Get-Content "$Work\data\test.txt" -Encoding UTF8
 Get-Content "$Work\data\updates.log" -Encoding UTF8 -ErrorAction SilentlyContinue | Select-Object -Last 6
