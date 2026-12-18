@@ -1,0 +1,19 @@
+name: 💡 Ask for a feature
+description: Something is missing or could be simpler. No idea is too small.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: Thank you! Write in your own words, in English or in your own language. One or two sentences are enough.
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like SimpleTube to do?
+      placeholder: For example, "I would like to see bigger pictures" or "My grandson wants only cartoons".
+    validations:
+      required: true
+  - type: textarea
+    id: who
+    attributes:
+      label: Who uses SimpleTube on that computer? (optional)
+      placeholder: For example, a 5-year-old child, a grandmother, me.

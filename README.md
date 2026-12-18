@@ -20,7 +20,7 @@ Made for children, seniors and everyone in between. **Not just for kids.**
 ![No admin rights](https://img.shields.io/badge/admin%20rights-not%20needed-555)
 ![Languages: 20](https://img.shields.io/badge/languages-20-555)
 
-**[⬇ Download](#download)** &nbsp;·&nbsp; **[✨ Why SimpleTube](#why-it-is-simply-better)** &nbsp;·&nbsp; **[🖼️ Screenshots](#screenshots)** &nbsp;·&nbsp; **[🛡️ For parents](#for-parents)** &nbsp;·&nbsp; **[⚙️ Automatic](#simply-automatic-how-it-picks-the-picture)** &nbsp;·&nbsp; **[❓ FAQ](#faq)** &nbsp;·&nbsp; **[🛠️ For developers](#for-developers)**
+**[⬇ Download](#download)** &nbsp;·&nbsp; **[✨ Why SimpleTube](#why-it-is-simply-better)** &nbsp;·&nbsp; **[🖼️ Screenshots](#screenshots)** &nbsp;·&nbsp; **[🛡️ For parents](#for-parents)** &nbsp;·&nbsp; **[⚙️ Automatic](#simply-automatic-how-it-picks-the-picture)** &nbsp;·&nbsp; **[❓ FAQ](#faq)** &nbsp;·&nbsp; **[💡 Missing something?](#-missing-something-simply-ask)** &nbsp;·&nbsp; **[🛠️ For developers](#for-developers)**
 
 <img src="docs/screenshots/home-dark.jpg" alt="SimpleTube: a grid of big video pictures, a menu with New, Continue, Favorites and Watched" width="860">
 
@@ -273,6 +273,18 @@ It keeps waiting next to the clock, so it opens instantly next time and can upda
 
 Yes, free and open source under the GPL-3.0 license, with nothing locked.
 </details>
+
+## 💡 Missing something? Simply ask.
+
+SimpleTube grows from what its users need. If you miss something, or something is unclear or too hard, please tell us. **No idea is too small**, and you do not need to know anything about computers or programming.
+
+**[💡 Ask for a feature](https://github.com/rehni/SimpleTube/issues/new?template=feature.yml)** &nbsp;·&nbsp; **[🐞 Report a problem](https://github.com/rehni/SimpleTube/issues/new?template=problem.yml)**
+
+- One or two sentences are enough: what you wanted to do and what got in the way.
+- Write in English or in your own language, whichever is simpler for you.
+- Writing needs a free GitHub account.
+
+We keep SimpleTube simple, so every idea is weighed by one question: does it stay easy for a child and for grandma? Some ideas therefore become an option in Settings instead of a change for everyone.
 
 ## Built with
 
