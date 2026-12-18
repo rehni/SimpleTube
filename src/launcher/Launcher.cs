@@ -16,7 +16,7 @@ using System.Threading;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
-[assembly: AssemblyVersion("1.1.0")]        // own version number of the launcher (also its file version); when it is raised, the launcher replaces itself
+[assembly: AssemblyVersion("1.2.0")]        // own version number of the launcher (also its file version); when it is raised, the launcher replaces itself
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly: AssemblyTitle("SimpleTube")]
 [assembly: AssemblyProduct("SimpleTube")]
@@ -132,8 +132,16 @@ static partial class Launcher
         // the application runs; the start lock is free, updates have their own
         using (new Mutex(true, @"Local\SimpleTubeUpdates" + Suffix, out first))
             if (first) try { RunUpdates(p); } catch (Exception e) { Log("ERROR: " + e.Message); }
+        // the application ended to use a downloaded update: start again, hidden next to the clock
+        try
+        {
+            p.WaitForExit();
+            if (p.ExitCode == RestartCode) { Log("Restart for the update"); Process.Start(new ProcessStartInfo(Path.Combine(root, "SimpleTube.exe"), "--tray") { UseShellExecute = false, WorkingDirectory = root }); }
+        }
+        catch (Exception e) { Log("Restart: " + e.Message); }
         return 0;
     }
+    const int RestartCode = 4;
 
     // Returns the running application that reported it works; null = it was already running
     static Process StartApp(string extra)
@@ -150,6 +158,7 @@ static partial class Launcher
             {
                 var psi = new ProcessStartInfo(Path.Combine(dir, v.run), (v.args ?? "") + extra) { UseShellExecute = false, WorkingDirectory = dir };
                 psi.EnvironmentVariables["SIMPLETUBE_READY"] = readyFile; psi.EnvironmentVariables["SIMPLETUBE_ROOT"] = root;
+                psi.EnvironmentVariables["SIMPLETUBE_RESTART"] = RestartCode.ToString();       // this launcher starts the application again after this exit code
                 Process p;
                 try { p = Process.Start(psi); }
                 catch (Exception e)

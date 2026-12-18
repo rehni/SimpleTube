@@ -2,7 +2,7 @@
 //   app\<version>\              application (program, translations, player scripts)
 //   tools\<name>\<version>\     helper programs (mpv, deno, yt-dlp, anything else in the future)
 //   SimpleTube.exe     launcher, the application brings a newer one as launcher.exe
-// A release contains update.json: {"components":[{"name":"app","version":"0.2.0","url":"app-0.2.0.zip","sha256":"..."}, ...]}
+// The release "updates" contains update.json: {"components":[{"name":"app","version":"0.2.0","url":"app-0.2.0.zip","sha256":"..."}, ...]}
 // Each zip contains component.json (see Launcher.cs). A new version is stored next to the old one and used at the next start,
 // nothing that is running is overwritten. Updates never touch the data folder.
 using System;
@@ -28,7 +28,7 @@ static partial class Launcher
         foreach (var d in Directory.GetDirectories(updatesDir, "new-*")) try { Directory.Delete(d, true); } catch { }       // unfinished downloads
         CleanUp();
         try { ReplaceSelf(); } catch (Exception e) { Log("Launcher replacement: " + e.Message); }
-        SetStatus(null);
+        SetStatus(null);        // the application that runs now is the newest one
 #if TEST
         CheckForUpdates(true);
         application.WaitForExit();
@@ -50,19 +50,22 @@ static partial class Launcher
 #endif
             if (!Regex.IsMatch(repo, @"^[\w.-]+/[\w.-]+$")) return;      // updates are off without a repository
             else baseUrl = "https://github.com/" + repo + "/releases";
+            // the files for updates are in the release "updates", replaced with each version, so that the release of a version
+            // shows only the installer and the portable zip (launchers up to 1.1.0 read the latest release instead)
+            string files = baseUrl + (repo.StartsWith("file:") ? "/latest/download/" : "/download/updates/");
 
             string checkFile = Path.Combine(updatesDir, "last-check.txt");
             if (!now && File.Exists(checkFile) && (DateTime.Now - File.GetLastWriteTime(checkFile)).TotalHours < 3) return;
             List<Component> components;
             string manifest;
-            try { manifest = DownloadText(baseUrl + "/latest/download/update.json"); }
+            try { manifest = DownloadText(files + "update.json"); }
             catch (WebException e)
             {
                 // for development: a firewall that asks about the first connection blocks it before the user answers
                 int wait = FirewallWait(); if (wait == 0) throw;
                 Log("Checking for updates failed (" + e.Message + "), trying again in " + wait + " s");
                 Thread.Sleep(wait * 1000);
-                manifest = DownloadText(baseUrl + "/latest/download/update.json");
+                manifest = DownloadText(files + "update.json");
             }
             components = new JavaScriptSerializer().Deserialize<UpdateManifest>(manifest).components;
             File.WriteAllText(checkFile, "");
@@ -71,7 +74,7 @@ static partial class Launcher
             foreach (var c in components.OrderBy(x => x.name == "app" ? 1 : 0))
             {
                 if (c.name == "app" && !ok) { Log("The application waits until the other components are downloaded"); break; }
-                try { if (Download(c, baseUrl)) downloaded = true; }
+                try { if (Download(c, files)) downloaded = true; }
                 catch (Exception e) { ok = false; Log(c.name + " " + c.version + " could not be updated: " + e.Message); }
             }
             SetStatus(downloaded ? "ready" : null);
@@ -95,13 +98,13 @@ static partial class Launcher
     }
 
     // Returns true when a new version was downloaded
-    static bool Download(Component c, string baseUrl)
+    static bool Download(Component c, string files)
     {
         if (!Regex.IsMatch(c.name ?? "", "^[a-z0-9][a-z0-9-]*$") || !Regex.IsMatch(c.version ?? "", @"^\d+\.\d+\.\d+$") || !Regex.IsMatch(c.sha256 ?? "", "^[0-9a-fA-F]{64}$")) throw new Exception("invalid update.json");
         string target = Path.Combine(DirOf(c.name), c.version); var existing = Versions(c.name).FirstOrDefault();
         if (existing != null && Version.Parse(c.version) <= Version.Parse(existing.version)) return false;      // a broken version counts too, it is not downloaded again
-        string url = Regex.IsMatch(c.url ?? "", @"^[\w.-]+\.zip$") ? baseUrl + "/latest/download/" + c.url : c.url;
-        if (url == null || (!url.StartsWith(baseUrl + "/") && !url.StartsWith("https://github.com/"))) throw new Exception("address not allowed");
+        string url = Regex.IsMatch(c.url ?? "", @"^[\w.-]+\.zip$") ? files + c.url : c.url;
+        if (url == null || (!url.StartsWith(files) && !url.StartsWith("https://github.com/"))) throw new Exception("address not allowed");
 
         string tempDir = Path.Combine(updatesDir, "new-" + Guid.NewGuid().ToString("N"));
         SetStatus("downloading");

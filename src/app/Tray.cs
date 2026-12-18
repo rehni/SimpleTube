@@ -62,7 +62,9 @@ namespace SimpleTube
             Win.Closing += (s, e) => { if (trayIcon != null && !exiting) { e.Cancel = true; Win.Hide(); } };
             Win.Closed += (s, e) => RemoveTray();
             Application.Current.SessionEnding += (s, e) => exiting = true;
-            if (Autostart.Enabled) CreateTray();
+            // closing only hides the window, the program waits next to the clock and can update itself;
+            // it ends only by "Exit" in the menu of the icon
+            CreateTray();
         }
         void CreateTray()
         {
@@ -75,7 +77,8 @@ namespace SimpleTube
             trayIcon.Visible = true;
         }
         void RemoveTray() { if (trayIcon != null) { trayIcon.Visible = false; trayIcon.Dispose(); trayIcon = null; } }
-        void Exit() { exiting = true; Win.Close(); Application.Current.Shutdown(); }
+        void Exit() { Exit(0); }
+        void Exit(int code) { exiting = true; Application.Current.Shutdown(code); }      // closes the window too; closing it first would end with code 0
 
         void ShowWindow()
         {
@@ -97,7 +100,7 @@ namespace SimpleTube
         {
             bool installed = Autostart.Installed;
             Element<FrameworkElement>("AutostartPanel").Visibility = installed ? Visibility.Visible : Visibility.Collapsed;
-            if (installed) Options("OptAutostart", Autostart.Enabled, x => { Autostart.Enabled = x; if (x) CreateTray(); else RemoveTray(); }, M(true, T("on")), M(false, T("off")));
+            if (installed) Options("OptAutostart", Autostart.Enabled, x => Autostart.Enabled = x, M(true, T("on")), M(false, T("off")));
         }
     }
 }

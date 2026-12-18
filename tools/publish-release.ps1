@@ -1,0 +1,41 @@
+<#
+  Builds the version from files\component.json and publishes it on GitHub (repository from component.json):
+    - release v<version> with only SimpleTube-<version>-setup.exe and SimpleTube-<version>-portable.zip
+    - release "updates" (prerelease) with update.json and the zips of the components, replaced each time
+  tools\publish-release.ps1 [-Notes "text"]
+  Needs gh (GitHub CLI) logged in. Commit and push the code first.
+#>
+param([string]$Notes = '')
+$ErrorActionPreference = 'Stop'
+$root = Split-Path $PSScriptRoot -Parent
+$about = [IO.File]::ReadAllText((Join-Path $root 'files\component.json')) | ConvertFrom-Json
+$version = $about.version; $repo = $about.repository
+if (-not $repo) { throw 'repository is empty in files\component.json' }
+$gh = (Get-Command gh -ErrorAction SilentlyContinue).Source
+if (-not $gh) { $gh = Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages\GitHub.cli_Microsoft.Winget.Source_8wekyb3d8bbwe\bin\gh.exe' }
+
+$out = Join-Path $root "release\$version"
+if (Test-Path -LiteralPath $out) { Remove-Item -LiteralPath $out -Recurse -Force }
+& (Join-Path $root 'build.ps1') -Release $out -Tools (Join-Path $root 'programs')
+if (-not $?) { throw 'build failed' }
+
+$visible = "$out\SimpleTube-$version-setup.exe", "$out\SimpleTube-$version-portable.zip"
+$updates = @("$out\update.json") + (Get-ChildItem -LiteralPath $out -Filter *.zip | Where-Object { $_.Name -notlike 'SimpleTube-*' } | ForEach-Object FullName)
+
+if (-not $Notes) { $Notes = "SimpleTube $version" }
+& $gh release create "v$version" @visible --repo $repo --title "SimpleTube $version" --notes $Notes --latest
+if ($LASTEXITCODE) { throw 'release of the version failed' }
+
+# the release "updates": created once, then its files are replaced
+& $gh release view updates --repo $repo 2>$null | Out-Null
+if ($LASTEXITCODE) {
+    & $gh release create updates --repo $repo --prerelease --latest=false --title 'Files for automatic updates' --notes 'Used by installed copies of SimpleTube to update themselves. Download the program from the latest release instead.'
+    if ($LASTEXITCODE) { throw 'cannot create the release updates' }
+}
+# new files first (installed copies may be downloading right now), then old versions are removed
+& $gh release upload updates @updates --repo $repo --clobber
+if ($LASTEXITCODE) { throw 'upload to the release updates failed' }
+$names = $updates | ForEach-Object { Split-Path $_ -Leaf }
+$old = & $gh release view updates --repo $repo --json assets --jq '.assets[].name'
+foreach ($a in $old) { if ($names -notcontains $a) { & $gh release delete-asset updates $a --repo $repo --yes | Out-Null } }
+Write-Output "Published v$version and updated the release 'updates'"

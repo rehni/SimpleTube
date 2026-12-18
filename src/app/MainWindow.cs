@@ -253,6 +253,16 @@ namespace SimpleTube
             try { string f = Path.Combine(Paths.UpdatesDir, "status.txt"); if (File.Exists(f)) s = File.ReadAllText(f).Trim(); } catch { }
             updateText = s == "downloading" ? T("update-downloading") : s == "ready" ? T("update-ready") : "";
             if (!searchingShown) txtStatus.Text = updateText;
+            // A downloaded update is used at the next start, but the program is only hidden when closed.
+            // So it restarts itself while nobody uses it: hidden, nothing playing, running for a while.
+            // Only with a launcher that can do it (it sets SIMPLETUBE_RESTART: the exit code that asks for the restart).
+            int code;
+            if (s == "ready" && !Win.IsVisible && mpv == null && (DateTime.Now - Process.GetCurrentProcess().StartTime).TotalMinutes > 1
+                && int.TryParse(Environment.GetEnvironmentVariable("SIMPLETUBE_RESTART"), out code))
+            {
+                Files.Log("updates.log", "Restarting the application to use the downloaded update");
+                Exit(code);
+            }
         }
         void Footer()
         {
@@ -654,8 +664,8 @@ namespace SimpleTube
 #if TEST
                     o.Test();
 #endif
-                    if (arg.Contains("--tray")) { o.StartHidden(); app.Run(); } else app.Run(o.Win);
-                    return 0;
+                    if (arg.Contains("--tray")) o.StartHidden();
+                    return arg.Contains("--tray") ? app.Run() : app.Run(o.Win);        // exit code of Shutdown(), e.g. the restart for an update
                 }
                 catch (Exception e)
                 {

@@ -8,6 +8,7 @@ A click-only YouTube viewer for slow Windows computers. It plays videos in mpv w
 no account and no keyboard shortcuts to learn. Portable: everything, including data, stays in one folder. No administrator rights.
 
 - Pages: new, continue, favorites, watched, settings
+- Closing only hides the window: the program waits next to the clock and updates itself. It ends by "Exit" in the menu of that icon
 - Kids mode: offers videos marked by YouTube as made for kids, and other videos only if their title is for children
 - 20 languages, chosen by the language of Windows
 - Resolution, codec and decoding chosen by what the graphics card reports it can do
@@ -39,7 +40,8 @@ data\                          settings, history, catalogs, thumbnails; updates 
 
 ## Updates
 
-Each component has its own version and is updated separately. A release contains `update.json` and one zip per component;
+Each component has its own version and is updated separately. The GitHub release `updates` contains `update.json` and one zip per component
+(replaced with every version; the release of a version has only the installer and the portable zip);
 only components with a newer version are downloaded. A new version is stored next to the old one and used at the next start.
 
 The launcher and the application agree only on this:
@@ -50,6 +52,7 @@ The launcher and the application agree only on this:
 | `SIMPLETUBE_READY` | file the application creates when its window works |
 | `SIMPLETUBE_ROOT` | root folder, user data belongs to `data\` in it |
 | exit code 3 | already running, its window is shown |
+| `SIMPLETUBE_RESTART` | set by a launcher that starts the application again (hidden) when it ends with this exit code; used to apply a downloaded update |
 | argument `--tray` | start hidden with an icon next to the clock |
 | `data\updates\status.txt` | optional, written by the launcher: `downloading` or `ready` (shown in the window) |
 
@@ -65,6 +68,7 @@ yt-dlp also updates itself once a day, because YouTube changes often.
 ```powershell
 .\build.ps1 -Package <folder> -Tools <folder with mpv, deno, yt-dlp>    # portable folder
 .\build.ps1 -Release <folder> -Tools <folder with mpv, deno, yt-dlp>    # files for a GitHub release
+.\tools\publish-release.ps1                                               # build and publish the version from files\component.json on GitHub
 ```
 
 The compiler is part of Windows. Versions are in `files\component.json` (application) and `src\launcher\Launcher.cs` (launcher).
