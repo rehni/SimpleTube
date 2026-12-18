@@ -1,3 +1,5 @@
+<img src="docs/icon.png" alt="" width="96" align="right">
+
 # SimpleTube
 
 **A lightweight player for YouTube. Not just for kids.**
