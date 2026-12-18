@@ -1,23 +1,25 @@
-<#
+﻿<#
   Picture of the controls of the player (files\player.lua) without opening a window, for checking their look.
-  tools\render-player.ps1 -Out picture.png [-Volume 50] [-Keys 'DOWN UP']
+  tools\render-player.ps1 -Out picture.png [-Volume 50] [-Keys 'DOWN UP'] [-Background frame.jpg]
   Keys are mpv key names pressed after the start (DOWN/UP = volume, LEFT/RIGHT = seek).
+  Background is a picture shown instead of the test pattern, Title, Length and Position (seconds) are those of the pretended video (for README pictures).
 #>
-param([Parameter(Mandatory)][string]$Out, [int]$Volume = 50, [string]$Keys = '')
+param([Parameter(Mandatory)][string]$Out, [int]$Volume = 50, [string]$Keys = '', [string]$Background = '', [string]$Title = '', [int]$Length = 0, [int]$Position = 0)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $mpv = Join-Path $root 'programs\mpv\mpv.exe'
 $Out = [IO.Path]::GetFullPath($Out)
 $ass = [IO.Path]::ChangeExtension($Out, '.ass')
-$opts = "render-out=$ass,render-keys=$Keys,render-player=$((Join-Path $root 'files\player.lua') -replace '\\','/')"
-$a = '--no-config', '--vo=null', '--ao=null', "--volume=$Volume", "--script=$(Join-Path $PSScriptRoot 'render-player.lua')", "--script-opts=$opts", 'av://lavfi:testsrc2=s=1366x768:d=30'
+$opts = "render-out=$ass,render-keys=$Keys,render-length=$Length,render-position=$Position,render-player=$((Join-Path $root 'files\player.lua') -replace '\\','/')"
+$a = '--no-config', '--vo=null', '--ao=null', "--volume=$Volume", "--force-media-title=$Title", "--script=$(Join-Path $PSScriptRoot 'render-player.lua')", "--script-opts=$opts", 'av://lavfi:testsrc2=s=1366x768:d=30'
 $a = $a | ForEach-Object { '"' + $_ + '"' }
 $p = Start-Process $mpv $a -WindowStyle Hidden -PassThru
 if (-not $p.WaitForExit(30000)) { $p.Kill(); throw 'mpv did not end' }
 if (-not (Test-Path $ass)) { throw 'player.lua drew nothing' }
 # the drawing is put on a frame by libass of ffmpeg in mpv
 $f = ($ass -replace '\\', '/') -replace ':', '\:'
-$b = '--no-config', '--ao=null', '--vo=image', "--vo-image-outdir=$([IO.Path]::GetDirectoryName($Out))", '--frames=1', "--vf=lavfi=[subtitles='$f']", 'av://lavfi:testsrc2=s=1366x768:d=1' | ForEach-Object { '"' + $_ + '"' }
+$source = if ($Background) { [IO.Path]::GetFullPath($Background) } else { 'av://lavfi:testsrc2=s=1366x768:d=1' }
+$b = '--no-config', '--ao=null', '--vo=image', "--vo-image-outdir=$([IO.Path]::GetDirectoryName($Out))", '--frames=1', "--vf=lavfi=[scale=1366:768,subtitles='$f']", $source | ForEach-Object { '"' + $_ + '"' }
 $img = Join-Path ([IO.Path]::GetDirectoryName($Out)) '00000001.jpg'
 if (Test-Path $img) { Remove-Item $img }
 # with the filter mpv does not always end after the frame, so it is stopped when the picture is there

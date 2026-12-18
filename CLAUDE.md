@@ -45,4 +45,9 @@ Slogan: "A lightweight player for YouTube. Not just for kids."
 - The icon (`src\app.ico`, `docs\icon.png` in README) is the red circle from the header of the window, drawn by `tools\make-icon.ps1`. Run it again after changing the color or the shape.
 - Licenses: `LICENSE` (GPL-3.0) is added to the application by the build; mpv, yt-dlp and deno need their LICENSE file next to the exe in `programs\`.
 - The programs are not signed, so Windows warns about an unknown publisher.
-- Never tested so far: updates from a real GitHub release, Windows 11, translations read by native speakers.
+- **After every change of the look**: take new pictures for README (`tools\readme-shots.ps1`, about 4 minutes, English, a fresh catalog, no own history;
+  the player separately: `tools\render-player.ps1 -Out docs\screenshots\player.jpg -Volume 70 -Keys DOWN -Length 492 -Position 131 -Title "<video title>" -Background <1280x720 frame>`),
+  check them, update README.md, and the description and topics of the repository on GitHub (`gh repo edit rehni/SimpleTube --description ... --add-topic ...`).
+  Leave out pictures that show this computer's graphics card (it is a fast one, the program is sold on old computers).
+- Updates from real GitHub releases work (0.5.0 → 0.6.0 → 0.7.0 → 0.7.1 on the slow test computer, the countdown included).
+- Never tested so far: Windows 11, translations read by native speakers.

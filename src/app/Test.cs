@@ -78,7 +78,7 @@ namespace SimpleTube
                     else await TestAll();
                 }
                 catch (Exception x) { L("ERROR in the test: " + x); }
-                Win.Close();
+                if (!exiting) Exit();       // closing the window only hides it
             };
         }
 
@@ -183,8 +183,8 @@ namespace SimpleTube
             L("look as in Windows: " + (Theme.IsLight ? "light" : "dark")); Settings.Current.theme = "light"; Theme.Apply(); Screenshot("window-new-light"); Settings.Current.theme = "dark"; Theme.Apply(); Screenshot("window-new"); Settings.Current.theme = "auto"; Theme.Apply();
             if (Environment.GetEnvironmentVariable("SIMPLETUBE_TEST") == "look")
             {
-                Show("settingsPage"); TestLanguages(); Screenshot("window-settings"); settingsPage.ScrollToVerticalOffset(700); Screenshot("window-settings2");
-                Show("overview"); Screenshot("window-overview"); Settings.Current.kids = 0; ApplyTexts(); Screenshot("window-overview-normal"); Settings.Current.kids = 1; ApplyTexts();
+                Element<RadioButton>("MenuSettings").IsChecked = true; Show("settingsPage"); TestLanguages(); Screenshot("window-settings"); settingsPage.ScrollToVerticalOffset(700); Screenshot("window-settings2");
+                Element<RadioButton>("MenuOverview").IsChecked = true; Show("overview"); Screenshot("window-overview"); Settings.Current.kids = 0; ApplyTexts(); Screenshot("window-overview-normal"); Settings.Current.kids = 1; ApplyTexts();
                 Check("overview", page == "overview" && table.Items.Count == history.Count && !settingsPage.IsVisible && !scroller.IsVisible, table.Items.Count + " rows; " + txtSummary.Text);
                 for (int n = (int)-sizeSlider.Maximum; n <= (int)-sizeSlider.Minimum; n++) { sizeSlider.Value = -n; Win.UpdateLayout(); Check("menu with " + n + " columns", sideMenu.DesiredSize.Height + topBar.DesiredSize.Height <= 768.5 && Element<RadioButton>("MenuOverview").TranslatePoint(new Point(), Win).Y >= Element<RadioButton>("MenuWatched").TranslatePoint(new Point(0, Element<RadioButton>("MenuWatched").ActualHeight), Win).Y - 0.5, "" + (int)Element<RadioButton>("MenuOverview").TranslatePoint(new Point(), Win).Y); }
                 var q = CreateDialog(T("kids-ask"), T("turn-off"), T("back")); q.ShowActivated = false; q.Show(); q.UpdateLayout(); Screenshot(q, (int)q.ActualWidth, (int)q.ActualHeight, "window-question"); q.Close();

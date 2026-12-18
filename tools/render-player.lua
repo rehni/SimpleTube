@@ -2,6 +2,18 @@
 local out = mp.get_opt('render-out')
 local keys = mp.get_opt('render-keys') or ''
 mp.get_osd_size = function() return 1366, 768 end
+-- a pretended length and position of the video, for README pictures
+local fake = { duration = tonumber(mp.get_opt('render-length')) or 0, ['time-pos'] = tonumber(mp.get_opt('render-position')) or 0 }
+if fake.duration > 0 then
+    local observe, number = mp.observe_property, mp.get_property_number
+    mp.observe_property = function(name, kind, fn)
+        if fake[name] then return observe(name, kind, function(n) fn(n, fake[name]) end) end
+        return observe(name, kind, fn)
+    end
+    mp.get_property_number = function(name, def) if fake[name] then return fake[name] end return number(name, def) end
+    local property = mp.get_property      -- the position counts only for a YouTube address
+    mp.get_property = function(name, def) if name == 'path' then return 'https://www.youtube.com/watch?v=render' end return property(name, def) end
+end
 local create = mp.create_osd_overlay
 mp.create_osd_overlay = function(f)
     local o = create(f)
