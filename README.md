@@ -188,6 +188,7 @@ English · Čeština · Slovenčina · Deutsch · Français · Español · Portu
   - **Kids**: only videos that YouTube marks as made for kids. For the youngest.
   - **Young**: for older children. Science, animals, space, Lego, Minecraft, drawing, sport… Every video must pass YouTube's restricted mode,
     and word lists in 20 languages leave out videos for the smallest (nursery rhymes, Peppa, Thomas…) and horror, violence or pranks.
+    Videos in the chosen language come first, English ones too: older children know a bit of English or read subtitles.
   - **Unrestricted**: everything, as on YouTube. This is where a new installation starts.
 - **Search**: a box to write what to watch, with earlier searches to click again. Always in Unrestricted; in Young only when a parent turns it on, and the results pass the same checks; never in Kids.
 - **Hide a video or a whole channel** with a right click on its picture. Hidden videos can be offered again from **For parents**.

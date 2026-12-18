@@ -44,7 +44,7 @@ Slogan: "A lightweight player for YouTube. Not just for kids."
 - YouTube marks only a part of the videos as made for kids (about 28 % in a Czech sample). Detection is in `Audience` in `Settings.cs`; it reads an undocumented YouTube answer and can break. Then only words in titles decide.
 - The catalog must be saved continuously: the first version saved it only after the refresh (about 2 minutes) and lost everything when closed earlier.
 - `data\` is never touched by updates.
-- Modes by age (`kids` in `settings.json`): 2 = Kids (only videos YouTube marks for kids), 1 = Young (what YouTube's restricted mode allows, without `little-words` and `young-block` words, own topics `search-young`), 0 = Unrestricted (the default).
+- Modes by age (`kids` in `settings.json`): 2 = Kids (only videos YouTube marks for kids), 1 = Young (what YouTube's restricted mode allows, without `little-words` and `young-block` words, own topics `search-young` of the language and of English, videos in other languages are kept, those in the chosen language come first), 0 = Unrestricted (the default).
   Each mode has its own catalog and favorites. When the audience detection breaks, words decide and Young becomes stricter, not looser.
   `tools\check-youtube.ps1` checks the detection and the yt-dlp search (exit code = errors); the daily scheduled issues check runs it.
 - Search page (`Search.cs`): always in Unrestricted, in Young only with `youngSearch` (a parent turns it on), never in Kids. Results are checked by `Audience.Suitable` like the catalog.

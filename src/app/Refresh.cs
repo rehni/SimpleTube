@@ -153,7 +153,8 @@ namespace SimpleTube
             if (found > 0) Report(false);
         }
         static int Weight(string z) { return z == "similar" ? 2 : z == "source" ? 1 : 0; }
-        void Search(string query, string source) { Find("ytsearch" + PerSource + ":" + query, PerSource, source, true); }
+        // Young: older children know some English or read subtitles, so videos in other languages stay (those in the chosen language come first, Picker.Order)
+        void Search(string query, string source) { Find("ytsearch" + PerSource + ":" + query, PerSource, source, !Settings.Young); }
 
         // The search page (Search.cs): videos for what the user wrote, in the modes for children with their audience detected.
         // Throws WebException when nothing could be loaded. Called from a background thread.
@@ -201,7 +202,9 @@ namespace SimpleTube
                     if (exitCode == 0 && !cancelled) File.WriteAllText(updatesDir, v);
                 }
 
-                foreach (var q in Language.T(Settings.Young ? "search-young" : "search").Split(';')) Search(q.Trim(), "search");
+                var queries = Language.T(Settings.Young ? "search-young" : "search").Split(';').Select(q => q.Trim()).ToList();
+                if (Settings.Young && Language.Code != "en") queries.AddRange(Language.All["en"]["search-young"].Split(';').Select(q => q.Trim()));       // and the English topics
+                foreach (var q in queries) Search(q, "search");
                 foreach (var r0 in File.ReadAllLines(Path.Combine(Paths.AppDir, "sources.txt"), Files.Utf8))
                 {
                     var m = Regex.Match(r0.Trim(), @"^(\w+)\s*:\s*(.+)$");
