@@ -43,6 +43,7 @@ data\                          settings, history, catalogs, thumbnails; updates 
 Each component has its own version and is updated separately. The GitHub release `updates` contains `update.json` and one zip per component
 (replaced with every version; the release of a version has only the installer and the portable zip);
 only components with a newer version are downloaded. A new version is stored next to the old one and used at the next start.
+The launcher looks for updates 15 seconds after the start (unless it did less than 50 minutes ago) and then every hour while the application runs.
 
 The launcher and the application agree only on this:
 

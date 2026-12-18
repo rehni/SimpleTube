@@ -16,7 +16,7 @@ using System.Threading;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
-[assembly: AssemblyVersion("1.2.0")]        // own version number of the launcher (also its file version); when it is raised, the launcher replaces itself
+[assembly: AssemblyVersion("1.3.0")]        // own version number of the launcher (also its file version); when it is raised, the launcher replaces itself
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly: AssemblyTitle("SimpleTube")]
 [assembly: AssemblyProduct("SimpleTube")]

@@ -55,7 +55,8 @@ static partial class Launcher
             string files = baseUrl + (repo.StartsWith("file:") ? "/latest/download/" : "/download/updates/");
 
             string checkFile = Path.Combine(updatesDir, "last-check.txt");
-            if (!now && File.Exists(checkFile) && (DateTime.Now - File.GetLastWriteTime(checkFile)).TotalHours < 3) return;
+            // about once an hour: a new start soon after the last check does not ask again
+            if (!now && File.Exists(checkFile) && (DateTime.Now - File.GetLastWriteTime(checkFile)).TotalMinutes < 50) return;
             List<Component> components;
             string manifest;
             try { manifest = DownloadText(files + "update.json"); }
