@@ -11,6 +11,9 @@
 A lightweight player for YouTube that plays smoothly on very old and slow Windows PCs, the kind that sits in a drawer or at grandma's.<br>
 Made for children, seniors and everyone in between. **Not just for kids.**
 
+<a href="#for-parents"><img src="docs/modes.png" alt="Three modes by age: Kids, Young, Unrestricted" width="295"></a><br>
+<sub><b>Three modes by age</b>, guarded by a parental lock</sub>
+
 [![Latest release](https://img.shields.io/github/v/release/rehni/SimpleTube?label=release&color=d8152e)](https://github.com/rehni/SimpleTube/releases/latest)
 [![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-d8152e?logo=windows&logoColor=white)](#requirements)
 ![Languages: 20](https://img.shields.io/badge/languages-20-d8152e)
@@ -20,9 +23,6 @@ Made for children, seniors and everyone in between. **Not just for kids.**
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-d8152e)](LICENSE)
 
 **[⬇ Download](#download)** &nbsp;·&nbsp; **[✨ Why SimpleTube](#why-it-is-simply-better)** &nbsp;·&nbsp; **[🖼️ Screenshots](#screenshots)** &nbsp;·&nbsp; **[🛡️ For parents](#for-parents)** &nbsp;·&nbsp; **[⚙️ Automatic](#simply-automatic-how-it-picks-the-picture)** &nbsp;·&nbsp; **[❓ FAQ](#faq)** &nbsp;·&nbsp; **[💡 Missing something?](#-missing-something-simply-ask)** &nbsp;·&nbsp; **[🛠️ For developers](#for-developers)**
-
-<a href="#for-parents"><img src="docs/modes.png" alt="Three modes by age: Kids, Young, Unrestricted" width="295"></a><br>
-<sub><b>Three modes by age</b>, guarded by a parental lock</sub>
 
 <img src="docs/screenshots/home-dark.jpg" alt="SimpleTube: a grid of big video pictures, a menu with New, Continue, Favorites and Watched" width="860">
 
