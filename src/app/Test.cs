@@ -155,7 +155,7 @@ namespace SimpleTube
                 Screenshot("window-" + l);
             }
             Settings.Current.language = ""; Settings.Current.kids = 1; ModeChanged(); Show("new");
-            Check("back to the Windows language", catalog.Count > 100 && heading.Text == T("h-new"), heading.Text + ", " + catalog.Count);
+            Check("back to the Windows language", catalog.Count > 100 && Language.Code == Language.FromWindows(), Language.Code + ", " + catalog.Count);
             var v2 = new Settings(); L("format: " + v2.Format() + " | " + v2.Hwdec()); v2.codec = "vp9"; v2.resolution = 1080; v2.fps = 60; v2.decoding = "cpu"; L("format: " + v2.Format() + " | " + v2.Hwdec());
         }
 

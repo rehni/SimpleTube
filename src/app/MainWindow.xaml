@@ -288,7 +288,6 @@
     </DockPanel>
     <ScrollViewer x:Name="Scroller" Grid.Row="1" Grid.Column="1" VerticalScrollBarVisibility="Visible" PanningMode="VerticalOnly">
       <StackPanel x:Name="PageContent" Margin="18,8,0,20" HorizontalAlignment="Stretch">
-        <TextBlock x:Name="Heading" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource c.text}" Margin="3,2,0,10"/>
         <ItemsControl x:Name="Panel">
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
         </ItemsControl>
@@ -340,8 +339,7 @@
       </StackPanel>
     </ScrollViewer>
     <ScrollViewer x:Name="OverviewPage" Grid.Row="1" Grid.Column="1" VerticalScrollBarVisibility="Visible" PanningMode="VerticalOnly" Visibility="Collapsed">
-      <StackPanel Margin="18,8,0,30">
-        <TextBlock Text="{DynamicResource t.overview}" Style="{StaticResource Heading}" Margin="0,2,0,10"/>
+      <StackPanel Margin="18,14,0,30">
         <TextBlock x:Name="TxtSummary" FontSize="15" Foreground="{DynamicResource c.text}" TextWrapping="Wrap" Margin="0,0,18,6"/>
         <TextBlock Text="{DynamicResource t.hide-info}" FontSize="15" Foreground="{DynamicResource c.text}" TextWrapping="Wrap" Margin="0,0,18,12"/>
         <Button x:Name="BtnUnhide" Style="{StaticResource ActionButton}" Content="{DynamicResource t.unhide}" HorizontalAlignment="Left" Margin="0,0,0,16"/>

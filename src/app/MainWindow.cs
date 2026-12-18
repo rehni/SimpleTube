@@ -65,7 +65,7 @@ namespace SimpleTube
         public readonly Window Win;
         readonly ScrollViewer scroller, settingsPage, overviewPage;
         readonly ItemsControl panel, preview, table;
-        readonly TextBlock heading, footer, txtStatus, txtOverlay, txtSize, txtSummary, txtVersion, txtKids, txtAdapter;
+        readonly TextBlock footer, txtStatus, txtOverlay, txtSize, txtSummary, txtVersion, txtKids, txtAdapter;
         readonly Border overlay;
         readonly DockPanel topBar, sideMenu;
         readonly StackPanel pageContent, sizePanel;
@@ -95,7 +95,7 @@ namespace SimpleTube
             using (var s = assembly.GetManifestResourceStream("app.ico")) Win.Icon = BitmapFrame.Create(s, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
             scroller = Element<ScrollViewer>("Scroller"); settingsPage = Element<ScrollViewer>("SettingsPage"); overviewPage = Element<ScrollViewer>("OverviewPage");
             panel = Element<ItemsControl>("Panel"); preview = Element<ItemsControl>("Preview"); table = Element<ItemsControl>("Table");
-            heading = Element<TextBlock>("Heading"); footer = Element<TextBlock>("Footer"); txtStatus = Element<TextBlock>("TxtStatus"); txtOverlay = Element<TextBlock>("TxtOverlay");
+            footer = Element<TextBlock>("Footer"); txtStatus = Element<TextBlock>("TxtStatus"); txtOverlay = Element<TextBlock>("TxtOverlay");
             txtSize = Element<TextBlock>("TxtSize"); txtSummary = Element<TextBlock>("TxtSummary"); txtVersion = Element<TextBlock>("TxtVersion"); txtKids = Element<TextBlock>("TxtKids"); txtAdapter = Element<TextBlock>("TxtAdapter");
             overlay = Element<Border>("Overlay"); topBar = Element<DockPanel>("TopBar"); sideMenu = Element<DockPanel>("SideMenu");
             pageContent = Element<StackPanel>("PageContent"); sizePanel = Element<StackPanel>("SizePanel"); sizeSlider = Element<Slider>("SizeSlider");
@@ -217,7 +217,6 @@ namespace SimpleTube
             return v;
         }
 
-        static string Heading(string s) { return T(s == "started" ? "h-started" : s == "favorites" ? "h-favorites" : s == "watched" ? "h-watched" : "h-new"); }
 
         void Show(string which)
         {
@@ -231,7 +230,6 @@ namespace SimpleTube
             settingsPage.Visibility = isSettings ? Visibility.Visible : Visibility.Collapsed;
             if (isSettings) { videos = new List<Video>(); settingsPage.ScrollToTop(); ShowSettings(); return; }
             if (isOverview) { videos = new List<Video>(); overviewPage.ScrollToTop(); ShowOverview(); return; }
-            heading.Text = Heading(which);
             videos = Videos(which);
             scroller.ScrollToTop();
             Footer();
