@@ -11,8 +11,8 @@
 A lightweight player for YouTube that plays smoothly on very old and slow Windows PCs, the kind that sits in a drawer or at grandma's.<br>
 Made for children, seniors and everyone in between. **Not just for kids.**
 
-<a href="#for-parents"><img src="docs/modes.png" alt="Three modes by age: Kids, Young, Unrestricted" width="295"></a><br>
-<sub><b>Three modes by age</b>, guarded by a parental lock</sub>
+<b>3 modes:</b>&nbsp; <a href="#for-parents"><img src="docs/modes.png" alt="Kids, Young, Unrestricted" width="295" align="middle"></a><br>
+<sub>by age, guarded by a parental lock</sub>
 
 [![Latest release](https://img.shields.io/github/v/release/rehni/SimpleTube?label=release&color=d8152e)](https://github.com/rehni/SimpleTube/releases/latest)
 [![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-d8152e?logo=windows&logoColor=white)](#requirements)
