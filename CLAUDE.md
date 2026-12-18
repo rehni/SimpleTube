@@ -48,6 +48,7 @@ Slogan: "A lightweight player for YouTube. Not just for kids."
 
 ## Publishing on GitHub
 
+- Routines are project skills: `release` (`.claude/skills/release`, ends with `tools\verify-release.ps1`) and `look-change` (`.claude/skills/look-change`: texts, pictures, README). Follow them.
 - The icon (`src\app.ico`, `docs\icon.png` in README) is the red circle from the header of the window, drawn by `tools\make-icon.ps1`. Run it again after changing the color or the shape.
 - Licenses: `LICENSE` (GPL-3.0) is added to the application by the build; mpv, yt-dlp and deno need their LICENSE file next to the exe in `programs\`.
 - The programs are not signed, so Windows warns about an unknown publisher.
