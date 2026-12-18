@@ -47,6 +47,19 @@ local function rect(x1, y1, x2, y2, color, alpha)
     return string.format('{\\an7\\pos(0,0)\\bord0\\shad0\\1c&H%s&\\1a&H%s&\\p1}m %.0f %.0f l %.0f %.0f %.0f %.0f %.0f %.0f{\\p0}',
         color, alpha, x1, y1, x2, y1, x2, y2, x1, y2)
 end
+-- an arc of a sound wave around (cx, cy): radius r, thickness t, 45 degrees up and down; a cubic curve on both sides of the stroke
+local function wave(cx, cy, r, t, alpha)
+    local a = math.rad(45)
+    local function side(rr)
+        local k = 4 / 3 * math.tan(a / 2) * rr
+        local x0, y0 = cx + rr * math.cos(a), cy - rr * math.sin(a)
+        return x0, y0, x0 + k * math.sin(a), y0 + k * math.cos(a), x0 + k * math.sin(a), cy + rr * math.sin(a) - k * math.cos(a), x0, cy + rr * math.sin(a)
+    end
+    local o = { side(r + t / 2) }
+    local i = { side(r - t / 2) }
+    return string.format('{\\an7\\pos(0,0)\\bord0\\shad0\\1c&HFFFFFF&\\1a&H%s&\\p1}m %.1f %.1f b %.1f %.1f %.1f %.1f %.1f %.1f l %.1f %.1f b %.1f %.1f %.1f %.1f %.1f %.1f{\\p0}',
+        alpha, o[1], o[2], o[3], o[4], o[5], o[6], o[7], o[8], i[7], i[8], i[5], i[6], i[3], i[4], i[1], i[2])
+end
 local function triangle(x, y, v)
     return string.format('{\\an7\\pos(0,0)\\bord0\\shad0\\1c&HFFFFFF&\\p1}m %.0f %.0f l %.0f %.0f %.0f %.0f{\\p0}',
         x, y, x + v * 0.9, y + v / 2, x, y + v)
@@ -96,10 +109,16 @@ local function draw()
         e[#e + 1] = rect(bar.x1, bar.y - 7 * s, px, bar.y + 7 * s, '0000FF', '00')
         e[#e + 1] = rect(px - 7 * s, bar.y - 17 * s, px + 7 * s, bar.y + 17 * s, 'FFFFFF', '00')
         -- speaker and the vertical volume slider above it
-        local rx, ry = bar.hlx - 12 * s, bar.y
+        -- the speaker with its three waves is centered above the slider
+        local rx, ry = bar.hlx - 24 * s, bar.y
         e[#e + 1] = string.format('{\\an7\\pos(0,0)\\bord0\\shad0\\1c&HFFFFFF&\\p1}m %.0f %.0f l %.0f %.0f %.0f %.0f %.0f %.0f %.0f %.0f %.0f %.0f{\\p0}',
             rx, ry - 7 * s, rx + 9 * s, ry - 7 * s, rx + 24 * s, ry - 19 * s, rx + 24 * s, ry + 19 * s, rx + 9 * s, ry + 7 * s, rx, ry + 7 * s)
         local hl = mp.get_property_number('volume', 100)
+        -- how loud, seen without the slider: 1 to 3 waves (up to a third, two thirds, more), the others faint
+        if hl >= 0.5 then
+            local loud = hl <= 100 / 3 and 1 or hl <= 200 / 3 and 2 or 3
+            for i = 1, 3 do e[#e + 1] = wave(rx + 12 * s, ry, (10 + 8 * i) * s, 3 * s, i <= loud and '00' or 'B0') end
+        end
         if hl < 0.5 then
             -- silent: the speaker is crossed out by a red line
             local ax, ay, bx, by, t = rx - 5 * s, ry - 23 * s, rx + 30 * s, ry + 23 * s, 2.5 * s
