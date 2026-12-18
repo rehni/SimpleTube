@@ -9,6 +9,7 @@ body:
     id: problem
     attributes:
       label: What happened, and what did you expect?
+      placeholder: "For example: the video stops after a few seconds, I expected it to play to the end."
     validations:
       required: true
   - type: input
