@@ -79,7 +79,6 @@ namespace SimpleTube
         readonly ObservableCollection<Tile> tiles = new ObservableCollection<Tile>();
         readonly ObservableCollection<Skeleton> skeletons = new ObservableCollection<Skeleton>();       // displayed after the tiles
         readonly BlockingCollection<Tile> imageQueue = new BlockingCollection<Tile>();
-        List<Tile> previewTiles = new List<Tile>();
         string page = "new";
         int target; bool adding;
         Process mpv; Refresher refresh; DateTime lastRefresh = DateTime.MinValue;
@@ -637,7 +636,7 @@ namespace SimpleTube
             sideMenu.Width = menu / frameM;
             sizePanel.Margin = new Thickness(0, 0, Math.Max(0, menu + 18 - scrollBar), 0);      // keep the slider in the middle of the window
             ShowSkeletons();
-            if (page == "settingsPage") preview.ItemsSource = previewTiles.Take(n).ToList();
+            if (page == "settingsPage") ShowPreview(n);
         }
         void SaveSize()
         {
@@ -698,8 +697,12 @@ namespace SimpleTube
             ShowOptions();
             string pending = Paths.PendingVersion();
             txtVersion.Text = "SimpleTube  ·  " + Language.T("version", Paths.MyVersion) + (pending == null ? "" : "\n" + Language.T("new-version", pending));
-            previewTiles = Videos("new").Take((int)-sizeSlider.Minimum).Select(NewTile).ToList();
-            preview.ItemsSource = previewTiles.Take((int)-sizeSlider.Value).ToList();
+            ShowPreview((int)-sizeSlider.Value);
+        }
+        // one row of gray shapes in Settings shows the chosen size without loading pictures
+        void ShowPreview(int n)
+        {
+            preview.ItemsSource = Enumerable.Range(0, n).Select(i => new Skeleton()).ToList();
         }
         void ShowOverview()
         {

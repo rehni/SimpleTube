@@ -341,7 +341,7 @@
           </StackPanel>
           <TextBlock x:Name="TxtSize" FontSize="17" Foreground="{DynamicResource c.text}" HorizontalAlignment="Center" Margin="0,2,0,14"/>
         </StackPanel>
-        <ItemsControl x:Name="Preview" ItemTemplate="{StaticResource Tile}" IsHitTestVisible="False">
+        <ItemsControl x:Name="Preview" ItemTemplate="{StaticResource Skeleton}" IsHitTestVisible="False">
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
         </ItemsControl>
         <!-- a globe, so that the language can be found by someone who does not understand the current one -->
