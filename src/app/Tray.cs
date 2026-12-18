@@ -36,6 +36,8 @@ namespace SimpleTube
         static EventWaitHandle ShowRequest() { return new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\" + Program.MutexName + "Show"); }
         // Called by a second copy of the program: the running one shows its window
         public static void ShowRunning() { AllowSetForegroundWindow(-1); using (var r = ShowRequest()) r.Set(); }
+        // Set by the installer: end properly, so that the icon next to the clock is removed (a killed program leaves it there)
+        static EventWaitHandle ExitRequest() { return new EventWaitHandle(false, EventResetMode.ManualReset, @"Local\" + Program.MutexName + "Exit"); }
 
         // The window of mpv gets the icon of this application, otherwise the taskbar shows the logo of mpv
         [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr window, int message, IntPtr w, IntPtr l, int flags, int timeout, out IntPtr result);
@@ -60,7 +62,9 @@ namespace SimpleTube
         {
             ThreadPool.RegisterWaitForSingleObject(ShowRequest(), (s, timeout) => Win.Dispatcher.BeginInvoke(new Action(ShowWindow)), null, Timeout.Infinite, false);
             Win.Closing += (s, e) => { if (trayIcon != null && !exiting) { e.Cancel = true; Win.Hide(); } };
+            ThreadPool.RegisterWaitForSingleObject(ExitRequest(), (s, timeout) => Win.Dispatcher.BeginInvoke(new Action(Exit)), null, Timeout.Infinite, true);
             Win.Closed += (s, e) => RemoveTray();
+            Application.Current.Exit += (s, e) => RemoveTray();        // also when the window was never shown (start next to the clock)
             Application.Current.SessionEnding += (s, e) => exiting = true;
             // closing only hides the window, the program waits next to the clock and can update itself;
             // it ends only by "Exit" in the menu of the icon
@@ -78,7 +82,7 @@ namespace SimpleTube
         }
         void RemoveTray() { if (trayIcon != null) { trayIcon.Visible = false; trayIcon.Dispose(); trayIcon = null; } }
         void Exit() { Exit(0); }
-        void Exit(int code) { exiting = true; Application.Current.Shutdown(code); }      // closes the window too; closing it first would end with code 0
+        void Exit(int code) { exiting = true; RemoveTray(); Application.Current.Shutdown(code); }      // closes the window too; closing it first would end with code 0
 
         void ShowWindow()
         {

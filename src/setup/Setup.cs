@@ -28,11 +28,11 @@ static class Setup
 {
     const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 #if TEST
-    const string Name = "SimpleTubeTest";
+    const string Name = "SimpleTubeTest", AppMutex = "SimpleTubeAppTest";
     static readonly string testDir = Environment.GetEnvironmentVariable("SIMPLETUBE_SETUP");
     static readonly string installDir = Path.Combine(testDir, "Programs", "SimpleTube"), desktop = Path.Combine(testDir, "Desktop"), startMenu = Path.Combine(testDir, "Menu");
 #else
-    const string Name = "SimpleTube";
+    const string Name = "SimpleTube", AppMutex = "SimpleTubeApp";      // as Program.MutexName of the application
     static readonly string installDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "SimpleTube"),
         desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), startMenu = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
 #endif
@@ -161,6 +161,18 @@ static class Setup
         {
             try { return p.MainModule.FileName.StartsWith(installDir + "\\", StringComparison.OrdinalIgnoreCase); } catch { return false; }
         }).ToList();
+        // first ask the application to end properly, then the rest is killed
+        if (running().Count == 0) return;
+        try
+        {
+            using (var e = new EventWaitHandle(false, EventResetMode.ManualReset, @"Local\" + AppMutex + "Exit"))
+            {
+                e.Set();
+                for (int i = 0; i < 50 && running().Any(p => p.ProcessName == "PlayerApp"); i++) Thread.Sleep(100);
+                e.Reset();
+            }
+        }
+        catch { }
         foreach (var p in running()) try { p.Kill(); p.WaitForExit(5000); } catch { }
     }
     // antivirus may hold a new file for a while
