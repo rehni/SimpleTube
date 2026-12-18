@@ -216,6 +216,13 @@ Most likely yes. It is developed and tested on a laptop with a Pentium 987 (2 co
 </details>
 
 <details>
+<summary><b>Windows 7 or 8?</b></summary>
+
+Sorry, no. The programs SimpleTube plays and finds videos with (mpv, yt-dlp and Deno) need Windows 10 or newer, and older versions of them stop working with YouTube within weeks.
+The good news: Windows 10 asks for about the same as Windows 7 (a 64-bit processor, 2 GB of memory), so most old computers can run it. Our test potato from 2012 does.
+</details>
+
+<details>
 <summary><b>Where are the videos from?</b></summary>
 
 From YouTube. SimpleTube looks them up with [yt-dlp](https://github.com/yt-dlp/yt-dlp) and plays them in [mpv](https://mpv.io). It keeps its own list of suitable videos for your language and refreshes it regularly.
