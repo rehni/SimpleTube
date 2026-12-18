@@ -207,7 +207,7 @@ namespace SimpleTube
                 Element<RadioButton>("MenuOverview").IsChecked = true; Show("overview"); Screenshot("window-overview"); Settings.Current.kids = 0; ApplyTexts(); Screenshot("window-overview-normal"); Settings.Current.kids = 1; ApplyTexts();
                 Check("overview", page == "overview" && table.Items.Count == history.Count && !settingsPage.IsVisible && !scroller.IsVisible, table.Items.Count + " rows; " + txtSummary.Text);
                 for (int n = (int)-sizeSlider.Maximum; n <= (int)-sizeSlider.Minimum; n++) { sizeSlider.Value = -n; Win.UpdateLayout(); Check("menu with " + n + " columns", sideMenu.DesiredSize.Height + topBar.DesiredSize.Height <= 768.5 && Element<RadioButton>("MenuOverview").TranslatePoint(new Point(), Win).Y >= Element<RadioButton>("MenuWatched").TranslatePoint(new Point(0, Element<RadioButton>("MenuWatched").ActualHeight), Win).Y - 0.5, "" + (int)Element<RadioButton>("MenuOverview").TranslatePoint(new Point(), Win).Y); }
-                var q = CreateDialog(T("kids-ask"), T("turn-off"), T("back")); q.ShowActivated = false; q.Show(); q.UpdateLayout(); Screenshot(q, (int)q.ActualWidth, (int)q.ActualHeight, "window-question"); q.Close();
+                var q = CreateDialog(T("kids-ask"), T("mode-all"), T("back")); q.ShowActivated = false; q.Show(); q.UpdateLayout(); Screenshot(q, (int)q.ActualWidth, (int)q.ActualHeight, "window-question"); q.Close();
                 return;
             }
             var sw = Stopwatch.StartNew();
@@ -227,7 +227,7 @@ namespace SimpleTube
             inRow = RowSize(preview, out rowEnd); Check("settings", page == "settingsPage" && inRow == -initial, "preview " + inRow + "; " + txtSize.Text + "; " + txtVersion.Text);
             Screenshot("window-settings"); settingsPage.ScrollToVerticalOffset(700); Screenshot("window-settings2"); settingsPage.ScrollToVerticalOffset(1400); Screenshot("window-settings3"); settingsPage.ScrollToTop();
             TestLanguages();
-            var w = CreateDialog(T("kids-ask"), T("turn-off"), T("back")); w.ShowActivated = false; w.Show(); w.UpdateLayout();
+            var w = CreateDialog(T("kids-ask"), T("mode-all"), T("back")); w.ShowActivated = false; w.Show(); w.UpdateLayout();
             Screenshot(w, (int)w.ActualWidth, (int)w.ActualHeight, "window-question"); w.Close();
 
             // sorting and hiding on an artificial history (not saved)

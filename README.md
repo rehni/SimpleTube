@@ -71,7 +71,7 @@ Four places: New, Continue, Favorites, Watched. Nobody gets lost, nothing to lea
 <td width="25%" valign="top">
 
 **⚙️ Simple setup**<br>
-Nothing. Language, picture quality and kids mode are chosen for you on the first start.
+Nothing. Language, picture quality and who is watching are chosen for you on the first start.
 
 </td>
 </tr>
@@ -94,7 +94,7 @@ A picture is a video. Click it and it plays, full screen. Click anywhere to paus
 <td width="33%" valign="top">
 
 ### 🧸 Simply safe for children
-Kids mode offers only videos YouTube marks as made for kids, or whose title clearly says so. A parent can hide any video or a whole channel with one click.
+The **Kids** and **Young** modes offer only videos YouTube marks as made for kids, or whose title clearly says so. A parent can hide any video or a whole channel with one click.
 
 </td>
 </tr>
@@ -169,18 +169,22 @@ English · Čeština · Slovenčina · Deutsch · Français · Español · Portu
 <td width="50%"><img src="docs/screenshots/home-light.jpg" alt="SimpleTube in the light look"><br><sub><b>Light or dark.</b> Follows Windows, or choose yourself.</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/screenshots/settings.jpg" alt="Settings: kids mode, interface size, language"><br><sub><b>Settings on one page.</b> Kids mode, the size of everything, language and the look.</sub></td>
-<td width="50%" align="center"><img src="docs/screenshots/kids-question.jpg" alt="A question: Turn off kids mode?"><br><sub><b>Clear questions.</b> Nothing important changes without asking.</sub></td>
+<td width="50%"><img src="docs/screenshots/settings.jpg" alt="Settings: who is watching, interface size, language"><br><sub><b>Settings on one page.</b> Who is watching, the size of everything, language and the look.</sub></td>
+<td width="50%" align="center"><img src="docs/screenshots/kids-question.jpg" alt="A question: Unrestricted? Videos that are not meant for children will be offered too."><br><sub><b>Clear questions.</b> Nothing important changes without asking.</sub></td>
 </tr>
 </table>
 
 ## For parents
 
-- **Kids mode** has three levels: **On** (videos YouTube marks as made for kids, and others only if their title is clearly for children), **Strict** (only the marked ones) and **Off**.
-  In kids mode, videos that YouTube's restricted mode does not allow are hidden.
+- **Three modes by age**, chosen in Settings under **Who is watching** and shown next to the name in the header:
+  - **Kids**: only videos that YouTube marks as made for kids. For the youngest.
+  - **Young**: also other videos whose title or channel is clearly for children (fairy tales, cartoons, puppets, bedtime stories…).
+  - **Unrestricted**: everything, as on YouTube.
+
+  In Kids and Young, videos that YouTube's restricted mode does not allow are hidden.
 - **Hide a video or a whole channel** with a right click on its picture. Hidden videos can be offered again from **For parents**.
 - **For parents** shows what was played, what was watched to the end and how much time was spent.
-- Turning kids mode off asks first.
+- Switching to Unrestricted asks first.
 - No comments, no Shorts, no live chat, no links out of the app.
 
 > [!NOTE]

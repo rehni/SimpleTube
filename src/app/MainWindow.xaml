@@ -275,7 +275,7 @@
       </Border>
       <TextBlock Text="{DynamicResource t.title}" FontSize="27" FontWeight="Bold" Foreground="{DynamicResource c.text}" VerticalAlignment="Center" Margin="0,0,0,2"/>
       <Border x:Name="KidsBadge" CornerRadius="12" Background="{DynamicResource c.accent}" VerticalAlignment="Center" Margin="14,2,0,0" Padding="12,3,12,4" Visibility="Collapsed">
-        <TextBlock Text="{DynamicResource t.kids}" FontSize="15" FontWeight="SemiBold" Foreground="White"/>
+        <TextBlock x:Name="KidsBadgeText" FontSize="15" FontWeight="SemiBold" Foreground="White"/>
       </Border>
       <Button x:Name="BtnClose" Style="{StaticResource CloseButton}" DockPanel.Dock="Right" Width="78"/>
       <Button x:Name="BtnMinimize" Style="{StaticResource MinimizeButton}" DockPanel.Dock="Right" Width="66"/>

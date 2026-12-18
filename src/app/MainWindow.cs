@@ -161,6 +161,7 @@ namespace SimpleTube
             foreach (var k in Language.Keys) Win.Resources["t." + k] = T(k);
             Element<TextBlock>("MenuVersion").Text = Language.T("version", Paths.MyVersion);
             Element<Border>("KidsBadge").Visibility = Settings.Kids ? Visibility.Visible : Visibility.Collapsed;
+            Element<TextBlock>("KidsBadgeText").Text = T(Settings.Current.kids == 2 ? "mode-kids" : "mode-young");
             Win.FlowDirection = Language.RightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
             Element<ContentControl>("TableHeader").Content = new TableRow { Title = T("col-video"), Channel = T("col-channel"), Plays = T("col-played"), Completed = T("col-finished"), Minutes = T("col-minutes"), LastPlayed = T("col-last") };
         }
@@ -620,7 +621,7 @@ namespace SimpleTube
         void ShowOptions()
         {
             var v = Settings.Current; var h = Hardware.Current;
-            Options("OptKids", v.kids, SetKids, M(1, T("on")), M(2, T("strict")), M(0, T("off")));
+            Options("OptKids", v.kids, SetKids, M(2, T("mode-kids")), M(1, T("mode-young")), M(0, T("mode-all")));
             txtKids.Text = T(v.kids == 0 ? "kids-off-info" : v.kids == 1 ? "kids-on-info" : "kids-strict-info");
             Options("OptLanguage", v.language, x => { if (x != Settings.Current.language) { Settings.Current.language = x; ModeChanged(); } },
                 new[] { M("", T("by-windows") + " (" + Language.All[Language.FromWindows()]["name"] + ")") }.Concat(Language.All.OrderBy(j => j.Key == "en" ? "" : j.Key, StringComparer.Ordinal).Select(j => M(j.Key, j.Value["name"]))).ToArray());      // English, then by the ISO code
@@ -638,7 +639,7 @@ namespace SimpleTube
         {
             if (x == Settings.Current.kids) return;
             // a less strict mode cannot be turned on by a single mistake
-            if (x == 0 && !Ask(T("kids-ask"), T("turn-off"), T("back"))) { ShowOptions(); return; }
+            if (x == 0 && !Ask(T("kids-ask"), T("mode-all"), T("back"))) { ShowOptions(); return; }
             Settings.Current.kids = x; ModeChanged();
         }
 
