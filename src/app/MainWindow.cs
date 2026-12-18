@@ -160,6 +160,7 @@ namespace SimpleTube
         {
             foreach (var k in Language.Keys) Win.Resources["t." + k] = T(k);
             Element<TextBlock>("MenuVersion").Text = Language.T("version", Paths.MyVersion);
+            Element<Border>("KidsBadge").Visibility = Settings.Kids ? Visibility.Visible : Visibility.Collapsed;
             Win.FlowDirection = Language.RightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
             Element<ContentControl>("TableHeader").Content = new TableRow { Title = T("col-video"), Channel = T("col-channel"), Plays = T("col-played"), Completed = T("col-finished"), Minutes = T("col-minutes"), LastPlayed = T("col-last") };
         }
