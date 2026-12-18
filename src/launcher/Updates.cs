@@ -54,11 +54,17 @@ static partial class Launcher
             string checkFile = Path.Combine(updatesDir, "last-check.txt");
             if (!now && File.Exists(checkFile) && (DateTime.Now - File.GetLastWriteTime(checkFile)).TotalHours < 3) return;
             List<Component> components;
-            using (var wc = new WebClient())
+            string manifest;
+            try { manifest = DownloadText(baseUrl + "/latest/download/update.json"); }
+            catch (WebException e)
             {
-                wc.Headers["User-Agent"] = "simpletube";
-                components = new JavaScriptSerializer().Deserialize<UpdateManifest>(wc.DownloadString(baseUrl + "/latest/download/update.json")).components;
+                // for development: a firewall that asks about the first connection blocks it before the user answers
+                int wait = FirewallWait(); if (wait == 0) throw;
+                Log("Checking for updates failed (" + e.Message + "), trying again in " + wait + " s");
+                Thread.Sleep(wait * 1000);
+                manifest = DownloadText(baseUrl + "/latest/download/update.json");
             }
+            components = new JavaScriptSerializer().Deserialize<UpdateManifest>(manifest).components;
             File.WriteAllText(checkFile, "");
             // the application last and only if everything else succeeded, because it may need newer tools
             bool ok = true;
@@ -71,6 +77,13 @@ static partial class Launcher
             SetStatus(downloaded ? "ready" : null);
         }
         catch (Exception e) { Log("Checking for updates failed: " + e.Message); SetStatus(downloaded ? "ready" : null); }
+    }
+    static string DownloadText(string url) { using (var wc = new WebClient()) { wc.Headers["User-Agent"] = "simpletube"; return wc.DownloadString(url); } }
+    // SIMPLETUBE_FIREWALL_WAIT=<seconds>, see CLAUDE.md; off (0) by default
+    static int FirewallWait()
+    {
+        int s; string v = Environment.GetEnvironmentVariable("SIMPLETUBE_FIREWALL_WAIT") ?? Environment.GetEnvironmentVariable("SIMPLETUBE_FIREWALL_WAIT", EnvironmentVariableTarget.User);
+        return int.TryParse(v, out s) && s > 0 ? Math.Min(s, 120) : 0;
     }
     // data\updates\status.txt tells the application what is going on: "downloading" or "ready" (used at the next start).
     // Optional: an application that does not read it still works.

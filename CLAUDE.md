@@ -30,7 +30,7 @@ Slogan: "A lightweight player for YouTube. Not just for kids."
 
 - C# 5 only: the compiler that is part of Windows (`csc.exe`) is used, nothing is installed. No `$""`, `?.` or `nameof`.
 - An aggressive firewall on the development computer blocks the first connection of each new program before the owner can allow it.
-  For such tests set the environment variable `SIMPLETUBE_FIREWALL_WAIT=3` (seconds): failed connections are then tried again after that time.
+  For such tests set the environment variable `SIMPLETUBE_FIREWALL_WAIT=3` (seconds, user variable is enough): the update check of the launcher, yt-dlp -U and audience detection are then tried again after that time.
   Without it nothing waits, so users get results fast.
 - XAML is loaded at run time, so a mistake in it appears only after the start.
 - The slow test computer has a Pentium 987 (2 cores) and Intel HD graphics: hardware decoding of H.264 only, up to 1080p, no usable OpenGL. 720p and 30 fps is chosen there.

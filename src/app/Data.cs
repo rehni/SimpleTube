@@ -93,7 +93,9 @@ namespace SimpleTube
         static int ReadFirewallWait()
         {
             int s;
-            return int.TryParse(Environment.GetEnvironmentVariable("SIMPLETUBE_FIREWALL_WAIT"), out s) && s > 0 ? Math.Min(s, 120) : 0;
+            // also from the settings of the user: a program started from an older window does not have the variable
+            string v = Environment.GetEnvironmentVariable("SIMPLETUBE_FIREWALL_WAIT") ?? Environment.GetEnvironmentVariable("SIMPLETUBE_FIREWALL_WAIT", EnvironmentVariableTarget.User);
+            return int.TryParse(v, out s) && s > 0 ? Math.Min(s, 120) : 0;
         }
         // Returns false when stopped.
         public static bool Wait(int seconds, Func<bool> stop)
