@@ -15,10 +15,10 @@ Made for children, seniors and everyone in between. **Not just for kids.**
 [![Downloads](https://img.shields.io/github/downloads/rehni/SimpleTube/total?color=d8152e)](https://github.com/rehni/SimpleTube/releases)
 ![No ads](https://img.shields.io/badge/ads-none-d8152e)
 ![No sign-in](https://img.shields.io/badge/sign--in-not%20needed-d8152e)
-[![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-555?logo=windows&logoColor=white)](#requirements)
-[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-555)](LICENSE)
-![No admin rights](https://img.shields.io/badge/admin%20rights-not%20needed-555)
-![Languages: 20](https://img.shields.io/badge/languages-20-555)
+[![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-d8152e?logo=windows&logoColor=white)](#requirements)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-d8152e)](LICENSE)
+![No admin rights](https://img.shields.io/badge/admin%20rights-not%20needed-d8152e)
+![Languages: 20](https://img.shields.io/badge/languages-20-d8152e)
 
 **[⬇ Download](#download)** &nbsp;·&nbsp; **[✨ Why SimpleTube](#why-it-is-simply-better)** &nbsp;·&nbsp; **[🖼️ Screenshots](#screenshots)** &nbsp;·&nbsp; **[🛡️ For parents](#for-parents)** &nbsp;·&nbsp; **[⚙️ Automatic](#simply-automatic-how-it-picks-the-picture)** &nbsp;·&nbsp; **[❓ FAQ](#faq)** &nbsp;·&nbsp; **[💡 Missing something?](#-missing-something-simply-ask)** &nbsp;·&nbsp; **[🛠️ For developers](#for-developers)**
 
