@@ -230,8 +230,23 @@ static class Setup
     }
     static CheckBox NewCheck(string text, bool on)
     {
-        return new CheckBox { IsChecked = on, Content = new TextBlock { Text = text, FontSize = 16, Foreground = C("#F1F1F1"), TextWrapping = TextWrapping.Wrap, MaxWidth = 440, Margin = new Thickness(8, 0, 0, 0) },
-            VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 14), Cursor = System.Windows.Input.Cursors.Hand };
+        // own look like the buttons: a rounded square, red with a white tick when on
+        var box = new FrameworkElementFactory(typeof(Border), "box"); box.SetValue(Border.WidthProperty, 24.0); box.SetValue(Border.HeightProperty, 24.0);
+        box.SetValue(Border.CornerRadiusProperty, new CornerRadius(6)); box.SetValue(Border.BackgroundProperty, C("#3D3D3D")); box.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+        var tick = new FrameworkElementFactory(typeof(TextBlock), "tick"); tick.SetValue(TextBlock.TextProperty, "\uE73E"); tick.SetValue(TextBlock.FontFamilyProperty, new FontFamily("Segoe MDL2 Assets, Segoe Fluent Icons"));
+        tick.SetValue(TextBlock.FontSizeProperty, 14.0); tick.SetValue(TextBlock.ForegroundProperty, Brushes.White); tick.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+        tick.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center); tick.SetValue(UIElement.VisibilityProperty, Visibility.Hidden);
+        box.AppendChild(tick);
+        var content = new FrameworkElementFactory(typeof(ContentPresenter)); content.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+        var row = new FrameworkElementFactory(typeof(StackPanel)); row.SetValue(StackPanel.OrientationProperty, Orientation.Horizontal); row.SetValue(Panel.BackgroundProperty, Brushes.Transparent);
+        row.AppendChild(box); row.AppendChild(content);
+        var template = new ControlTemplate(typeof(CheckBox)) { VisualTree = row };
+        var check = new Trigger { Property = System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, Value = true };
+        check.Setters.Add(new Setter(Border.BackgroundProperty, C("#E0122F"), "box")); check.Setters.Add(new Setter(UIElement.VisibilityProperty, Visibility.Visible, "tick"));
+        template.Triggers.Add(check);
+        var over = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true }; over.Setters.Add(new Setter(UIElement.OpacityProperty, 0.8)); template.Triggers.Add(over);
+        return new CheckBox { IsChecked = on, Template = template, Content = new TextBlock { Text = text, FontSize = 16, Foreground = C("#F1F1F1"), TextWrapping = TextWrapping.Wrap, MaxWidth = 440, Margin = new Thickness(12, 0, 0, 0) },
+            Margin = new Thickness(0, 0, 0, 14), Cursor = System.Windows.Input.Cursors.Hand };
     }
     static TextBlock NewText(string text, double size, string color) { return new TextBlock { Text = text, FontSize = size, Foreground = C(color), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 18) }; }
 
