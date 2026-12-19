@@ -371,13 +371,13 @@
         <!-- tabs of the settings: an icon and a text, the chosen one is underlined in the accent color -->
         <Border BorderBrush="{DynamicResource c.line}" BorderThickness="0,0,0,1" Margin="0,0,18,4">
           <WrapPanel x:Name="SettingsTabs">
-            <RadioButton x:Name="TabBtnFamily" Style="{StaticResource Tab}" Tag="&#xE716;" Content="{DynamicResource t.tab-family}" IsChecked="True"/>
+            <RadioButton x:Name="TabBtnLimits" Style="{StaticResource Tab}" Tag="&#xEA18;" Content="{DynamicResource t.tab-limits}" IsChecked="True"/>
             <RadioButton x:Name="TabBtnLook" Style="{StaticResource Tab}" Tag="&#xE790;" Content="{DynamicResource t.theme}"/>
             <RadioButton x:Name="TabBtnPlayback" Style="{StaticResource Tab}" Tag="&#xE768;" Content="{DynamicResource t.playback}"/>
             <RadioButton x:Name="TabBtnProgram" Style="{StaticResource Tab}" Tag="&#xE946;" Content="{DynamicResource t.tab-program}"/>
           </WrapPanel>
         </Border>
-        <StackPanel x:Name="TabFamily">
+        <StackPanel x:Name="TabLimits">
         <TextBlock Text="{DynamicResource t.kids}" Style="{StaticResource Heading}"/>
         <WrapPanel x:Name="OptKids"/>
         <TextBlock x:Name="TxtKids" Style="{StaticResource Note}"/>

@@ -83,7 +83,7 @@ namespace SimpleTube
                         Settings.Current.accent = accent; settingsPage.ScrollToTop();
                         // the other tabs, dark
                         Settings.Current.theme = "dark"; Theme.Apply();
-                        foreach (var tab in new[] { "Family", "Playback", "Program" }) { ShowSettingsTab(tab); Win.UpdateLayout(); await Task.Delay(300); Screenshot("window-tab-" + tab.ToLower()); }
+                        foreach (var tab in new[] { "Limits", "Playback", "Program" }) { ShowSettingsTab(tab); Win.UpdateLayout(); await Task.Delay(300); Screenshot("window-tab-" + tab.ToLower()); }
                         ShowSettingsTab("Look");
                         // the menu with the most and with five pictures in a row, light
                         Settings.Current.theme = "light"; Theme.Apply();
@@ -271,10 +271,10 @@ namespace SimpleTube
             if (Environment.GetEnvironmentVariable("SIMPLETUBE_TEST") == "look")
             {
                 Element<RadioButton>("MenuSettings").IsChecked = true; Show("settingsPage"); ShowSettingsTab("Look"); TestLanguages(); Screenshot("window-settings-look");
-                ShowSettingsTab("Family"); Win.UpdateLayout(); Screenshot("window-settings");
+                ShowSettingsTab("Limits"); Win.UpdateLayout(); Screenshot("window-settings");
                 // the playback options for README, without the line naming this computer's graphics card
                 string adapter = txtAdapter.Text; txtAdapter.Text = ""; ShowSettingsTab("Playback"); Win.UpdateLayout();
-                Screenshot("window-settings-playback"); txtAdapter.Text = adapter; ShowSettingsTab("Family");
+                Screenshot("window-settings-playback"); txtAdapter.Text = adapter; ShowSettingsTab("Limits");
                 Element<RadioButton>("MenuOverview").IsChecked = true; Show("overview"); Screenshot("window-overview"); Settings.Current.kids = 0; ApplyTexts(); Screenshot("window-overview-normal"); Settings.Current.kids = 1; ApplyTexts();
                 Check("overview", page == "overview" && table.Items.Count == history.Count && !settingsPage.IsVisible && !scroller.IsVisible, table.Items.Count + " rows; " + txtSummary.Text);
                 await TestSearch();
@@ -300,7 +300,7 @@ namespace SimpleTube
             Element<RadioButton>("MenuSettings").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             ShowSettingsTab("Look"); await Task.Delay(800);
             inRow = RowSize(preview, out rowEnd); Check("settings", page == "settingsPage" && inRow == -initial, "preview " + inRow + "; " + txtSize.Text + "; " + txtVersion.Text);
-            Screenshot("window-settings"); foreach (var tab in new[] { "Family", "Playback", "Program" }) { ShowSettingsTab(tab); Win.UpdateLayout(); Screenshot("window-settings-" + tab.ToLower()); }
+            Screenshot("window-settings"); foreach (var tab in new[] { "Limits", "Playback", "Program" }) { ShowSettingsTab(tab); Win.UpdateLayout(); Screenshot("window-settings-" + tab.ToLower()); }
             ShowSettingsTab("Look");
             TestLanguages();
             var w = CreateDialog(T("kids-ask"), T("mode-all"), T("back")); w.ShowActivated = false; w.Show(); w.UpdateLayout();

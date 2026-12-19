@@ -132,7 +132,7 @@ namespace SimpleTube
             {
                 hidden = new HiddenItems(); hidden.Save(); ShowOverview();
             };
-            foreach (var tab in new[] { "Family", "Look", "Playback", "Program" })
+            foreach (var tab in new[] { "Limits", "Look", "Playback", "Program" })
             {
                 string name = tab;
                 Element<RadioButton>("TabBtn" + name).Checked += (s, e) => ShowSettingsTab(name);
@@ -722,10 +722,10 @@ namespace SimpleTube
             if (x > 0 && !Locked && Ask(T("lock-offer"), T("lock-set"), T("not-now"))) ChangeLock(true);
         }
 
-        // Tabs of the settings: Family, Look, Playback, Program
+        // Tabs of the settings: Limits, Look, Playback, Program
         void ShowSettingsTab(string name)
         {
-            foreach (var tab in new[] { "Family", "Look", "Playback", "Program" })
+            foreach (var tab in new[] { "Limits", "Look", "Playback", "Program" })
                 Element<FrameworkElement>("Tab" + tab).Visibility = tab == name ? Visibility.Visible : Visibility.Collapsed;
             var b = Element<RadioButton>("TabBtn" + name); if (b.IsChecked != true) b.IsChecked = true;
             settingsPage.ScrollToTop();
