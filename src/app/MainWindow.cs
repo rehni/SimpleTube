@@ -270,7 +270,9 @@ namespace SimpleTube
         void ShowUpdateStatus()
         {
             string s = "";
-            try { string f = Path.Combine(Paths.UpdatesDir, "status.txt"); if (File.Exists(f)) s = File.ReadAllText(f).Trim(); } catch { }
+            // a status written before this start belongs to the version that runs now: the launcher deletes it only once this one reports that it works,
+            // and a slow computer would otherwise ask for the same update again right after the restart
+            try { string f = Path.Combine(Paths.UpdatesDir, "status.txt"); if (File.Exists(f) && File.GetLastWriteTime(f) > Process.GetCurrentProcess().StartTime) s = File.ReadAllText(f).Trim(); } catch { }
             updateText = s == "downloading" ? T("update-downloading") : s == "ready" ? T("update-ready") : "";
             ShowStatus();
             // A downloaded update is used at the next start, but the program is only hidden when closed.

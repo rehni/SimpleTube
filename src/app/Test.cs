@@ -57,6 +57,23 @@ namespace SimpleTube
                         Win.WindowState = WindowState.Minimized;
                         for (int i = 0; i < 90; i++) { File.WriteAllText(Path.Combine(Paths.UpdatesDir, "status.txt"), "ready"); ShowUpdateStatus(); await Task.Delay(1000); }
                     }
+                    else if (co == "stalestatus")
+                    {
+                        // "ready" written before the start (tools\test-mode.ps1) is the update in use now: no question, no text
+                        await Task.Delay(4000);
+                        Check("old update status ignored", Win.OwnedWindows.Count == 0 && updateText == "", "status " + (File.Exists(Path.Combine(Paths.UpdatesDir, "status.txt")) ? "still there" : "deleted"));
+                        updateAsked = true;     // only the text, no countdown
+                        File.WriteAllText(Path.Combine(Paths.UpdatesDir, "status.txt"), "ready"); ShowUpdateStatus();
+                        Check("new update status shown", updateText == T("update-ready"), updateText);
+                        File.Delete(Path.Combine(Paths.UpdatesDir, "status.txt")); ShowUpdateStatus();
+                    }
+                    else if (co == "settingslook")
+                    {
+                        // the settings with the gray shapes of the size, dark and light
+                        Show("settingsPage"); await Task.Delay(500); settingsPage.ScrollToVerticalOffset(250);
+                        foreach (var t in new[] { "dark", "light" }) { Settings.Current.theme = t; Theme.Apply(); Win.UpdateLayout(); await Task.Delay(300); Screenshot("window-settings-" + t); }
+                        Settings.Current.theme = "auto"; Theme.Apply();
+                    }
                     else if (co == "header")
                     {
                         // the minimize button and the text about a downloaded update

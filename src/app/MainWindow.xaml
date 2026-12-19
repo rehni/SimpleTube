@@ -214,12 +214,12 @@
       </DataTemplate.Triggers>
     </DataTemplate>
     <DataTemplate x:Key="Skeleton">
-      <Border Width="214" Height="192" Margin="0,0,13,13" CornerRadius="12" Background="{DynamicResource c.card}" BorderBrush="{DynamicResource c.line}" BorderThickness="1" IsHitTestVisible="False">
+      <Border Width="214" Height="192" Margin="0,0,13,13" CornerRadius="12" Background="{DynamicResource c.skeleton}" IsHitTestVisible="False">
         <StackPanel>
-          <Border Height="119" CornerRadius="11,11,0,0" Background="{DynamicResource c.control}"/>
-          <Border Height="10" Width="180" CornerRadius="5" Background="{DynamicResource c.control}" HorizontalAlignment="Left" Margin="10,14,0,0"/>
-          <Border Height="10" Width="120" CornerRadius="5" Background="{DynamicResource c.control}" HorizontalAlignment="Left" Margin="10,8,0,0"/>
-          <Border Height="8" Width="80" CornerRadius="4" Background="{DynamicResource c.control}" HorizontalAlignment="Left" Margin="10,10,0,0"/>
+          <Border Height="119" CornerRadius="11,11,0,0" Background="{DynamicResource c.skeletonshape}"/>
+          <Border Height="10" Width="180" CornerRadius="5" Background="{DynamicResource c.skeletonshape}" HorizontalAlignment="Left" Margin="10,14,0,0"/>
+          <Border Height="10" Width="120" CornerRadius="5" Background="{DynamicResource c.skeletonshape}" HorizontalAlignment="Left" Margin="10,8,0,0"/>
+          <Border Height="8" Width="80" CornerRadius="4" Background="{DynamicResource c.skeletonshape}" HorizontalAlignment="Left" Margin="10,10,0,0"/>
         </StackPanel>
       </Border>
     </DataTemplate>
