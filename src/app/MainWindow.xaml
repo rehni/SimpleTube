@@ -52,6 +52,31 @@
         </Setter.Value>
       </Setter>
     </Style>
+    <Style x:Key="Tab" TargetType="RadioButton">
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="GroupName" Value="SettingsTabs"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RadioButton">
+            <Border x:Name="b" Background="Transparent" BorderBrush="Transparent" BorderThickness="0,0,0,4" Padding="14,10,18,8" Margin="0,0,6,-1">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock x:Name="i" Text="{TemplateBinding Tag}" FontFamily="Segoe MDL2 Assets" FontSize="22" Foreground="{DynamicResource c.dim}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <TextBlock x:Name="t" Text="{TemplateBinding Content}" FontSize="19" FontWeight="SemiBold" Foreground="{DynamicResource c.dim}" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{DynamicResource c.hover}"/></Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource c.accent}"/>
+                <Setter TargetName="i" Property="Foreground" Value="{DynamicResource c.accent}"/>
+                <Setter TargetName="t" Property="Foreground" Value="{DynamicResource c.text}"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
     <!-- a color to choose: a circle in the color (Tag), the chosen one has a ring and a check mark -->
     <Style x:Key="Swatch" TargetType="RadioButton">
       <Setter Property="Cursor" Value="Hand"/>
@@ -343,53 +368,75 @@
     </ScrollViewer>
     <ScrollViewer x:Name="SettingsPage" Grid.Row="1" Grid.Column="1" VerticalScrollBarVisibility="Visible" PanningMode="VerticalOnly" Visibility="Collapsed">
       <StackPanel Margin="18,8,0,30">
-        <TextBlock Text="{DynamicResource t.kids}" Style="{StaticResource Heading}" Margin="0,2,0,10"/>
+        <!-- tabs of the settings: an icon and a text, the chosen one is underlined in the accent color -->
+        <Border BorderBrush="{DynamicResource c.line}" BorderThickness="0,0,0,1" Margin="0,0,18,4">
+          <WrapPanel x:Name="SettingsTabs">
+            <RadioButton x:Name="TabBtnFamily" Style="{StaticResource Tab}" Tag="&#xE716;" Content="{DynamicResource t.tab-family}" IsChecked="True"/>
+            <RadioButton x:Name="TabBtnLook" Style="{StaticResource Tab}" Tag="&#xE790;" Content="{DynamicResource t.theme}"/>
+            <RadioButton x:Name="TabBtnPlayback" Style="{StaticResource Tab}" Tag="&#xE768;" Content="{DynamicResource t.playback}"/>
+            <RadioButton x:Name="TabBtnProgram" Style="{StaticResource Tab}" Tag="&#xE946;" Content="{DynamicResource t.tab-program}"/>
+          </WrapPanel>
+        </Border>
+        <StackPanel x:Name="TabFamily">
+        <TextBlock Text="{DynamicResource t.kids}" Style="{StaticResource Heading}"/>
         <WrapPanel x:Name="OptKids"/>
         <TextBlock x:Name="TxtKids" Style="{StaticResource Note}"/>
         <StackPanel x:Name="YoungSearchPanel" Visibility="Collapsed">
-          <TextBlock Text="{DynamicResource t.find-young}" Style="{StaticResource Subheading}"/>
+          <TextBlock Style="{StaticResource Note}" Margin="0,8,18,6"><Run Text="{DynamicResource t.find-young}" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource c.text}"/><Run Text="   "/><Run Text="{DynamicResource t.find-young-info}"/></TextBlock>
           <WrapPanel x:Name="OptYoungSearch"/>
-          <TextBlock Text="{DynamicResource t.find-young-info}" Style="{StaticResource Note}"/>
         </StackPanel>
         <TextBlock Text="{DynamicResource t.lock}" Style="{StaticResource Heading}"/>
         <WrapPanel x:Name="OptLock"/>
         <TextBlock x:Name="TxtLock" Style="{StaticResource Note}"/>
+        </StackPanel>
+        <StackPanel x:Name="TabLook" Visibility="Collapsed">
         <TextBlock Text="{DynamicResource t.size}" Style="{StaticResource Heading}"/>
-        <WrapPanel x:Name="OptSize"/>
-        <!-- the slider is always in the middle of the window (margin set by ApplySize), so that it does not move away under the mouse -->
-        <StackPanel x:Name="SizePanel" HorizontalAlignment="Center">
-          <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+        <!-- one row: "Automatic", the slider, the number in a row. The slider is always in the middle of the window
+             (the right margin is set by ApplySize, the side columns are equal), so that it does not move away under the mouse -->
+        <Grid x:Name="SizePanel" Margin="0,0,0,14">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+          <WrapPanel x:Name="OptSize" VerticalAlignment="Center" Margin="0,8,0,0"/>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
             <TextBlock Text="&#xE8B9;" FontFamily="Segoe MDL2 Assets" FontSize="20" Foreground="{DynamicResource c.accent}" VerticalAlignment="Center" Margin="0,0,14,0"/>
             <Slider x:Name="SizeSlider" Style="{StaticResource SliderStyle}" Width="360" Height="36" Minimum="-9" Maximum="-2" Value="-5"
                     TickFrequency="1" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" SmallChange="1" LargeChange="1" Focusable="False" Cursor="Hand"/>
             <TextBlock Text="&#xE8B9;" FontFamily="Segoe MDL2 Assets" FontSize="40" Foreground="{DynamicResource c.accent}" VerticalAlignment="Center" Margin="14,0,0,0"/>
           </StackPanel>
-          <TextBlock x:Name="TxtSize" FontSize="17" Foreground="{DynamicResource c.text}" HorizontalAlignment="Center" Margin="0,2,0,14"/>
-        </StackPanel>
+          <TextBlock x:Name="TxtSize" Grid.Column="2" FontSize="17" Foreground="{DynamicResource c.text}" VerticalAlignment="Center" Margin="18,0,0,0" TextWrapping="Wrap"/>
+        </Grid>
         <ItemsControl x:Name="Preview" ItemTemplate="{StaticResource Skeleton}" IsHitTestVisible="False">
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
         </ItemsControl>
         <TextBlock Text="{DynamicResource t.language}" Style="{StaticResource Heading}"/>
         <WrapPanel x:Name="OptLanguage"/>
-        <TextBlock Text="{DynamicResource t.theme}" Style="{StaticResource Heading}"/>
+        <TextBlock Text="{DynamicResource t.colors}" Style="{StaticResource Heading}"/>
         <WrapPanel x:Name="OptTheme"/>
         <WrapPanel x:Name="OptAccent" Margin="0,4,0,0"/>
-        <TextBlock Text="{DynamicResource t.playback}" Style="{StaticResource Heading}"/>
+        </StackPanel>
+        <StackPanel x:Name="TabPlayback" Visibility="Collapsed">
+        <!-- the graphics card next to the heading: automatic values come from it -->
+        <TextBlock Style="{StaticResource Heading}" TextWrapping="Wrap"><Run Text="{DynamicResource t.playback}"/><Run Text="    "/><Run x:Name="TxtAdapter" FontSize="15" FontWeight="Normal" Foreground="{DynamicResource c.dim}"/></TextBlock>
         <TextBlock Text="{DynamicResource t.playback-info}" Style="{StaticResource Note}"/>
-        <TextBlock Text="{DynamicResource t.resolution}" Style="{StaticResource Subheading}"/><WrapPanel x:Name="OptResolution"/><TextBlock Text="{DynamicResource t.resolution-info}" Style="{StaticResource Note}"/>
-        <TextBlock Text="{DynamicResource t.codec}" Style="{StaticResource Subheading}"/><WrapPanel x:Name="OptCodec"/><TextBlock Text="{DynamicResource t.codec-info}" Style="{StaticResource Note}"/>
-        <TextBlock Text="{DynamicResource t.fps}" Style="{StaticResource Subheading}"/><WrapPanel x:Name="OptFps"/><TextBlock Text="{DynamicResource t.fps-info}" Style="{StaticResource Note}"/>
-        <TextBlock Text="{DynamicResource t.decoding}" Style="{StaticResource Subheading}"/><WrapPanel x:Name="OptDecoding"/><TextBlock Text="{DynamicResource t.decoding-info}" Style="{StaticResource Note}"/>
-        <TextBlock x:Name="TxtAdapter" Style="{StaticResource Note}"/>
-        <Button x:Name="BtnRecommended" Style="{StaticResource ActionButton}" Content="{DynamicResource t.recommended}" HorizontalAlignment="Left" Margin="0,8,0,0"/>
+        <TextBlock Style="{StaticResource Note}" Margin="0,8,18,6"><Run Text="{DynamicResource t.resolution}" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource c.text}"/><Run Text="   "/><Run Text="{DynamicResource t.resolution-info}"/></TextBlock><WrapPanel x:Name="OptResolution"/>
+        <TextBlock Style="{StaticResource Note}" Margin="0,8,18,6"><Run Text="{DynamicResource t.codec}" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource c.text}"/><Run Text="   "/><Run Text="{DynamicResource t.codec-info}"/></TextBlock><WrapPanel x:Name="OptCodec"/>
+        <TextBlock Style="{StaticResource Note}" Margin="0,8,18,6"><Run Text="{DynamicResource t.fps}" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource c.text}"/><Run Text="   "/><Run Text="{DynamicResource t.fps-info}"/></TextBlock><WrapPanel x:Name="OptFps"/>
+        <TextBlock Style="{StaticResource Note}" Margin="0,8,18,6"><Run Text="{DynamicResource t.decoding}" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource c.text}"/><Run Text="   "/><Run Text="{DynamicResource t.decoding-info}"/></TextBlock><WrapPanel x:Name="OptDecoding"/>
+        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+          <Button x:Name="BtnRecommended" Style="{StaticResource ActionButton}" Content="{DynamicResource t.recommended}"/>
+          <TextBlock x:Name="TxtRecommended" FontSize="15" Foreground="{DynamicResource c.dim}" VerticalAlignment="Center" Margin="16,0,18,0" TextWrapping="Wrap"/>
+        </StackPanel>
+        </StackPanel>
+        <StackPanel x:Name="TabProgram" Visibility="Collapsed">
         <StackPanel x:Name="AutostartPanel" Visibility="Collapsed">
           <TextBlock Text="{DynamicResource t.autostart}" Style="{StaticResource Heading}"/>
           <WrapPanel x:Name="OptAutostart"/>
         </StackPanel>
-        <TextBlock x:Name="TxtVersion" FontSize="14" Foreground="{DynamicResource c.dim}" Margin="0,22,0,0"/>
+        <TextBlock Text="SimpleTube" Style="{StaticResource Heading}"/>
+        <TextBlock x:Name="TxtVersion" FontSize="16" Foreground="{DynamicResource c.text}"/>
         <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
           <Button x:Name="BtnCheckUpdates" Style="{StaticResource ActionButton}" Content="{DynamicResource t.update-check}"/>
           <TextBlock x:Name="TxtUpdateCheck" FontSize="16" Foreground="{DynamicResource c.text}" VerticalAlignment="Center" Margin="16,0,18,0" TextWrapping="Wrap"/>
+        </StackPanel>
         </StackPanel>
       </StackPanel>
     </ScrollViewer>

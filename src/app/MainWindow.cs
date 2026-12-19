@@ -66,10 +66,12 @@ namespace SimpleTube
         public readonly Window Win;
         readonly ScrollViewer scroller, settingsPage, overviewPage;
         readonly ItemsControl panel, preview, table;
-        readonly TextBlock footer, txtStatus, txtOverlay, txtSize, txtSummary, txtVersion, txtKids, txtAdapter;
+        readonly TextBlock footer, txtStatus, txtOverlay, txtSize, txtSummary, txtVersion, txtKids;
+        readonly System.Windows.Documents.Run txtAdapter;
         readonly Border overlay;
         readonly DockPanel topBar, sideMenu;
-        readonly StackPanel pageContent, sizePanel;
+        readonly StackPanel pageContent;
+        readonly Grid sizePanel;
         readonly Slider sizeSlider;
         readonly DispatcherTimer timer;
 
@@ -96,9 +98,9 @@ namespace SimpleTube
             scroller = Element<ScrollViewer>("Scroller"); settingsPage = Element<ScrollViewer>("SettingsPage"); overviewPage = Element<ScrollViewer>("OverviewPage");
             panel = Element<ItemsControl>("Panel"); preview = Element<ItemsControl>("Preview"); table = Element<ItemsControl>("Table");
             footer = Element<TextBlock>("Footer"); txtStatus = Element<TextBlock>("TxtStatus"); txtOverlay = Element<TextBlock>("TxtOverlay");
-            txtSize = Element<TextBlock>("TxtSize"); txtSummary = Element<TextBlock>("TxtSummary"); txtVersion = Element<TextBlock>("TxtVersion"); txtKids = Element<TextBlock>("TxtKids"); txtAdapter = Element<TextBlock>("TxtAdapter");
+            txtSize = Element<TextBlock>("TxtSize"); txtSummary = Element<TextBlock>("TxtSummary"); txtVersion = Element<TextBlock>("TxtVersion"); txtKids = Element<TextBlock>("TxtKids"); txtAdapter = (System.Windows.Documents.Run)Win.FindName("TxtAdapter");
             overlay = Element<Border>("Overlay"); topBar = Element<DockPanel>("TopBar"); sideMenu = Element<DockPanel>("SideMenu");
-            pageContent = Element<StackPanel>("PageContent"); sizePanel = Element<StackPanel>("SizePanel"); sizeSlider = Element<Slider>("SizeSlider");
+            pageContent = Element<StackPanel>("PageContent"); sizePanel = Element<Grid>("SizePanel"); sizeSlider = Element<Slider>("SizeSlider");
             topBar.LayoutTransform = sideMenu.LayoutTransform = frameScale;
             pageContent.LayoutTransform = preview.LayoutTransform = contentScale;
             panel.ItemTemplateSelector = new TileSelector { Tile = (DataTemplate)Win.FindResource("Tile"), Skeleton = (DataTemplate)Win.FindResource("Skeleton") };
@@ -130,6 +132,11 @@ namespace SimpleTube
             {
                 hidden = new HiddenItems(); hidden.Save(); ShowOverview();
             };
+            foreach (var tab in new[] { "Family", "Look", "Playback", "Program" })
+            {
+                string name = tab;
+                Element<RadioButton>("TabBtn" + name).Checked += (s, e) => ShowSettingsTab(name);
+            }
             Element<Button>("BtnRecommended").Click += (s, e) =>
             {
                 var d = new Settings(); var v = Settings.Current;
@@ -688,7 +695,8 @@ namespace SimpleTube
             Options("OptCodec", v.codec, x => { v.codec = x; Settings.Save(); }, new[] { M("auto", Auto(Hardware.CodecName(h.Codec))) }.Concat(Settings.Codecs.Select(k => M(k, Hardware.CodecName(k)))).ToArray());
             Options("OptFps", v.fps, x => { v.fps = x; Settings.Save(); }, new[] { M(0, Auto(h.Fps.ToString())) }.Concat(Settings.FrameRates.Select(f => M(f, f.ToString()))).ToArray());
             Options("OptDecoding", v.decoding, x => { v.decoding = x; Settings.Save(); }, M("auto", Auto(h.MaxResolution.Count > 0 ? "Direct3D 11" : T("cpu"))), M("d3d11", "Direct3D 11"), M("dxva2", "DXVA2"), M("cpu", T("cpu")));
-            txtAdapter.Text = h.ToString() + (v.autoMaxResolution > 0 || v.autoMaxFps > 0 ? "\n" + T("stutter-limit") : "");
+            txtAdapter.Text = h.Limits;
+            Element<TextBlock>("TxtRecommended").Text = h.Recommended + (v.autoMaxResolution > 0 || v.autoMaxFps > 0 ? "\n" + T("stutter-limit") : "");
             ShowAutostart();
         }
         // Circles in the accent colors, without texts
@@ -714,6 +722,14 @@ namespace SimpleTube
             if (x > 0 && !Locked && Ask(T("lock-offer"), T("lock-set"), T("not-now"))) ChangeLock(true);
         }
 
+        // Tabs of the settings: Family, Look, Playback, Program
+        void ShowSettingsTab(string name)
+        {
+            foreach (var tab in new[] { "Family", "Look", "Playback", "Program" })
+                Element<FrameworkElement>("Tab" + tab).Visibility = tab == name ? Visibility.Visible : Visibility.Collapsed;
+            var b = Element<RadioButton>("TabBtn" + name); if (b.IsChecked != true) b.IsChecked = true;
+            settingsPage.ScrollToTop();
+        }
         void ShowSettings()
         {
             ShowOptions();
@@ -721,7 +737,7 @@ namespace SimpleTube
             // here with all three numbers; the newest one is written by the launcher at each check
             string newest = null;
             try { string f = Path.Combine(Paths.UpdatesDir, "newest-version.txt"); if (File.Exists(f)) newest = File.ReadAllText(f).Trim(); } catch { }
-            txtVersion.Text = "SimpleTube  ·  " + Language.T("version", Paths.MyVersion)
+            txtVersion.Text = Language.T("version", Paths.MyVersion)
                 + (string.IsNullOrEmpty(newest) ? "" : "\n" + Language.T("version-newest", newest))
                 + (pending == null ? "" : "\n" + Language.T("new-version", pending));
             ShowPreview((int)-sizeSlider.Value);

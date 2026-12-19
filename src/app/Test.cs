@@ -37,7 +37,7 @@ namespace SimpleTube
                     else if (co == "updatecheck")
                     {
                         // the button at the end of the settings: the launcher checks at once and the answer appears next to it
-                        Show("settingsPage"); await Task.Delay(500);
+                        Show("settingsPage"); ShowSettingsTab("Program"); await Task.Delay(500);
                         Element<Button>("BtnCheckUpdates").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                         var t = Element<TextBlock>("TxtUpdateCheck"); var sw = Stopwatch.StartNew();
                         while (checkTimer.IsEnabled && sw.Elapsed.TotalSeconds < 90) await Task.Delay(200);
@@ -70,7 +70,7 @@ namespace SimpleTube
                     else if (co == "settingslook")
                     {
                         // the settings with the gray shapes of the size, dark and light
-                        Show("settingsPage"); await Task.Delay(500); settingsPage.ScrollToVerticalOffset(250);
+                        Show("settingsPage"); ShowSettingsTab("Look"); await Task.Delay(500);
                         foreach (var t in new[] { "dark", "light" }) { Settings.Current.theme = t; Theme.Apply(); Win.UpdateLayout(); await Task.Delay(300); Screenshot("window-settings-" + t); }
                         // every accent color in both themes, scrolled to the circles
                         string accent = Settings.Current.accent;
@@ -80,7 +80,11 @@ namespace SimpleTube
                                 Settings.Current.theme = t; Settings.Current.accent = a[0]; Theme.Apply(); ShowAccents();
                                 Element<FrameworkElement>("OptAccent").BringIntoView(); Win.UpdateLayout(); await Task.Delay(300); Screenshot("window-accent-" + t + "-" + a[0]);
                             }
-                        Settings.Current.accent = accent; settingsPage.ScrollToVerticalOffset(250);
+                        Settings.Current.accent = accent; settingsPage.ScrollToTop();
+                        // the other tabs, dark
+                        Settings.Current.theme = "dark"; Theme.Apply();
+                        foreach (var tab in new[] { "Family", "Playback", "Program" }) { ShowSettingsTab(tab); Win.UpdateLayout(); await Task.Delay(300); Screenshot("window-tab-" + tab.ToLower()); }
+                        ShowSettingsTab("Look");
                         // the menu with the most and with five pictures in a row, light
                         Settings.Current.theme = "light"; Theme.Apply();
                         foreach (int n in new[] { (int)-sizeSlider.Minimum, 5 })
@@ -121,7 +125,7 @@ namespace SimpleTube
                     {
                         Win.ShowInTaskbar = false; await Task.Delay(500);
                         Check("window opened from the tray", Win.IsVisible && trayIcon != null, "");
-                        Show("settingsPage"); await Task.Delay(300); Check("switch in settings", Element<FrameworkElement>("AutostartPanel").IsVisible && Autostart.Enabled, "");
+                        Show("settingsPage"); ShowSettingsTab("Program"); await Task.Delay(300); Check("switch in settings", Element<FrameworkElement>("AutostartPanel").IsVisible && Autostart.Enabled, "");
                         Win.Close(); await Task.Delay(500); Check("closing only hides", !Win.IsVisible && trayIcon != null, "");
                         Exit(); return;
                     }
@@ -137,7 +141,7 @@ namespace SimpleTube
                             L("stutter " + i + ": " + h.Codec + " " + h.Resolution + "p " + h.Fps + ", limits " + Settings.Current.autoMaxResolution + "p " + Settings.Current.autoMaxFps + "; " + txtStatus.Text);
                         }
                         Check("stutter lowers", h.Resolution < 1440 || h.Fps == 30, "");
-                        Element<RadioButton>("MenuSettings").IsChecked = true; Show("settingsPage"); settingsPage.ScrollToVerticalOffset(700); Screenshot("window-stutter");
+                        Element<RadioButton>("MenuSettings").IsChecked = true; Show("settingsPage"); ShowSettingsTab("Playback"); Win.UpdateLayout(); settingsPage.ScrollToEnd(); Screenshot("window-stutter");
                         Element<Button>("BtnRecommended").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                         Check("recommended removes the limits", Settings.Current.autoMaxResolution == 0 && Settings.Current.autoMaxFps == 0 && h.Codec + " " + h.Resolution + "p " + h.Fps == start, h.Codec + " " + h.Resolution + "p " + h.Fps);
                         history.Remove("test1"); Files.Write(Database.HistoryFile, history);
@@ -266,10 +270,11 @@ namespace SimpleTube
             L("look as in Windows: " + (Theme.IsLight ? "light" : "dark")); Settings.Current.theme = "light"; Theme.Apply(); Screenshot("window-new-light"); Settings.Current.theme = "dark"; Theme.Apply(); Screenshot("window-new"); Settings.Current.theme = "auto"; Theme.Apply();
             if (Environment.GetEnvironmentVariable("SIMPLETUBE_TEST") == "look")
             {
-                Element<RadioButton>("MenuSettings").IsChecked = true; Show("settingsPage"); TestLanguages(); Screenshot("window-settings"); settingsPage.ScrollToVerticalOffset(700); Screenshot("window-settings2");
+                Element<RadioButton>("MenuSettings").IsChecked = true; Show("settingsPage"); ShowSettingsTab("Look"); TestLanguages(); Screenshot("window-settings-look");
+                ShowSettingsTab("Family"); Win.UpdateLayout(); Screenshot("window-settings");
                 // the playback options for README, without the line naming this computer's graphics card
-                txtAdapter.Visibility = Visibility.Collapsed; settingsPage.ScrollToTop(); Win.UpdateLayout();
-                settingsPage.ScrollToVerticalOffset(Element<WrapPanel>("OptResolution").TranslatePoint(new Point(), settingsPage).Y - 150); Screenshot("window-settings-playback"); txtAdapter.Visibility = Visibility.Visible;
+                string adapter = txtAdapter.Text; txtAdapter.Text = ""; ShowSettingsTab("Playback"); Win.UpdateLayout();
+                Screenshot("window-settings-playback"); txtAdapter.Text = adapter; ShowSettingsTab("Family");
                 Element<RadioButton>("MenuOverview").IsChecked = true; Show("overview"); Screenshot("window-overview"); Settings.Current.kids = 0; ApplyTexts(); Screenshot("window-overview-normal"); Settings.Current.kids = 1; ApplyTexts();
                 Check("overview", page == "overview" && table.Items.Count == history.Count && !settingsPage.IsVisible && !scroller.IsVisible, table.Items.Count + " rows; " + txtSummary.Text);
                 await TestSearch();
@@ -293,9 +298,10 @@ namespace SimpleTube
             Settings.Current.columns = 0; ComputeRange(); Check("size by the screen", sizeSlider.Value == initial, "" + -initial);
             Element<RadioButton>("MenuSettings").IsChecked = true;
             Element<RadioButton>("MenuSettings").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
-            await Task.Delay(800);
+            ShowSettingsTab("Look"); await Task.Delay(800);
             inRow = RowSize(preview, out rowEnd); Check("settings", page == "settingsPage" && inRow == -initial, "preview " + inRow + "; " + txtSize.Text + "; " + txtVersion.Text);
-            Screenshot("window-settings"); settingsPage.ScrollToVerticalOffset(700); Screenshot("window-settings2"); settingsPage.ScrollToVerticalOffset(1400); Screenshot("window-settings3"); settingsPage.ScrollToTop();
+            Screenshot("window-settings"); foreach (var tab in new[] { "Family", "Playback", "Program" }) { ShowSettingsTab(tab); Win.UpdateLayout(); Screenshot("window-settings-" + tab.ToLower()); }
+            ShowSettingsTab("Look");
             TestLanguages();
             var w = CreateDialog(T("kids-ask"), T("mode-all"), T("back")); w.ShowActivated = false; w.Show(); w.UpdateLayout();
             Screenshot(w, (int)w.ActualWidth, (int)w.ActualHeight, "window-question"); w.Close();

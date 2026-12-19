@@ -63,6 +63,19 @@ namespace SimpleTube
         {
             return Adapter + ": " + (MaxResolution.Count == 0 ? "–" : string.Join(", ", MaxResolution.Select(x => CodecName(x.Key) + " " + x.Value + "p")));
         }
+        // For the settings: the card and the most it can decode ("Intel HD Graphics · H.264 max 1080p")
+        public string Limits { get { return Adapter + (MaxResolution.Count == 0 ? "" : "  ·  " + string.Join(", ", MaxResolution.Select(x => CodecName(x.Key) + " max " + x.Value + "p"))); } }
+        // What "Restore recommended settings" gives: chosen by the computer only, without the limits after stuttering
+        public string Recommended
+        {
+            get
+            {
+                string c = Codec; int r = Resolution, f = Fps;
+                ChooseByComputer(); string s = CodecName(Codec) + "  ·  " + Resolution + "p  ·  " + Fps + " fps";
+                Codec = c; Resolution = r; Fps = f;
+                return s;
+            }
+        }
         public static string CodecName(string codec) { return codec == "h264" ? "H.264" : codec == "vp9" ? "VP9" : "AV1"; }
 
         // ---------------- D3D11 ----------------
