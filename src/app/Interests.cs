@@ -2,7 +2,7 @@
 //   - every search is counted with the time of the last one; older searches slowly fade (half of the weight after 30 days)
 //   - words shared by several searches add up, so similar searches strengthen each other ("trains", "steam trains", "trains in winter")
 //   - the refresh searches the strongest ones (Refresh.cs, source "learned"), and titles with their words come earlier (Picker.Order)
-// Only what was written into the search box is used; nothing leaves the computer.
+// Only what was written into the search box is used (at first also its earlier searches); nothing leaves the computer.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -33,7 +33,19 @@ namespace SimpleTube
             return Regex.Matches((text ?? "").ToLowerInvariant(), @"\p{L}[\p{L}\p{M}]{2,}").Cast<Match>()
                 .Select(m => m.Value.Length > 4 ? m.Value.Substring(0, 4) : m.Value).Distinct();
         }
-        static List<Interest> Read() { lock (sync) return Files.Read<List<Interest>>(FilePath) ?? new List<Interest>(); }
+        static List<Interest> Read()
+        {
+            lock (sync)
+            {
+                var list = Files.Read<List<Interest>>(FilePath);
+                if (list != null) return list;
+                // before the first search of this version: the earlier searches of the search box (newest first), each once, a day apart
+                var earlier = Files.Read<List<string>>(Paths.InData("searches" + Settings.ModeSuffix + ".json")) ?? new List<string>();
+                var now = DateTime.UtcNow;
+                return earlier.Select(Normalize).Where(q => q.Length > 0).Distinct()
+                    .Select((q, i) => new Interest { query = q, count = 1, last = now.AddDays(-i).ToString("o", CultureInfo.InvariantCulture) }).ToList();
+            }
+        }
 
         static double Weight(Interest i, DateTime now)
         {

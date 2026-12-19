@@ -164,6 +164,11 @@ namespace SimpleTube
                     else if (co == "autostart") await Task.Delay(10000);       // TestAutostart ends it
                     else if (co == "interests")
                     {
+                        // at first the earlier searches of the search box count
+                        File.Delete(Paths.InData("interests" + Settings.ModeSuffix + ".json"));
+                        Files.Write(Paths.InData("searches" + Settings.ModeSuffix + ".json"), new List<string> { "Lego Technic", "lego technic", "kočky" });
+                        var seeded = Interests.Top(4);
+                        Check("interests from earlier searches", seeded.Count == 2 && seeded[0] == "lego technic", string.Join(" | ", seeded));
                         // learning from searches: similar searches strengthen each other, titles with their words get points
                         foreach (var q in new[] { "vlaky v zimě", "Vlaky v zimě", "parní vlak", "pečení chleba" }) Interests.Add(q);
                         var top = Interests.Top(4); var words = Interests.Words();
