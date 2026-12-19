@@ -299,8 +299,12 @@ namespace SimpleTube
                 Element<RadioButton>("MenuSettings").IsChecked = true; Show("settingsPage"); ShowSettingsTab("Look"); TestLanguages(); Screenshot("window-settings-look");
                 ShowSettingsTab("Limits"); Win.UpdateLayout(); Screenshot("window-settings");
                 // the playback options for README, without the graphics card of this computer and the values it recommends
+                // Automatic shows the values of the slow test laptop (H.264, 720p, 30 fps), not those of this computer
+                var hw = Hardware.Current; string codec = hw.Codec; int resolution = hw.Resolution, fps = hw.Fps;
+                hw.Codec = "h264"; hw.Resolution = 720; hw.Fps = 30; ShowOptions();
                 string adapter = txtAdapter.Text; txtAdapter.Text = "—"; var recommended = Element<UIElement>("TxtRecommended"); recommended.Visibility = Visibility.Hidden; ShowSettingsTab("Playback"); Win.UpdateLayout();
-                Screenshot("window-settings-playback"); txtAdapter.Text = adapter; recommended.Visibility = Visibility.Visible; ShowSettingsTab("Limits");
+                Screenshot("window-settings-playback"); hw.Codec = codec; hw.Resolution = resolution; hw.Fps = fps; ShowOptions();
+                recommended.Visibility = Visibility.Visible; ShowSettingsTab("Limits");
                 Element<RadioButton>("MenuOverview").IsChecked = true; Show("overview"); Screenshot("window-overview"); Settings.Current.kids = 0; ApplyTexts(); Screenshot("window-overview-normal"); Settings.Current.kids = 1; ApplyTexts();
                 Check("overview", page == "overview" && table.Items.Count == history.Count && !settingsPage.IsVisible && !scroller.IsVisible, table.Items.Count + " rows; " + txtSummary.Text);
                 await TestSearch();
