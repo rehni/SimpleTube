@@ -168,7 +168,7 @@ namespace SimpleTube
         void ApplyTexts()
         {
             foreach (var k in Language.Keys) Win.Resources["t." + k] = T(k);
-            Element<TextBlock>("MenuVersion").Text = Language.T("version", Paths.MyVersion);
+            Element<TextBlock>("TitleVersion").Text = Paths.Shown(Paths.MyVersion);
             Element<Border>("KidsBadge").Visibility = Settings.Kids ? Visibility.Visible : Visibility.Collapsed;
             Element<TextBlock>("KidsBadgeText").Text = T(Settings.Current.kids == 2 ? "mode-kids" : "mode-young");
             ShowSearchMenu();
@@ -620,10 +620,12 @@ namespace SimpleTube
         void ApplySize()
         {
             int n = (int)-sizeSlider.Value;
-            // base: a picture is 227 units including the gap, the menu is 170 units
+            // base: a picture is 227 units including the gap, the menu is 170 units; with many pictures in a row (chosen for a small screen)
+            // the menu is narrower, down to 115 units, and its texts shrink to fit
+            double menuBase = Math.Max(115, 170 - 14 * Math.Max(0, n - 5));
             double scrollBar = SystemParameters.VerticalScrollBarWidth, maxScale = WindowHeight / (SearchAllowed ? 790 : 650);       // the menu must fit the height, beyond that only the pictures grow
-            double space = WindowWidth - scrollBar - 18.5, m = space / (227.0 * n + 170);
-            if (m > maxScale) m = (space - 170 * maxScale) / (227.0 * n);
+            double space = WindowWidth - scrollBar - 18.5, m = space / (227.0 * n + menuBase);
+            if (m > maxScale) m = (space - menuBase * maxScale) / (227.0 * n);
             double dpi = VisualTreeHelper.GetDpi(Win).DpiScaleX, pitch = Math.Floor(227 * m * dpi) / dpi;
             double contentM = pitch / 227, frameM = Math.Min(contentM, maxScale), menu = space - n * pitch;
             txtSize.Text = Language.T("per-row", n);
@@ -702,7 +704,12 @@ namespace SimpleTube
         {
             ShowOptions();
             string pending = Paths.PendingVersion();
-            txtVersion.Text = "SimpleTube  ·  " + Language.T("version", Paths.MyVersion) + (pending == null ? "" : "\n" + Language.T("new-version", pending));
+            // here with all three numbers; the newest one is written by the launcher at each check
+            string newest = null;
+            try { string f = Path.Combine(Paths.UpdatesDir, "newest-version.txt"); if (File.Exists(f)) newest = File.ReadAllText(f).Trim(); } catch { }
+            txtVersion.Text = "SimpleTube  ·  " + Language.T("version", Paths.MyVersion)
+                + (string.IsNullOrEmpty(newest) ? "" : "\n" + Language.T("version-newest", newest))
+                + (pending == null ? "" : "\n" + Language.T("new-version", pending));
             ShowPreview((int)-sizeSlider.Value);
         }
         // one row of gray shapes in Settings shows the chosen size without loading pictures

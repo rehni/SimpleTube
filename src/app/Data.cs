@@ -29,6 +29,8 @@ namespace SimpleTube
         public static readonly string Deno = Program("deno");
         public static readonly string YtDlp = Program("yt-dlp");      // it also updates itself inside its folder (Refresh.cs), because YouTube changes often
         public static readonly string MyVersion = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.ToString(3);
+        // users see two numbers (0.13); the third is only for the updater and stays 0 (older versions may have another)
+        public static string Shown(string version) { return version.EndsWith(".0") ? version.Substring(0, version.Length - 2) : version; }
 
         // Tell the launcher that the application works (see Launcher.cs)
         public static void ReportReady()

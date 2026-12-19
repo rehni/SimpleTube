@@ -17,6 +17,7 @@ if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw "Version must look like 1.2.3,
 $fw = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('simpletube-' + [guid]::NewGuid().ToString('N'))
 $app = Join-Path $tmp $Version
+$shown = $Version -replace '\.0$', ''      # users see two numbers (0.13), the third is only for the updater and stays 0
 New-Item -ItemType Directory -Path $app | Out-Null
 $utf8 = New-Object Text.UTF8Encoding $false
 
@@ -74,14 +75,14 @@ try {
         if ($Tools) {
             $optimal = [IO.Compression.CompressionLevel]::Optimal
             New-Package "$tmp\SimpleTube"
-            $zip = Join-Path $Release "SimpleTube-$Version-portable.zip"; [IO.File]::Delete($zip)
+            $zip = Join-Path $Release "SimpleTube-$shown-portable.zip"; [IO.File]::Delete($zip)
             [IO.Compression.ZipFile]::CreateFromDirectory("$tmp\SimpleTube", $zip, $optimal, $true)
             # the uninstaller is the installer without the package
             $setup = $common + $ref + "/resource:$files\languages.txt,languages.txt"
             & "$fw\csc.exe" $setup "/out:$tmp\SimpleTube\uninstall.exe" "$src\setup\Setup.cs"
             if ($LASTEXITCODE) { throw 'The uninstaller did not compile' }
             [IO.Compression.ZipFile]::CreateFromDirectory("$tmp\SimpleTube", "$tmp\package.zip", $optimal, $false)
-            & "$fw\csc.exe" $setup "/resource:$tmp\package.zip,package.zip" "/out:$(Join-Path $Release "SimpleTube-$Version-setup.exe")" "$src\setup\Setup.cs"
+            & "$fw\csc.exe" $setup "/resource:$tmp\package.zip,package.zip" "/out:$(Join-Path $Release "SimpleTube-$shown-setup.exe")" "$src\setup\Setup.cs"
             if ($LASTEXITCODE) { throw 'The installer did not compile' }
         }
     }

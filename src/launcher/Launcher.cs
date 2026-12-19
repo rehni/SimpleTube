@@ -7,6 +7,7 @@
 //   argument --tray                start hidden, with an icon next to the clock (the launcher only passes it on)
 //   exit code 4                    restart to use a downloaded update; when data\updates\show-after-restart.txt exists, the launcher shows its text
 //                                  in a small window until the new application deletes the file (once its window is shown)
+//   data\updates\newest-version.txt   written at each check: the newest version of the application on GitHub (for its settings)
 //   event Local\SimpleTubeCheckUpdates   set by the application: check for updates now; data\updates\last-check.txt is written at the end of a check
 // A version that does not report twice in a row (three times if verified before) is marked as broken: the previous one is used and data returns to the state before its first start.
 using System;

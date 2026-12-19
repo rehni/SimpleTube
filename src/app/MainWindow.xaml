@@ -11,7 +11,7 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="RadioButton">
-            <Border x:Name="b" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="14" Margin="10,5" Padding="3,11">
+            <Border x:Name="b" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="14" Margin="8,4" Padding="3,11">
               <StackPanel>
                 <TextBlock x:Name="i" Text="{TemplateBinding Tag}" FontFamily="Segoe MDL2 Assets" FontSize="34" Foreground="{DynamicResource c.dim}" HorizontalAlignment="Center"/>
                 <Viewbox StretchDirection="DownOnly" Height="24" Margin="0,6,0,0"><TextBlock x:Name="t" Text="{TemplateBinding Content}" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource c.dim}"/></Viewbox>
@@ -20,10 +20,11 @@
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{DynamicResource c.hover}"/></Trigger>
               <Trigger Property="IsChecked" Value="True">
-                <Setter TargetName="b" Property="Background" Value="{DynamicResource c.card}"/>
-                <Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource c.line}"/>
-                <Setter TargetName="i" Property="Foreground" Value="{DynamicResource c.accent}"/>
-                <Setter TargetName="t" Property="Foreground" Value="{DynamicResource c.text}"/>
+                <!-- red like a chosen button, so that it is seen also on poor screens -->
+                <Setter TargetName="b" Property="Background" Value="{DynamicResource c.accent}"/>
+                <Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource c.accent}"/>
+                <Setter TargetName="i" Property="Foreground" Value="White"/>
+                <Setter TargetName="t" Property="Foreground" Value="White"/>
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -274,6 +275,7 @@
         <Path Data="M0,0 L12,7 L0,14 Z" Fill="White" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="3,0,0,0"/>
       </Border>
       <TextBlock Text="{DynamicResource t.title}" FontSize="27" FontWeight="Bold" Foreground="{DynamicResource c.text}" VerticalAlignment="Center" Margin="0,0,0,2"/>
+      <TextBlock x:Name="TitleVersion" FontSize="15" Foreground="{DynamicResource c.dim}" VerticalAlignment="Center" Margin="8,9,0,0"/>
       <Border x:Name="KidsBadge" CornerRadius="12" Background="{DynamicResource c.accent}" VerticalAlignment="Center" Margin="14,2,0,0" Padding="12,3,12,4" Visibility="Collapsed">
         <TextBlock x:Name="KidsBadgeText" FontSize="15" FontWeight="SemiBold" Foreground="White"/>
       </Border>
@@ -287,7 +289,6 @@
       <RadioButton x:Name="MenuStarted" DockPanel.Dock="Top" Style="{StaticResource Menu}" Content="{DynamicResource t.started}" Tag="&#xE768;"/>
       <RadioButton x:Name="MenuFavorites" DockPanel.Dock="Top" Style="{StaticResource Menu}" Content="{DynamicResource t.favorites}" Tag="&#xEB52;"/>
       <RadioButton x:Name="MenuWatched" DockPanel.Dock="Top" Style="{StaticResource Menu}" Content="{DynamicResource t.watched}" Tag="&#xE73E;"/>
-      <TextBlock x:Name="MenuVersion" DockPanel.Dock="Bottom" FontSize="13" Foreground="{DynamicResource c.dim}" HorizontalAlignment="Center" Margin="0,0,0,10"/>
       <RadioButton x:Name="MenuSettings" DockPanel.Dock="Bottom" Style="{StaticResource Menu}" Content="{DynamicResource t.settings}" Tag="&#xE713;"/>
       <RadioButton x:Name="MenuOverview" DockPanel.Dock="Bottom" Style="{StaticResource Menu}" Content="{DynamicResource t.overview}" Tag="&#xE9D2;"/>
     </DockPanel>

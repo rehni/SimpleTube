@@ -11,7 +11,9 @@ Slogan: "A lightweight player for YouTube. Not just for kids."
 
 - Communicate with the owner in Czech.
 - The program, file names, comments and logs are in English only. Other languages are only in `files\languages.txt`, which must stay complete for all 20 languages.
-- Version numbers: second number for features and look, third only for bug fixes. 0.x until the owner declares a release.
+- Version numbers: users see two numbers (0.13): the second rises with every release, features and fixes alike; the first with a very big improvement (1.0 when the owner declares a release).
+  Inside (`files\component.json`, update.json, folders) the version keeps three numbers with the third always 0 (0.13.0), because installed launchers accept only three.
+  `Paths.Shown` in the program and `-replace '\.0$'` in build, publish and verify scripts make the shown form (tags `v0.13`, files `SimpleTube-0.13-setup.exe`).
 - Colors: only shades of red, white, black and gray. No blue or purple.
 - Windows only. No administrator rights. Do not change drivers, Secure Boot, Windows Defender or other system security settings.
 - Download helper programs only from official sources (mpv.io links, GitHub releases of yt-dlp and deno).

@@ -72,6 +72,13 @@ namespace SimpleTube
                         // the settings with the gray shapes of the size, dark and light
                         Show("settingsPage"); await Task.Delay(500); settingsPage.ScrollToVerticalOffset(250);
                         foreach (var t in new[] { "dark", "light" }) { Settings.Current.theme = t; Theme.Apply(); Win.UpdateLayout(); await Task.Delay(300); Screenshot("window-settings-" + t); }
+                        // the menu with the most and with five pictures in a row, light
+                        Settings.Current.theme = "light"; Theme.Apply();
+                        foreach (int n in new[] { (int)-sizeSlider.Minimum, 5 })
+                        {
+                            sizeSlider.Value = -n; Element<RadioButton>("MenuNew").IsChecked = true; Show("new"); Win.UpdateLayout(); await Task.Delay(500);
+                            Screenshot("window-menu-" + n); L(n + " in a row: menu " + (int)sideMenu.ActualWidth + " units, " + (int)(sideMenu.ActualWidth * frameScale.ScaleX) + " px");
+                        }
                         Settings.Current.theme = "auto"; Theme.Apply();
                     }
                     else if (co == "header")

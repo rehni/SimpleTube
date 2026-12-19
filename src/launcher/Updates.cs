@@ -82,6 +82,9 @@ static partial class Launcher
                 manifest = DownloadText(files + "update.json");
             }
             components = new JavaScriptSerializer().Deserialize<UpdateManifest>(manifest).components;
+            // the newest version of the application, shown in its settings
+            var newest = components.FirstOrDefault(x => x.name == "app");
+            if (newest != null && Regex.IsMatch(newest.version ?? "", @"^\d+\.\d+\.\d+$")) try { File.WriteAllText(Path.Combine(updatesDir, "newest-version.txt"), newest.version); } catch { }
             // the application last and only if everything else succeeded, because it may need newer tools
             bool ok = true;
             foreach (var c in components.OrderBy(x => x.name == "app" ? 1 : 0))

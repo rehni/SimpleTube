@@ -1,6 +1,6 @@
 <#
   Builds the version from files\component.json and publishes it on GitHub (repository from component.json):
-    - release v<version> with only SimpleTube-<version>-setup.exe and SimpleTube-<version>-portable.zip
+    - release v<shown> with only SimpleTube-<shown>-setup.exe and SimpleTube-<shown>-portable.zip (shown: 0.13 for 0.13.0)
     - release "updates" (prerelease) with update.json and the zips of the components, replaced each time
   tools\publish-release.ps1 [-Notes "text"]
   Needs gh (GitHub CLI) logged in. Commit and push the code first.
@@ -10,6 +10,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $about = [IO.File]::ReadAllText((Join-Path $root 'files\component.json')) | ConvertFrom-Json
 $version = $about.version; $repo = $about.repository
+$shown = $version -replace '\.0$', ''      # users see two numbers (0.13), as build.ps1 names the files
 if (-not $repo) { throw 'repository is empty in files\component.json' }
 $gh = (Get-Command gh -ErrorAction SilentlyContinue).Source
 if (-not $gh) { $gh = Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages\GitHub.cli_Microsoft.Winget.Source_8wekyb3d8bbwe\bin\gh.exe' }
@@ -19,11 +20,11 @@ if (Test-Path -LiteralPath $out) { Remove-Item -LiteralPath $out -Recurse -Force
 & (Join-Path $root 'build.ps1') -Release $out -Tools (Join-Path $root 'programs')
 if (-not $?) { throw 'build failed' }
 
-$visible = "$out\SimpleTube-$version-setup.exe", "$out\SimpleTube-$version-portable.zip"
+$visible = "$out\SimpleTube-$shown-setup.exe", "$out\SimpleTube-$shown-portable.zip"
 $updates = @("$out\update.json") + (Get-ChildItem -LiteralPath $out -Filter *.zip | Where-Object { $_.Name -notlike 'SimpleTube-*' } | ForEach-Object FullName)
 
-if (-not $Notes) { $Notes = "SimpleTube $version" }
-& $gh release create "v$version" @visible --repo $repo --title "SimpleTube $version" --notes $Notes --latest
+if (-not $Notes) { $Notes = "SimpleTube $shown" }
+& $gh release create "v$shown" @visible --repo $repo --title "SimpleTube $shown" --notes $Notes --latest
 if ($LASTEXITCODE) { throw 'release of the version failed' }
 
 # the release "updates": created once, then its files are replaced
@@ -38,4 +39,4 @@ if ($LASTEXITCODE) { throw 'upload to the release updates failed' }
 $names = $updates | ForEach-Object { Split-Path $_ -Leaf }
 $old = & $gh release view updates --repo $repo --json assets --jq '.assets[].name'
 foreach ($a in $old) { if ($names -notcontains $a) { & $gh release delete-asset updates $a --repo $repo --yes | Out-Null } }
-Write-Output "Published v$version and updated the release 'updates'"
+Write-Output "Published v$shown and updated the release 'updates'"

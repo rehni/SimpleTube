@@ -10,15 +10,16 @@ $root = Split-Path $PSScriptRoot -Parent
 if (-not $Version) { $Version = (Get-Content (Join-Path $root 'files\component.json') -Raw | ConvertFrom-Json).version }
 $gh = Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages\GitHub.cli_Microsoft.Winget.Source_8wekyb3d8bbwe\bin\gh.exe'
 if (-not (Test-Path $gh)) { $gh = 'gh' }
+$shown = $Version -replace '\.0$', ''      # tag and file names have two numbers (0.13), update.json three (0.13.0)
 $errors = 0
 function Check($name, $ok, $detail) {
     if ($ok) { Write-Output "OK     $name  $detail" } else { Write-Output "ERROR  $name  $detail"; $script:errors++ }
 }
 
 $latest = & $gh release view -R $Repo --json tagName --jq .tagName
-Check 'latest release' ($latest -eq "v$Version") $latest
-$assets = @(& $gh release view "v$Version" -R $Repo --json assets --jq '.assets[].name' | Sort-Object)
-$expected = @("SimpleTube-$Version-portable.zip", "SimpleTube-$Version-setup.exe")
+Check 'latest release' ($latest -eq "v$shown") $latest
+$assets = @(& $gh release view "v$shown" -R $Repo --json assets --jq '.assets[].name' | Sort-Object)
+$expected = @("SimpleTube-$shown-portable.zip", "SimpleTube-$shown-setup.exe")
 Check 'files of the release' ((Compare-Object $assets $expected) -eq $null) ($assets -join ', ')
 
 $work = Join-Path ([IO.Path]::GetTempPath()) ('simpletube-verify-' + [Guid]::NewGuid().ToString('N'))
