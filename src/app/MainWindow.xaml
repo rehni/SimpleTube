@@ -319,18 +319,19 @@
   <Grid>
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-    <DockPanel x:Name="TopBar" Height="60" Grid.ColumnSpan="2" Background="{DynamicResource c.back}" LastChildFill="False">
+    <DockPanel x:Name="TopBar" Height="60" Grid.ColumnSpan="2" Background="{DynamicResource c.back}" LastChildFill="True">
       <Border Width="34" Height="34" CornerRadius="17" Background="{DynamicResource c.accent}" VerticalAlignment="Center" Margin="22,0,12,0" FlowDirection="LeftToRight">
         <Path Data="M0,0 L12,7 L0,14 Z" Fill="White" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="3,0,0,0"/>
       </Border>
       <TextBlock Text="{DynamicResource t.title}" FontSize="27" FontWeight="Bold" Foreground="{DynamicResource c.text}" VerticalAlignment="Center" Margin="0,0,0,2"/>
       <TextBlock x:Name="TitleVersion" FontSize="15" Foreground="{DynamicResource c.dim}" VerticalAlignment="Center" Margin="8,9,0,0"/>
-      <Border x:Name="KidsBadge" CornerRadius="12" Background="{DynamicResource c.accent}" VerticalAlignment="Center" Margin="14,2,0,0" Padding="12,3,12,4" Visibility="Collapsed">
-        <TextBlock x:Name="KidsBadgeText" FontSize="15" FontWeight="SemiBold" Foreground="White"/>
-      </Border>
       <Button x:Name="BtnClose" Style="{StaticResource CloseButton}" DockPanel.Dock="Right" Width="78"/>
       <Button x:Name="BtnMinimize" Style="{StaticResource MinimizeButton}" DockPanel.Dock="Right" Width="66"/>
       <TextBlock x:Name="TxtStatus" DockPanel.Dock="Right" Margin="0,0,20,0" VerticalAlignment="Center" FontSize="15" Foreground="{DynamicResource c.dim}"/>
+      <!-- the mode by age in the middle of the free space; it is changed in Settings -->
+      <Border x:Name="KidsBadge" HorizontalAlignment="Center" VerticalAlignment="Center" CornerRadius="12" Background="{DynamicResource c.accent}" Padding="14,4,14,5" Margin="16,0">
+        <TextBlock x:Name="KidsBadgeText" FontSize="16" FontWeight="SemiBold" Foreground="White"/>
+      </Border>
     </DockPanel>
     <DockPanel x:Name="SideMenu" Width="170" Grid.Row="1" Background="{DynamicResource c.back}" LastChildFill="False">
       <RadioButton x:Name="MenuNew" DockPanel.Dock="Top" Style="{StaticResource Menu}" Content="{DynamicResource t.new}" Tag="&#xE734;" IsChecked="True"/>

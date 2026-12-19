@@ -176,8 +176,7 @@ namespace SimpleTube
         {
             foreach (var k in Language.Keys) Win.Resources["t." + k] = T(k);
             Element<TextBlock>("TitleVersion").Text = Paths.Shown(Paths.MyVersion);
-            Element<Border>("KidsBadge").Visibility = Settings.Kids ? Visibility.Visible : Visibility.Collapsed;
-            Element<TextBlock>("KidsBadgeText").Text = T(Settings.Current.kids == 2 ? "mode-kids" : "mode-young");
+            Element<TextBlock>("KidsBadgeText").Text = T(Settings.Current.kids == 2 ? "mode-kids" : Settings.Current.kids == 1 ? "mode-young" : "mode-all");
             ShowSearchMenu();
             Win.FlowDirection = Language.RightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
             Element<ContentControl>("TableHeader").Content = new TableRow { Title = T("col-video"), Channel = T("col-channel"), Plays = T("col-played"), Completed = T("col-finished"), Minutes = T("col-minutes"), LastPlayed = T("col-last") };
