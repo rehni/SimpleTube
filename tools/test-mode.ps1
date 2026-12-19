@@ -4,6 +4,7 @@
 #   tools\test-mode.ps1 -Mode empty -Settings '{"language":"cs","kids":1}'   an empty catalog fills up (data\refresh.log, catalog-*.json)
 #   tools\test-mode.ps1 -Mode stalestatus     an update status from before the start does not ask again
 #   tools\test-mode.ps1 -Mode settingslook    pictures of the settings, dark and light, every accent color (window-accent-*.png) and the tabs (window-tab-*.png)
+#   tools\test-mode.ps1 -Mode autostart -Settings '{"startup":"minimized"}'   started by Windows: maximized, minimized or tray as in the settings
 #   tools\test-mode.ps1 -Mode restart         countdown, restart with the window and the launcher's "updating" window (window-restarting.png)
 # The tools are linked from the installed SimpleTube and the test build connects through curl.exe, so the firewall does not ask (CLAUDE.md).
 param([Parameter(Mandatory)][string]$Mode, [string]$Work = "$env:TEMP\simpletube-test\mode", [string]$Language = 'cs', [string]$Settings = '', [int]$Seconds = 180)
@@ -27,12 +28,13 @@ if (!$Settings) { $Settings = "{`"language`":`"$Language`"}" }
 [IO.File]::WriteAllText("$Work\data\settings.json", $Settings)
 if ($Mode -eq 'stalestatus') { New-Item -ItemType Directory "$Work\data\updates" -Force | Out-Null; [IO.File]::WriteAllText("$Work\data\updates\status.txt", 'ready') }
 $env:SIMPLETUBE_TEST = $Mode
-Start-Process "$Work\SimpleTube.exe" -WindowStyle Hidden | Out-Null
+if ($Mode -eq 'autostart') { Start-Process "$Work\SimpleTube.exe" -ArgumentList '--tray', '--autostart' -WindowStyle Hidden | Out-Null }
+else { Start-Process "$Work\SimpleTube.exe" -WindowStyle Hidden | Out-Null }
 $end = (Get-Date).AddSeconds($Seconds)
 # restart: the test build restarts again and again, so it ends after the second start; other modes end by themselves
 do {
     Start-Sleep 1
-    $starts = @(Select-String -Path "$Work\data\test.txt" -Pattern 'version ' -ErrorAction SilentlyContinue).Count
+    $starts = if (Test-Path "$Work\data\test.txt") { @(Select-String -Path "$Work\data\test.txt" -Pattern 'version ').Count } else { 0 }
     $running = @(Get-Process SimpleTube, PlayerApp -ErrorAction SilentlyContinue | ? { $_.Path -like "$Work\*" }).Count
 } while ((Get-Date) -lt $end -and $running -and !($Mode -like 'restart*' -and $starts -ge 2))
 if ($Mode -like 'restart*') { Start-Sleep 3 } elseif ($running) { 'TIMEOUT' }

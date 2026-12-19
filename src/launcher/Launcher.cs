@@ -5,6 +5,7 @@
 //   variable SIMPLETUBE_ROOT              root folder; user data belongs to SIMPLETUBE_ROOT\data
 //   exit code 3                    the application is already running (it shows its window)
 //   argument --tray                start hidden, with an icon next to the clock (the launcher only passes it on)
+//   argument --autostart           with --tray: started by Windows, the application shows itself as its settings say (passed on too)
 //   exit code 4                    restart to use a downloaded update; when data\updates\show-after-restart.txt exists, the launcher shows its text
 //                                  in a small window until the new application deletes the file (once its window is shown)
 //   data\updates\newest-version.txt   written at each check: the newest version of the application on GitHub (for its settings)
@@ -20,7 +21,7 @@ using System.Threading;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
-[assembly: AssemblyVersion("1.5.0")]        // own version number of the launcher (also its file version); when it is raised, the launcher replaces itself
+[assembly: AssemblyVersion("1.6.0")]        // own version number of the launcher (also its file version); when it is raised, the launcher replaces itself
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly: AssemblyTitle("SimpleTube")]
 [assembly: AssemblyProduct("SimpleTube")]
@@ -118,7 +119,7 @@ static partial class Launcher
             try
             {
                 Directory.CreateDirectory(updatesDir);
-                p = StartApp(arg.Contains("--tray") ? " --tray" : "");
+                p = StartApp(arg.Contains("--tray") ? (arg.Contains("--autostart") ? " --tray --autostart" : " --tray") : "");
                 if (p == null) return 0;
             }
             catch (UnauthorizedAccessException)

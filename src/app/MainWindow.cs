@@ -838,12 +838,17 @@ namespace SimpleTube
                         o.Win.ContentRendered += (s, e) => { try { File.Delete(MainWindow.ShowAfterRestart); } catch { } };
                     }
                     bool minimized = tray && File.Exists(MainWindow.MinimizedAfterRestart);
+                    // started by Windows: as chosen in Settings (an update restart passes only --tray and stays hidden)
+                    if (tray && arg.Contains("--autostart") && Settings.Current.startup != "tray")
+                    {
+                        if (Settings.Current.startup == "minimized") minimized = true; else tray = false;
+                    }
 #if TEST
                     o.Test();
 #endif
                     if (minimized)
                     {
-                        // it was minimized before a quiet restart for an update: back on the taskbar, minimized
+                        // minimized before a quiet restart for an update, or started so with Windows: on the taskbar, minimized
                         tray = false;
                         try { File.Delete(MainWindow.MinimizedAfterRestart); } catch { }
                         o.Win.ShowActivated = false; o.Win.WindowState = WindowState.Minimized;
@@ -855,6 +860,9 @@ namespace SimpleTube
 #endif
                     }
                     if (tray) o.StartHidden();
+#if TEST
+                    o.TestAutostart();
+#endif
                     return tray ? app.Run() : app.Run(o.Win);        // exit code of Shutdown(), e.g. the restart for an update
                 }
                 catch (Exception e)

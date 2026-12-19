@@ -20,6 +20,21 @@ namespace SimpleTube
         static void L(string t) { File.AppendAllText(Paths.InData("test.txt"), DateTime.Now.ToString("HH:mm:ss ") + t + "\r\n", Files.Utf8); }
         static void Check(string co, bool ok, string detail) { L((ok ? "OK    " : "ERROR ") + co + ": " + detail); }
 
+        // Started with --tray --autostart: how the window shows itself (also when hidden, so without ContentRendered)
+        public void TestAutostart()
+        {
+            if (Environment.GetEnvironmentVariable("SIMPLETUBE_TEST") != "autostart") return;
+            var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
+            t.Tick += (s, e) =>
+            {
+                t.Stop();
+                string state = Win.IsVisible ? Win.WindowState.ToString() : trayIcon != null ? "tray" : "hidden";
+                string expected = Settings.Current.startup == "maximized" ? "Normal" : Settings.Current.startup == "minimized" ? "Minimized" : "tray";      // the test window is never maximized
+                Check("autostart " + Settings.Current.startup, state == expected, state);
+                Exit();
+            };
+            t.Start();
+        }
         public void Test()
         {
             Win.WindowState = WindowState.Normal; Win.WindowStartupLocation = WindowStartupLocation.Manual;
@@ -146,6 +161,7 @@ namespace SimpleTube
                         Check("recommended removes the limits", Settings.Current.autoMaxResolution == 0 && Settings.Current.autoMaxFps == 0 && h.Codec + " " + h.Resolution + "p " + h.Fps == start, h.Codec + " " + h.Resolution + "p " + h.Fps);
                         history.Remove("test1"); Files.Write(Database.HistoryFile, history);
                     }
+                    else if (co == "autostart") await Task.Delay(10000);       // TestAutostart ends it
                     else await TestAll();
                 }
                 catch (Exception x) { L("ERROR in the test: " + x); }

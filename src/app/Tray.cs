@@ -24,7 +24,7 @@ namespace SimpleTube
         public static bool Enabled
         {
             get { if (!Installed) return false; using (var k = Registry.CurrentUser.OpenSubKey(RunKey)) return k != null && k.GetValue(Name) != null; }
-            set { using (var k = Registry.CurrentUser.CreateSubKey(RunKey)) if (value) k.SetValue(Name, "\"" + System.IO.Path.Combine(Paths.Root, "SimpleTube.exe") + "\" --tray"); else k.DeleteValue(Name, false); }
+            set { using (var k = Registry.CurrentUser.CreateSubKey(RunKey)) if (value) k.SetValue(Name, "\"" + System.IO.Path.Combine(Paths.Root, "SimpleTube.exe") + "\" --tray --autostart"); else k.DeleteValue(Name, false); }
         }
     }
 
@@ -104,7 +104,12 @@ namespace SimpleTube
         {
             bool installed = Autostart.Installed;
             Element<FrameworkElement>("AutostartPanel").Visibility = installed ? Visibility.Visible : Visibility.Collapsed;
-            if (installed) Options("OptAutostart", Autostart.Enabled, x => Autostart.Enabled = x, M(true, T("on")), M(false, T("off")));
+            // off, or how the window shows itself when Windows starts it (Settings.startup)
+            if (installed) Options("OptAutostart", Autostart.Enabled ? Settings.Current.startup : "off", x =>
+                {
+                    if (x != "off") { Settings.Current.startup = x; Settings.Save(); }
+                    Autostart.Enabled = x != "off";
+                }, M("maximized", T("start-maximized")), M("minimized", T("start-minimized")), M("tray", T("start-tray")), M("off", T("off")));
         }
     }
 }
