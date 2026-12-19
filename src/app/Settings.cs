@@ -15,7 +15,8 @@ namespace SimpleTube
         public string language = "";           // "" = as in Windows
         public string theme = "auto";          // auto = as in Windows, dark, light
         public string startup = "tray";        // how to start with Windows: maximized, minimized, tray (next to the clock)
-        public string accent = "red";          // the accent color, one of Theme.Accents
+        public string accent = "red";
+        public string screen = "";             // the screen for videos (\\.\DISPLAY2), "" = the screen of the window          // the accent color, one of Theme.Accents
         public int kids = 0;                   // modes by age: 0 Unrestricted, 1 Young (what YouTube's restricted mode allows, nothing for the smallest), 2 Kids (only videos marked as made for kids)
         public bool youngSearch = false;       // the search page in the Young mode, turned on by a parent
         public int columns = 0;                // pictures in a row, 0 = by the screen width
@@ -36,6 +37,7 @@ namespace SimpleTube
             if (v.language == null || (v.language != "" && !Language.All.ContainsKey(v.language))) v.language = "";
             if (v.theme != "light" && v.theme != "dark") v.theme = d.theme;
             if (!Theme.Accents.Any(a => a[0] == v.accent)) v.accent = d.accent;
+            if (v.screen == null) v.screen = "";
             if (v.startup != "maximized" && v.startup != "minimized") v.startup = d.startup;
             if (v.kids < 0 || v.kids > 2) v.kids = d.kids;
             if (!Resolutions.Contains(v.resolution)) v.resolution = 0;

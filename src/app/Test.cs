@@ -289,7 +289,7 @@ namespace SimpleTube
                 Element<RadioButton>("MenuSettings").IsChecked = true; Show("settingsPage"); ShowSettingsTab("Look"); TestLanguages(); Screenshot("window-settings-look");
                 ShowSettingsTab("Limits"); Win.UpdateLayout(); Screenshot("window-settings");
                 // the playback options for README, without the graphics card of this computer and the values it recommends
-                string adapter = txtAdapter.Text; txtAdapter.Text = ""; var recommended = Element<UIElement>("TxtRecommended"); recommended.Visibility = Visibility.Hidden; ShowSettingsTab("Playback"); Win.UpdateLayout();
+                string adapter = txtAdapter.Text; txtAdapter.Text = "—"; var recommended = Element<UIElement>("TxtRecommended"); recommended.Visibility = Visibility.Hidden; ShowSettingsTab("Playback"); Win.UpdateLayout();
                 Screenshot("window-settings-playback"); txtAdapter.Text = adapter; recommended.Visibility = Visibility.Visible; ShowSettingsTab("Limits");
                 Element<RadioButton>("MenuOverview").IsChecked = true; Show("overview"); Screenshot("window-overview"); Settings.Current.kids = 0; ApplyTexts(); Screenshot("window-overview-normal"); Settings.Current.kids = 1; ApplyTexts();
                 Check("overview", page == "overview" && table.Items.Count == history.Count && !settingsPage.IsVisible && !scroller.IsVisible, table.Items.Count + " rows; " + txtSummary.Text);

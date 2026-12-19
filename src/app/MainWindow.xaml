@@ -415,13 +415,28 @@
         <WrapPanel x:Name="OptAccent" Margin="0,4,0,0"/>
         </StackPanel>
         <StackPanel x:Name="TabPlayback" Visibility="Collapsed">
-        <!-- the graphics card next to the heading: automatic values come from it -->
-        <TextBlock Style="{StaticResource Heading}" TextWrapping="Wrap"><Run Text="{DynamicResource t.playback}"/><Run Text="    "/><Run x:Name="TxtAdapter" FontSize="15" FontWeight="Normal" Foreground="{DynamicResource c.dim}"/></TextBlock>
+        <!-- this computer: the graphics card, what it can decode, the screens; automatic values come from it -->
+        <TextBlock Text="{DynamicResource t.this-computer}" Style="{StaticResource Heading}"/>
+        <TextBlock x:Name="TxtAdapter" FontSize="16" Foreground="{DynamicResource c.text}" TextWrapping="Wrap" Margin="0,0,18,4"/>
         <TextBlock Text="{DynamicResource t.playback-info}" Style="{StaticResource Note}"/>
-        <TextBlock Style="{StaticResource Note}" Margin="0,8,18,6"><Run Text="{DynamicResource t.resolution}" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource c.text}"/><Run Text="   "/><Run Text="{DynamicResource t.resolution-info}"/></TextBlock><WrapPanel x:Name="OptResolution"/>
-        <TextBlock Style="{StaticResource Note}" Margin="0,8,18,6"><Run Text="{DynamicResource t.codec}" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource c.text}"/><Run Text="   "/><Run Text="{DynamicResource t.codec-info}"/></TextBlock><WrapPanel x:Name="OptCodec"/>
-        <TextBlock Style="{StaticResource Note}" Margin="0,8,18,6"><Run Text="{DynamicResource t.fps}" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource c.text}"/><Run Text="   "/><Run Text="{DynamicResource t.fps-info}"/></TextBlock><WrapPanel x:Name="OptFps"/>
-        <TextBlock Style="{StaticResource Note}" Margin="0,8,18,6"><Run Text="{DynamicResource t.decoding}" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource c.text}"/><Run Text="   "/><Run Text="{DynamicResource t.decoding-info}"/></TextBlock><WrapPanel x:Name="OptDecoding"/>
+        <!-- the screen for videos, only with more than one screen -->
+        <StackPanel x:Name="ScreenPanel" Visibility="Collapsed">
+          <TextBlock Text="{DynamicResource t.screen}" Style="{StaticResource Heading}"/>
+          <TextBlock Text="{DynamicResource t.screen-info}" Style="{StaticResource Note}"/>
+          <WrapPanel x:Name="OptScreen"/>
+        </StackPanel>
+        <TextBlock Text="{DynamicResource t.resolution}" Style="{StaticResource Heading}"/>
+        <TextBlock Text="{DynamicResource t.resolution-info}" Style="{StaticResource Note}"/>
+        <WrapPanel x:Name="OptResolution"/>
+        <TextBlock Text="{DynamicResource t.codec}" Style="{StaticResource Heading}"/>
+        <TextBlock Text="{DynamicResource t.codec-info}" Style="{StaticResource Note}"/>
+        <WrapPanel x:Name="OptCodec"/>
+        <TextBlock Text="{DynamicResource t.fps}" Style="{StaticResource Heading}"/>
+        <TextBlock Text="{DynamicResource t.fps-info}" Style="{StaticResource Note}"/>
+        <WrapPanel x:Name="OptFps"/>
+        <TextBlock Text="{DynamicResource t.decoding}" Style="{StaticResource Heading}"/>
+        <TextBlock Text="{DynamicResource t.decoding-info}" Style="{StaticResource Note}"/>
+        <WrapPanel x:Name="OptDecoding"/>
         <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
           <Button x:Name="BtnRecommended" Style="{StaticResource ActionButton}" Content="{DynamicResource t.recommended}"/>
           <TextBlock x:Name="TxtRecommended" FontSize="15" Foreground="{DynamicResource c.dim}" VerticalAlignment="Center" Margin="16,0,18,0" TextWrapping="Wrap"/>

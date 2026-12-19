@@ -66,8 +66,7 @@ namespace SimpleTube
         public readonly Window Win;
         readonly ScrollViewer scroller, settingsPage, overviewPage;
         readonly ItemsControl panel, preview, table;
-        readonly TextBlock footer, txtStatus, txtOverlay, txtSize, txtSummary, txtVersion, txtKids;
-        readonly System.Windows.Documents.Run txtAdapter;
+        readonly TextBlock footer, txtStatus, txtOverlay, txtSize, txtSummary, txtVersion, txtKids, txtAdapter;
         readonly Border overlay;
         readonly DockPanel topBar, sideMenu;
         readonly StackPanel pageContent;
@@ -98,7 +97,7 @@ namespace SimpleTube
             scroller = Element<ScrollViewer>("Scroller"); settingsPage = Element<ScrollViewer>("SettingsPage"); overviewPage = Element<ScrollViewer>("OverviewPage");
             panel = Element<ItemsControl>("Panel"); preview = Element<ItemsControl>("Preview"); table = Element<ItemsControl>("Table");
             footer = Element<TextBlock>("Footer"); txtStatus = Element<TextBlock>("TxtStatus"); txtOverlay = Element<TextBlock>("TxtOverlay");
-            txtSize = Element<TextBlock>("TxtSize"); txtSummary = Element<TextBlock>("TxtSummary"); txtVersion = Element<TextBlock>("TxtVersion"); txtKids = Element<TextBlock>("TxtKids"); txtAdapter = (System.Windows.Documents.Run)Win.FindName("TxtAdapter");
+            txtSize = Element<TextBlock>("TxtSize"); txtSummary = Element<TextBlock>("TxtSummary"); txtVersion = Element<TextBlock>("TxtVersion"); txtKids = Element<TextBlock>("TxtKids"); txtAdapter = Element<TextBlock>("TxtAdapter");
             overlay = Element<Border>("Overlay"); topBar = Element<DockPanel>("TopBar"); sideMenu = Element<DockPanel>("SideMenu");
             pageContent = Element<StackPanel>("PageContent"); sizePanel = Element<Grid>("SizePanel"); sizeSlider = Element<Slider>("SizeSlider");
             topBar.LayoutTransform = sideMenu.LayoutTransform = frameScale;
@@ -488,7 +487,7 @@ namespace SimpleTube
                 "--cache=yes", "--demuxer-max-bytes=150MiB", "--demuxer-readahead-secs=30", "--sid=no", "--sub-auto=no",
                 "--fs", "--ontop", "--idle=no", "--force-window=immediate", "--keep-open=no", Quote("--title=SimpleTube"),
                 Quote("--script-opts-append=player-opening=" + T("opening")), Quote("--script-opts-append=player-closing=" + T("closing")),
-                Quote("--script-opts-append=player-noads=" + T("no-ads")), "--script-opts-append=player-accent=" + Theme.AccentBgr,
+                Quote("--script-opts-append=player-noads=" + T("no-ads")), "--screen=" + PlaybackScreen(), "--fs-screen=" + PlaybackScreen(), "--script-opts-append=player-accent=" + Theme.AccentBgr,
                 // no mpv controls or keys, player.lua draws the controls
                 "--osc=no", "--osd-bar=no", "--taskbar-progress=no", "--osd-playing-msg=", "--input-default-bindings=no", "--input-doubleclick-time=0",
                 "--window-dragging=no", "--drag-and-drop=no", "--load-console=no", "--load-select=no", "--load-commands=no",
@@ -694,7 +693,16 @@ namespace SimpleTube
             Options("OptCodec", v.codec, x => { v.codec = x; Settings.Save(); }, new[] { M("auto", Auto(Hardware.CodecName(h.Codec))) }.Concat(Settings.Codecs.Select(k => M(k, Hardware.CodecName(k)))).ToArray());
             Options("OptFps", v.fps, x => { v.fps = x; Settings.Save(); }, new[] { M(0, Auto(h.Fps.ToString())) }.Concat(Settings.FrameRates.Select(f => M(f, f.ToString()))).ToArray());
             Options("OptDecoding", v.decoding, x => { v.decoding = x; Settings.Save(); }, M("auto", Auto(h.MaxResolution.Count > 0 ? "Direct3D 11" : T("cpu"))), M("d3d11", "Direct3D 11"), M("dxva2", "DXVA2"), M("cpu", T("cpu")));
-            txtAdapter.Text = h.Limits;
+            // the card and its limits, then each screen with its resolution
+            var screens = Hardware.Screens();
+            txtAdapter.Text = h.Limits + "\n" + string.Join("   ·   ", screens.Select((x, i) => Language.T("screen-n", i + 1) + ": " + x.Value));
+            Element<FrameworkElement>("ScreenPanel").Visibility = screens.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+            if (screens.Count > 1)
+            {
+                int now = Math.Max(0, screens.FindIndex(x => x.Key == WindowScreen()));
+                Options("OptScreen", screens.Any(x => x.Key == v.screen) ? v.screen : "", x => { v.screen = x; Settings.Save(); },
+                    new[] { M("", Auto(Language.T("screen-n", now + 1))) }.Concat(screens.Select((x, i) => M(x.Key, Language.T("screen-n", i + 1) + "  ·  " + x.Value))).ToArray());
+            }
             Element<TextBlock>("TxtRecommended").Text = h.Recommended + (v.autoMaxResolution > 0 || v.autoMaxFps > 0 ? "\n" + T("stutter-limit") : "");
             ShowAutostart();
         }
@@ -710,6 +718,21 @@ namespace SimpleTube
                 b.Click += (s, e) => { Settings.Current.accent = name; Settings.Save(); Theme.Apply(); };
                 p.Children.Add(b);
             }
+        }
+        // The screen of the SimpleTube window (its Windows name, \\.\DISPLAY1)
+        string WindowScreen()
+        {
+            try { return System.Windows.Forms.Screen.FromHandle(new System.Windows.Interop.WindowInteropHelper(Win).Handle).DeviceName; }
+            catch (Exception) { return System.Windows.Forms.Screen.PrimaryScreen.DeviceName; }
+        }
+        // Videos go to the chosen screen when it is connected, otherwise to the screen of the window.
+        // mpv numbers the screens in the same order as Windows lists them (from 0).
+        int PlaybackScreen()
+        {
+            var screens = Hardware.Screens(); string s = Settings.Current.screen;
+            int i = s == "" ? -1 : screens.FindIndex(x => x.Key == s);
+            if (i < 0) i = screens.FindIndex(x => x.Key == WindowScreen());
+            return Math.Max(0, i);
         }
         void SetKids(int x)
         {

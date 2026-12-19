@@ -63,6 +63,31 @@ namespace SimpleTube
         {
             return Adapter + ": " + (MaxResolution.Count == 0 ? "–" : string.Join(", ", MaxResolution.Select(x => CodecName(x.Key) + " " + x.Value + "p")));
         }
+        // Screens: Windows name -> resolution in real pixels ("1920×1080"), in the order of Windows
+        public static List<KeyValuePair<string, string>> Screens()
+        {
+            var r = new List<KeyValuePair<string, string>>();
+            foreach (var s in System.Windows.Forms.Screen.AllScreens)
+            {
+                var m = new DevMode(); m.dmSize = (short)Marshal.SizeOf(m);
+                string size = EnumDisplaySettings(s.DeviceName, -1, ref m) ? m.dmPelsWidth + "×" + m.dmPelsHeight : s.Bounds.Width + "×" + s.Bounds.Height;
+                r.Add(new KeyValuePair<string, string>(s.DeviceName, size));
+            }
+            return r;
+        }
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        struct DevMode
+        {
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dmDeviceName;
+            public short dmSpecVersion, dmDriverVersion, dmSize, dmDriverExtra; public int dmFields;
+            public int dmPositionX, dmPositionY, dmDisplayOrientation, dmDisplayFixedOutput;
+            public short dmColor, dmDuplex, dmYResolution, dmTTOption, dmCollate;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dmFormName;
+            public short dmLogPixels; public int dmBitsPerPel, dmPelsWidth, dmPelsHeight, dmDisplayFlags, dmDisplayFrequency;
+            public int dmICMMethod, dmICMIntent, dmMediaType, dmDitherType, dmReserved1, dmReserved2, dmPanningWidth, dmPanningHeight;
+        }
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool EnumDisplaySettings(string device, int mode, ref DevMode m);      // -1 = the current settings
+
         // For the settings: the card and the most it can decode ("Intel HD Graphics · H.264 max 1080p")
         public string Limits { get { return Adapter + (MaxResolution.Count == 0 ? "" : "  ·  " + string.Join(", ", MaxResolution.Select(x => CodecName(x.Key) + " max " + x.Value + "p"))); } }
         // What "Restore recommended settings" gives: chosen by the computer only, without the limits after stuttering
