@@ -6,7 +6,7 @@
 #   tools\test-mode.ps1 -Mode settingslook    pictures of the settings, dark and light
 #   tools\test-mode.ps1 -Mode restart         countdown, restart with the window and the launcher's "updating" window (window-restarting.png)
 # The tools are linked from the installed SimpleTube, because the firewall blocks copies in new folders.
-param([Parameter(Mandatory)][string]$Mode, [string]$Work = "$env:TEMP\simpletube-test-mode", [string]$Language = 'cs', [string]$Settings = '', [int]$Seconds = 180)
+param([Parameter(Mandatory)][string]$Mode, [string]$Work = "$env:TEMP\simpletube-test\mode", [string]$Language = 'cs', [string]$Settings = '', [int]$Seconds = 180)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 function Stop-Mine { for ($k = 0; $k -lt 10; $k++) { $r = @(Get-Process SimpleTube, PlayerApp -ErrorAction SilentlyContinue | ? { $_.Path -like "$Work\*" }); if (!$r.Count) { return }; $r | Stop-Process -Force; Start-Sleep 1 } }

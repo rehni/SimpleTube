@@ -4,7 +4,7 @@
     tools\readme-shots.ps1 [-Work <folder>] [-Language en]
   An aggressive firewall blocks yt-dlp started from a new folder, so the tools of the installed SimpleTube are used through junctions when they are there.
 #>
-param([string]$Work = (Join-Path ([IO.Path]::GetTempPath()) 'simpletube-readme-shots'), [string]$Language = 'en',
+param([string]$Work = "$env:TEMP\simpletube-test\readme-shots", [string]$Language = 'en',
       [string]$InstalledTools = (Join-Path $env:LOCALAPPDATA 'Programs\SimpleTube\tools'))
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
