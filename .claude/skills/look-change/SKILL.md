@@ -13,11 +13,11 @@ Talk to the owner in Czech. Everything runs hidden; test windows are drawn off t
 2. **Pictures and tests** (about 4 minutes, in the background):
    ```
    powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File tools/readme-shots.ps1 > "$TEMP/readme-shots.log" 2>&1
-   grep -c "OK    language" "$TEMP/simpletube-readme-shots/data/test.txt"
-   grep "ERROR" "$TEMP/simpletube-readme-shots/data/test.txt"
+   grep -c "OK    language" "$TEMP/simpletube-test/readme-shots/data/test.txt"
+   grep "ERROR" "$TEMP/simpletube-test/readme-shots/data/test.txt"
    ```
    It writes `docs\screenshots\` home-dark, home-light, settings, settings-playback, kids-question and pin.
-   Other pictures of the run stay in `%TEMP%\simpletube-readme-shots\data\*.png`.
+   Other pictures of the run stay in `%TEMP%\simpletube-test\readme-shots\data\*.png`.
 3. **Look at the new pictures** (Read them). Never keep a picture that shows this computer's graphics card
    or the user's own history. If a new home picture is clearly worse than the one in git, restore it
    (`git checkout -- docs/screenshots/<name>.jpg`) unless the look of the home page changed.

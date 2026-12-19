@@ -168,15 +168,15 @@ English · Čeština · Slovenčina · Deutsch · Français · Español · Portu
 <table>
 <tr>
 <td width="50%"><img src="docs/screenshots/player.jpg" alt="The player: title at the top, big pause button, progress bar, volume slider"><br><sub><b>The player.</b> Big controls that appear when the mouse moves. Arrows seek and change the volume, <kbd>Space</kbd> pauses, <kbd>M</kbd> mutes.</sub></td>
-<td width="50%"><img src="docs/screenshots/home-light.jpg" alt="SimpleTube in the light look"><br><sub><b>Light or dark.</b> Follows Windows, or choose yourself.</sub></td>
+<td width="50%"><img src="docs/screenshots/home-light.jpg" alt="SimpleTube in the light look"><br><sub><b>Light or dark, in your color.</b> Follows Windows, or choose yourself. Red, orange, green, blue, pink or graphite.</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/screenshots/settings.jpg" alt="Settings: who is watching, interface size, language"><br><sub><b>Settings on one page.</b> Who is watching, the size of everything, language and the look.</sub></td>
+<td width="50%"><img src="docs/screenshots/settings.jpg" alt="Settings in tabs Restrictions, Look, Playback and Program: who is watching, the search box, the parental lock"><br><sub><b>Settings in four tabs.</b> Restrictions, look (size, language, colors), playback and the program.</sub></td>
 <td width="50%" align="center"><img src="docs/screenshots/kids-question.jpg" alt="A question: Unrestricted? Videos that are not meant for children will be offered too."><br><sub><b>Clear questions.</b> Nothing important changes without asking.</sub></td>
 </tr>
 <tr>
 <td width="50%"><img src="docs/screenshots/search.jpg" alt="Search: a box with the words lego build, an earlier search to click again, and a grid of found videos"><br><sub><b>Search when you want it.</b> Write, click, watch. Earlier searches stay to click again.</sub></td>
-<td width="50%" valign="top"><br><sub><b>Always up to date.</b> Updates come by themselves. Impatient? <b>Check for a new version</b> at the end of Settings.</sub></td>
+<td width="50%" valign="top"><br><sub><b>Always up to date.</b> Updates come by themselves. Impatient? <b>Check for a new version</b> in Settings, tab Program.</sub></td>
 </tr>
 </table>
 
@@ -218,7 +218,8 @@ When more than **a tenth of the frames** of a video watched for at least a minut
 first 30 frames instead of 60, then a lower resolution (from 1080p down with H.264 again), down to 480p.
 Values chosen by hand are never changed; then the window only advises what to choose. **Restore recommended settings** clears what was learned.
 
-Every choice can be changed in **Settings**, where each option says what it is good for.
+Every choice can be changed in **Settings**, tab **Playback**, where each option says what it is good for.
+The tab also names the graphics card with the most it can decode (e.g. *H.264 max 1080p*), and next to **Restore recommended settings** what the button will set (e.g. *H.264 · 720p · 30 fps*).
 
 <img src="docs/screenshots/settings-playback.jpg" alt="Playback settings: resolution, codec, frame rate and decoding, each with a short explanation" width="860">
 
