@@ -262,7 +262,11 @@ namespace SimpleTube
             string tmp = f + "." + Thread.CurrentThread.ManagedThreadId + ".tmp";
             try
             {
+#if TEST
+                TestNet.Download("https://i.ytimg.com/vi/" + id + "/mqdefault.jpg", tmp);
+#else
                 using (var wc = new WebClient()) wc.DownloadFile("https://i.ytimg.com/vi/" + id + "/mqdefault.jpg", tmp);
+#endif
                 if (!File.Exists(f)) File.Move(tmp, f); else File.Delete(tmp);
                 return f;
             }

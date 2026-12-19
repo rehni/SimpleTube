@@ -5,7 +5,7 @@
 #   tools\test-mode.ps1 -Mode stalestatus     an update status from before the start does not ask again
 #   tools\test-mode.ps1 -Mode settingslook    pictures of the settings, dark and light
 #   tools\test-mode.ps1 -Mode restart         countdown, restart with the window and the launcher's "updating" window (window-restarting.png)
-# The tools are linked from the installed SimpleTube, because the firewall blocks copies in new folders.
+# The tools are linked from the installed SimpleTube and the test build connects through curl.exe, so the firewall does not ask (CLAUDE.md).
 param([Parameter(Mandatory)][string]$Mode, [string]$Work = "$env:TEMP\simpletube-test\mode", [string]$Language = 'cs', [string]$Settings = '', [int]$Seconds = 180)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent

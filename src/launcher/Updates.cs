@@ -99,7 +99,25 @@ static partial class Launcher
         }
         catch (Exception e) { Log("Checking for updates failed: " + e.Message); SetStatus(downloaded ? "ready" : null); }
     }
+#if TEST
+    // Test builds connect through curl.exe of Windows, see TestNet.cs of the application
+    static string Curl(string args)
+    {
+        var psi = new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "curl.exe"), "-s -S -f -L -m 120 -A simpletube " + args)
+        { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = System.Text.Encoding.UTF8 };
+        using (var p = Process.Start(psi))
+        {
+            var err = p.StandardError.ReadToEndAsync(); string o = p.StandardOutput.ReadToEnd(); p.WaitForExit();
+            if (p.ExitCode != 0) throw new WebException("curl " + p.ExitCode + ": " + err.Result.Trim());
+            return o;
+        }
+    }
+    static string DownloadText(string url) { return Curl("\"" + url + "\""); }
+    static void DownloadFile(string url, string file) { Curl("-o \"" + file + "\" \"" + url + "\""); }
+#else
     static string DownloadText(string url) { using (var wc = new WebClient()) { wc.Headers["User-Agent"] = "simpletube"; return wc.DownloadString(url); } }
+    static void DownloadFile(string url, string file) { using (var wc = new WebClient()) { wc.Headers["User-Agent"] = "simpletube"; wc.DownloadFile(url, file); } }
+#endif
     // SIMPLETUBE_FIREWALL_WAIT=<seconds>, see CLAUDE.md; off (0) by default
     static int FirewallWait()
     {
@@ -130,7 +148,7 @@ static partial class Launcher
         {
             string dir = Path.Combine(tempDir, c.version), zip = Path.Combine(tempDir, "new.zip");
             Directory.CreateDirectory(dir);
-            using (var wc = new WebClient()) { wc.Headers["User-Agent"] = "simpletube"; wc.DownloadFile(url, zip); }
+            DownloadFile(url, zip);
             using (var s = File.OpenRead(zip)) using (var sha = SHA256.Create())
                 if (!string.Equals(BitConverter.ToString(sha.ComputeHash(s)).Replace("-", ""), c.sha256, StringComparison.OrdinalIgnoreCase)) throw new Exception("checksum does not match");
             using (var z = ZipFile.OpenRead(zip))

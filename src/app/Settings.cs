@@ -107,13 +107,19 @@ namespace SimpleTube
 
         static string Detect(string id)
         {
-            var q = (HttpWebRequest)WebRequest.Create("https://www.youtube.com/youtubei/v1/next?prettyPrint=false");
+            const string url = "https://www.youtube.com/youtubei/v1/next?prettyPrint=false";
+            string body = "{\"context\":{\"client\":{\"clientName\":\"WEB\",\"clientVersion\":\"2.20261217.00.00\",\"hl\":\"en\"},\"user\":{\"enableSafetyMode\":true}},\"videoId\":\"" + id + "\"}";
+            string t;
+#if TEST
+            t = TestNet.Post(url, body);
+#else
+            var q = (HttpWebRequest)WebRequest.Create(url);
             q.Method = "POST"; q.ContentType = "application/json"; q.Timeout = q.ReadWriteTimeout = 20000;
             q.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
-            var b = Files.Utf8.GetBytes("{\"context\":{\"client\":{\"clientName\":\"WEB\",\"clientVersion\":\"2.20261217.00.00\",\"hl\":\"en\"},\"user\":{\"enableSafetyMode\":true}},\"videoId\":\"" + id + "\"}");
+            var b = Files.Utf8.GetBytes(body);
             using (var s = q.GetRequestStream()) s.Write(b, 0, b.Length);
-            string t;
             using (var o = q.GetResponse()) using (var r = new StreamReader(o.GetResponseStream(), Files.Utf8)) t = r.ReadToEnd();
+#endif
             if (!t.Contains("\"responseContext\"")) throw new Exception("unexpected response");
             if (!t.Contains("\"videoPrimaryInfoRenderer\"")) return "restricted";
             return t.Contains("YouTube Kids") ? "kids" : "general";
