@@ -38,6 +38,7 @@ Slogan: "A lightweight player for YouTube. Not just for kids."
   The firewall is Malwarebytes Windows Firewall Control; it remembers programs by their file, so every new build would be asked about again.
   Therefore test builds (`-Test`) connect only through `curl.exe` of Windows (`src\app\TestNet.cs`, `Curl` in `Updates.cs`); release builds use .NET as before.
   Keep any new network access in the app or launcher behind the same `#if TEST` switch. Tests build in `%TEMP%\simpletube-test\`.
+- The installer: `tools\test-setup.ps1` (hidden, about a minute) builds a test installer, takes its picture and checks silent installations with each start with Windows choice and the removal (exit code = errors).
 - XAML is loaded at run time, so a mistake in it appears only after the start.
 - One test mode in its own folder, hidden, with results and pictures: `tools\test-mode.ps1 -Mode <mode>`, the modes are listed at the top of the script (update check button, restarts for updates, old update status, settings dark and light, empty catalog).
 - The controls of the player (`files\player.lua`) can be seen without a window: `tools\render-player.ps1 -Out picture.jpg [-Volume 0] [-Keys 'DOWN']`.

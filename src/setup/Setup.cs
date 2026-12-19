@@ -1,7 +1,7 @@
 // Installer for the current user, no administrator rights. Two programs from this file:
 //   SimpleTube-<version>-setup.exe   contains the whole package (resource package.zip); run again, it repairs or updates the installation
 //   uninstall.exe                    the same program without the package, the installer puts it into the installed folder
-// Silent installation: --silent [--no-desktop] [--no-menu] [--autostart]. Silent removal: uninstall.exe --silent
+// Silent installation: --silent [--no-desktop] [--no-menu] [--autostart[=maximized|minimized|tray]] (--autostart alone = tray). Silent removal: uninstall.exe --silent
 // After the installation the application updates itself (src\launcher), the installer is not needed again.
 using System;
 using System.Collections.Generic;
@@ -72,17 +72,18 @@ static class Setup
         catch { return new Dictionary<string, object>(); }
     }
     // The application uses the language of the installation; the language of Windows is kept as "follow Windows"
-    static void SaveLanguage(string c)
+    static void SaveLanguage(string c) { SaveSetting("language", c == windowsCode ? "" : c); }
+    static void SaveSetting(string key, string value)
     {
         var v = ReadSettings();
-        v["language"] = c == windowsCode ? "" : c;
+        v[key] = value;
         Directory.CreateDirectory(Path.GetDirectoryName(SettingsFile));
         File.WriteAllText(SettingsFile, new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(v), new UTF8Encoding(false));
     }
     static string T(string key) { return texts[key]; }
 
     // ---------------- installation ----------------
-    static void Install(bool onDesktop, bool inMenu, bool autostart, string language, Action<double> progress)
+    static void Install(bool onDesktop, bool inMenu, string startup, string language, Action<double> progress)
     {
         StopApp();
         Directory.CreateDirectory(installDir);
@@ -128,7 +129,9 @@ static class Setup
         if (language != null) SaveLanguage(language);
         if (onDesktop) CreateLink(DesktopLink);
         if (inMenu) CreateLink(MenuLink);
-        using (var k = Registry.CurrentUser.CreateSubKey(RunKey)) if (autostart) k.SetValue(Name, "\"" + exe + "\" --tray"); else k.DeleteValue(Name, false);
+        // start with Windows: off, or how the window shows itself (Settings.startup of the application)
+        using (var k = Registry.CurrentUser.CreateSubKey(RunKey)) if (startup != "off") k.SetValue(Name, "\"" + exe + "\" --tray --autostart"); else k.DeleteValue(Name, false);
+        if (startup != "off") SaveSetting("startup", startup);
         using (var k = Registry.CurrentUser.CreateSubKey(UninstallKey))
         {
             k.SetValue("DisplayName", "SimpleTube"); k.SetValue("DisplayIcon", exe); k.SetValue("InstallLocation", installDir); k.SetValue("Publisher", "SimpleTube");
@@ -217,11 +220,11 @@ static class Setup
     static Button NewButton(string text, string color, Action click)
     {
         // own look, the standard button turns blue under the mouse
-        var border = new FrameworkElementFactory(typeof(Border)); border.SetValue(Border.BackgroundProperty, C(color)); border.SetValue(Border.CornerRadiusProperty, new CornerRadius(10)); border.SetValue(Border.PaddingProperty, new Thickness(26, 11, 26, 12));
+        var border = new FrameworkElementFactory(typeof(Border)); border.SetValue(Border.BackgroundProperty, C(color)); border.SetValue(Border.CornerRadiusProperty, new CornerRadius(10)); border.SetValue(Border.PaddingProperty, new TemplateBindingExtension(Control.PaddingProperty));
         border.AppendChild(new FrameworkElementFactory(typeof(ContentPresenter)));
         var template = new ControlTemplate(typeof(Button)) { VisualTree = border };
         var over = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true }; over.Setters.Add(new Setter(UIElement.OpacityProperty, 0.8)); template.Triggers.Add(over);
-        var b = new Button { Content = text, Template = template, Foreground = Brushes.White, FontSize = 17, FontWeight = FontWeights.SemiBold, Cursor = System.Windows.Input.Cursors.Hand, Margin = new Thickness(0, 0, 12, 0) };
+        var b = new Button { Content = text, Template = template, Foreground = Brushes.White, FontSize = 17, FontWeight = FontWeights.SemiBold, Cursor = System.Windows.Input.Cursors.Hand, Margin = new Thickness(0, 0, 12, 0), Padding = new Thickness(26, 11, 26, 12) };
         b.Click += (s, e) => click();
         return b;
     }
@@ -297,15 +300,47 @@ static class Setup
             return;
         }
         bool before = File.Exists(exe); string run0; using (var k = Registry.CurrentUser.OpenSubKey(RunKey)) run0 = k == null ? null : k.GetValue(Name) as string;
-        var c1 = NewCheck(T("setup-desktop"), true); var c2 = NewCheck(T("setup-menu"), true); var c3 = NewCheck(T("autostart"), before && run0 != null);
-        foreach (var c in new[] { c1, c2, c3 }) body.Children.Add(c);
+        var c1 = NewCheck(T("setup-desktop"), true); var c2 = NewCheck(T("setup-menu"), true);
+        foreach (var c in new[] { c1, c2 }) body.Children.Add(c);
+        // start with Windows as in the settings of the application; an installed one keeps its choice
+        string startup = "off";
+        if (before && run0 != null) { startup = "tray"; object o; if (run0.Contains("--autostart") && ReadSettings().TryGetValue("startup", out o) && (o as string == "maximized" || o as string == "minimized")) startup = (string)o; }
+        // one button like the language, the choices open below it
+        var startPanel = new StackPanel { Margin = new Thickness(0, 4, 0, 6) }; body.Children.Add(startPanel);
+        Func<string, string> startName = x => T(x == "off" ? "off" : "start-" + x);
+        Action<bool> drawStart = null;
+        drawStart = open =>
+        {
+            startPanel.Children.Clear();
+            var choice = NewButton(T("autostart") + ":  " + startName(startup) + (open ? "  \u25B4" : "  \u25BE"), "#3D3D3D", () => drawStart(!open));
+            choice.HorizontalAlignment = HorizontalAlignment.Left; choice.FontSize = 16; choice.Padding = new Thickness(20, 9, 20, 10); choice.Margin = new Thickness(0, 0, 0, 8);
+            startPanel.Children.Add(choice);
+            if (!open) return;
+            var list = new WrapPanel();
+            foreach (var o in new[] { "maximized", "minimized", "tray", "off" })
+            {
+                string key = o;
+                var b = NewButton(startName(key), key == startup ? "#E0122F" : "#272727", () => { startup = key; drawStart(false); });
+                b.FontSize = 15; b.Padding = new Thickness(16, 8, 16, 9); b.Margin = new Thickness(0, 0, 8, 8); list.Children.Add(b);
+            }
+            startPanel.Children.Add(list);
+        };
+        drawStart(false);
         body.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0), Children = { NewButton(T("setup-install"), "#E0122F", () =>
         {
-            bool a = c1.IsChecked == true, b = c2.IsChecked == true, c = c3.IsChecked == true;
+            bool a = c1.IsChecked == true, b = c2.IsChecked == true; string c = startup;
             string language = code;
             run(T("setup-working"), p => Install(a, b, c, language, p), () => finish(T("setup-done"), new[] {
                 NewButton(T("open"), "#E0122F", () => { Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = installDir }); w.Close(); }), NewButton(T("close"), "#3D3D3D", w.Close) }));
         }) } });
+    }
+
+    static string SilentStartup(string[] arg)
+    {
+        var a = arg.FirstOrDefault(x => x.StartsWith("--autostart"));
+        if (a == null) return "off";
+        string v = a.Contains("=") ? a.Substring(a.IndexOf('=') + 1) : "tray";
+        return v == "maximized" || v == "minimized" ? v : "tray";
     }
 
     [STAThread]
@@ -315,7 +350,7 @@ static class Setup
         bool removing = Assembly.GetExecutingAssembly().GetManifestResourceInfo("package.zip") == null, silent = arg.Contains("--silent");
         if (silent)
         {
-            try { if (removing) Uninstall(); else Install(!arg.Contains("--no-desktop"), !arg.Contains("--no-menu"), arg.Contains("--autostart"), null, x => { }); return 0; }
+            try { if (removing) Uninstall(); else Install(!arg.Contains("--no-desktop"), !arg.Contains("--no-menu"), SilentStartup(arg), null, x => { }); return 0; }
             catch (Exception e) { try { File.WriteAllText(Path.Combine(Path.GetTempPath(), "simpletube-setup-error.txt"), e.ToString()); } catch { } return 1; }
         }
 #if TEST
