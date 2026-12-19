@@ -232,12 +232,13 @@ namespace SimpleTube
                 if (string.IsNullOrEmpty(z.channelId) || !z.ForThisMode) continue;
                 double o; channels.TryGetValue(z.channelId, out o); channels[z.channelId] = o + z.Preference();
             }
-            var random = new Random();
+            var random = new Random(); var words = Interests.Words();
             var scores = new List<KeyValuePair<string, double>>();
             foreach (var v in catalog.Values)
             {
                 if (known.Contains(v.id)) continue;
-                double s = v.source == "similar" ? 3 : v.source == "source" ? 2 : 1, o;
+                double s = v.source == "similar" || v.source == "learned" ? 3 : v.source == "source" ? 2 : 1, o;
+                s += Interests.Boost(v.title, words);
                 if (!string.IsNullOrEmpty(v.channelId) && channels.TryGetValue(v.channelId, out o)) s += Math.Min(3, o);
                 if (InLanguage(v)) s += 2;
                 if (Settings.Kids && !Settings.Young) s += (v.audience == "kids" ? 1 : 0) + (LooksForKids(v.title + " " + v.channel) ? 1.5 : 0);

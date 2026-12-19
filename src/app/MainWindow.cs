@@ -1,6 +1,6 @@
 // Main window. Pages in the left menu:
 //   new         first the last unfinished video, then suggestions the user has not seen yet (ordered by Picker.Order)
-//   find        search (Search.cs), only in Unrestricted and, when a parent allows it, in Young
+//   find        search (Search.cs), only in Unrestricted and Senior and, when a parent allows it, in Young
 //   started     by the time they were left, they continue where they ended
 //   favorites   played more than once, by the number of plays
 //   watched     finished at least once, by the last completion
@@ -175,7 +175,10 @@ namespace SimpleTube
         {
             foreach (var k in Language.Keys) Win.Resources["t." + k] = T(k);
             Element<TextBlock>("TitleVersion").Text = Paths.Shown(Paths.MyVersion);
-            Element<TextBlock>("KidsBadgeText").Text = T(Settings.Current.kids == 2 ? "mode-kids" : Settings.Current.kids == 1 ? "mode-young" : "mode-all");
+            int mode = Settings.Current.kids;
+            Element<TextBlock>("KidsBadgeText").Text = T(mode == 2 ? "mode-kids" : mode == 1 ? "mode-young" : mode == 3 ? "mode-senior" : "mode-all");
+            // no badge in Unrestricted: only the modes that change what is offered are shown
+            Element<Border>("KidsBadge").Visibility = mode == 0 ? Visibility.Hidden : Visibility.Visible;
             ShowSearchMenu();
             Win.FlowDirection = Language.RightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
             Element<ContentControl>("TableHeader").Content = new TableRow { Title = T("col-video"), Channel = T("col-channel"), Plays = T("col-played"), Completed = T("col-finished"), Minutes = T("col-minutes"), LastPlayed = T("col-last") };
@@ -677,8 +680,8 @@ namespace SimpleTube
         void ShowOptions()
         {
             var v = Settings.Current; var h = Hardware.Current;
-            Options("OptKids", v.kids, SetKids, M(2, T("mode-kids")), M(1, T("mode-young")), M(0, T("mode-all")));
-            txtKids.Text = T(v.kids == 0 ? "kids-off-info" : v.kids == 1 ? "kids-on-info" : "kids-strict-info");
+            Options("OptKids", v.kids, SetKids, M(0, T("mode-all")), M(2, T("mode-kids")), M(1, T("mode-young")), M(3, T("mode-senior")));
+            txtKids.Text = T(v.kids == 0 ? "kids-off-info" : v.kids == 1 ? "kids-on-info" : v.kids == 3 ? "senior-info" : "kids-strict-info");
             Element<FrameworkElement>("YoungSearchPanel").Visibility = Settings.Young ? Visibility.Visible : Visibility.Collapsed;
             Options("OptYoungSearch", v.youngSearch, x => { v.youngSearch = x; Settings.Save(); ShowSearchMenu(); ApplySize(); }, M(true, T("on")), M(false, T("off")));
             Options("OptLock", Locked, ChangeLock, M(true, T("on")), M(false, T("off")));
@@ -739,9 +742,10 @@ namespace SimpleTube
             if (x == Settings.Current.kids) return;
             // a less strict mode cannot be turned on by a single mistake
             if (x == 0 && !Ask(T("kids-ask"), T("mode-all"), T("back"))) { ShowOptions(); return; }
+            if (x == 3 && Settings.Kids && !Ask(T("senior-ask"), T("mode-senior"), T("back"))) { ShowOptions(); return; }
             Settings.Current.kids = x; ModeChanged();
             // a parent who chooses a mode for children gets the lock offered at once
-            if (x > 0 && !Locked && Ask(T("lock-offer"), T("lock-set"), T("not-now"))) ChangeLock(true);
+            if (Settings.Kids && !Locked && Ask(T("lock-offer"), T("lock-set"), T("not-now"))) ChangeLock(true);
         }
 
         // Tabs of the settings: Limits, Look, Playback, Program

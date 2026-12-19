@@ -10,8 +10,8 @@
 
 A lightweight player for YouTube that plays smoothly on very old and slow Windows PCs, the kind that sits in a drawer or at grandma's. Made for children, seniors and everyone in between. **Not just for kids.**
 
-<b>3 modes:</b>&nbsp; <a href="#for-parents"><img src="docs/modes.png" alt="Kids, Young, Unrestricted" width="295" align="middle"></a><br>
-<sub>by age, guarded by a parental lock</sub>
+<b>4 modes:</b>&nbsp; <a href="#for-parents"><img src="docs/modes.png" alt="Unrestricted, Kids, Young, Senior" width="387" align="middle"></a><br>
+<sub>for children, guarded by a parental lock, and for seniors</sub>
 
 [![Latest release](https://img.shields.io/github/v/release/rehni/SimpleTube?label=release&color=d8152e)](https://github.com/rehni/SimpleTube/releases/latest)
 [![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-d8152e?logo=windows&logoColor=white)](#requirements)
@@ -184,13 +184,16 @@ English · Čeština · Slovenčina · Deutsch · Français · Español · Portu
 
 <img src="docs/screenshots/pin.jpg" align="right" width="210" alt="The parental lock: a PIN typed on big number buttons">
 
-- **Three modes by age**, chosen in Settings under **Who is watching** and shown next to the name in the header:
+- **Four modes**, chosen in Settings under **Who is watching** and shown in the middle of the header (all but Unrestricted):
+  - **Unrestricted**: everything, as on YouTube. This is where a new installation starts.
   - **Kids**: only videos that YouTube marks as made for kids. For the youngest.
   - **Young**: for older children. Science, animals, space, Lego, Minecraft, drawing, sport… Every video must pass YouTube's restricted mode,
     and word lists in 20 languages leave out videos for the smallest (nursery rhymes, Peppa, Thomas…) and horror, violence or pranks.
     Videos in the chosen language come first, English ones too: older children know a bit of English or read subtitles.
-  - **Unrestricted**: everything, as on YouTube. This is where a new installation starts.
-- **Search**: a box to write what to watch, with earlier searches to click again. Always in Unrestricted; in Young only when a parent turns it on, and the results pass the same checks; never in Kids.
+  - **Senior**: everything, with topics older people like first: exercise and health, old songs and brass bands, history, nature and travel documentaries,
+    cooking, gardening, trains, old films. Search is on, no parental lock is offered.
+- **Search**: a box to write what to watch, with earlier searches to click again. Always in Unrestricted and Senior; in Young only when a parent turns it on, and the results pass the same checks; never in Kids.
+- **Learns what you like**: what is searched often and recently, and searches with similar words, bring more such videos into New. Each mode learns on its own.
 - **Hide a video or a whole channel** with a right click on its picture. Hidden videos can be offered again from **For parents**.
 - **For parents** shows what was played, what was watched to the end and how much time was spent.
 - **Parental lock**: with a PIN of 4 digits, Settings, For parents and hiding videos are only for those who know it, so a child cannot change the mode or the playback.
@@ -219,7 +222,7 @@ first 30 frames instead of 60, then a lower resolution (from 1080p down with H.2
 Values chosen by hand are never changed; then the window only advises what to choose. **Restore recommended settings** clears what was learned.
 
 Every choice can be changed in **Settings**, tab **Playback**, where each option says what it is good for.
-The tab also names the graphics card with the most it can decode (e.g. *H.264 max 1080p*), and next to **Restore recommended settings** what the button will set (e.g. *H.264 · 720p · 30 fps*).
+With two screens it also chooses where videos play: on the screen with the window, or always on one. The tab also names the graphics card with the most it can decode (e.g. *H.264 max 1080p*), and next to **Restore recommended settings** what the button will set (e.g. *H.264 · 720p · 30 fps*).
 
 <img src="docs/screenshots/settings-playback.jpg" alt="Playback settings: resolution, codec, frame rate and decoding, each with a short explanation" width="860">
 
@@ -229,7 +232,7 @@ Simply pick one of two files:
 
 | | File | |
 |---|---|---|
-| 💿 **Installer** | `SimpleTube-<version>-setup.exe` | Installs for the current user into `%LOCALAPPDATA%\Programs\SimpleTube`, with icons on the desktop and in the Start menu. Can start with Windows. Removed in Windows settings like any other program. |
+| 💿 **Installer** | `SimpleTube-<version>-setup.exe` | Installs for the current user into `%LOCALAPPDATA%\Programs\SimpleTube`, with icons on the desktop and in the Start menu. Can start with Windows: maximized, minimized or next to the clock. Removed in Windows settings like any other program. |
 | 📦 **Portable** | `SimpleTube-<version>-portable.zip` | Just unpack it. Writes nothing outside its folder. |
 
 **[⬇ Get the latest release](https://github.com/rehni/SimpleTube/releases/latest)**. Both contain the same files and update the same way.

@@ -202,9 +202,11 @@ namespace SimpleTube
                     if (exitCode == 0 && !cancelled) File.WriteAllText(updatesDir, v);
                 }
 
-                var queries = Language.T(Settings.Young ? "search-young" : "search").Split(';').Select(q => q.Trim()).ToList();
+                var queries = Language.T(Settings.Young ? "search-young" : Settings.Senior ? "search-senior" : "search").Split(';').Select(q => q.Trim()).ToList();
                 if (Settings.Young && Language.Code != "en") queries.AddRange(Language.All["en"]["search-young"].Split(';').Select(q => q.Trim()));       // and the English topics
                 foreach (var q in queries) Search(q, "search");
+                // what the user often searches for (Interests.cs)
+                foreach (var q in Interests.Top(4)) { Log("learned: " + q); Search(q, "learned"); }
                 foreach (var r0 in File.ReadAllLines(Path.Combine(Paths.AppDir, "sources.txt"), Files.Utf8))
                 {
                     var m = Regex.Match(r0.Trim(), @"^(\w+)\s*:\s*(.+)$");

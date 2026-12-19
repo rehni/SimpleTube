@@ -1,9 +1,9 @@
 <#
-  Draws the three modes by age as the red buttons of Settings (style Pill in MainWindow.xaml), side by side, for README:
+  Draws the four modes as the red buttons of Settings (style Pill in MainWindow.xaml), side by side, for README:
     tools\make-mode-pills.ps1        writes docs\modes.png (twice the size, shown at half width)
-  Run it again after a change of the color, the shape or the names (mode-kids, mode-young, mode-all in [en] of files\languages.txt).
+  Run it again after a change of the color, the shape or the names (mode-kids, mode-young, mode-senior, mode-all in [en] of files\languages.txt).
 #>
-param([string[]]$Names = @('Kids', 'Young', 'Unrestricted'), [double]$Scale = 2)
+param([string[]]$Names = @('Unrestricted', 'Kids', 'Young', 'Senior'), [double]$Scale = 2)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 $root = Split-Path $PSScriptRoot -Parent

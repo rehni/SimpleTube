@@ -1,4 +1,4 @@
-// The search page: the user writes what to watch. Offered in Unrestricted, and in Young when a parent turns it on in Settings;
+// The search page: the user writes what to watch. Offered in Unrestricted and Senior, and in Young when a parent turns it on in Settings;
 // there the results are checked like the catalog (YouTube's restricted mode and the word lists, Audience.Suitable). Never in Kids.
 // Earlier searches stay as buttons, so that a search written once is only clicked next time.
 using System;
@@ -20,9 +20,9 @@ namespace SimpleTube
         int findRun;          // only the answer to the last search is shown
         TextBox findBox;
 
-        static bool SearchAllowed { get { return Settings.Current.kids == 0 || (Settings.Young && Settings.Current.youngSearch); } }
+        static bool SearchAllowed { get { return !Settings.Kids || (Settings.Young && Settings.Current.youngSearch); } }
         // each mode has its own earlier searches, a child does not see what adults looked for
-        static string RecentFile { get { return Paths.InData(Settings.Young ? "searches-young.json" : "searches.json"); } }
+        static string RecentFile { get { return Paths.InData("searches" + Settings.ModeSuffix + ".json"); } }
         static List<string> Recent() { return Files.Read<List<string>>(RecentFile) ?? new List<string>(); }
 
         void PrepareSearch()
@@ -64,7 +64,7 @@ namespace SimpleTube
             if (query.Length == 0 || !SearchAllowed) { findBox.Focus(); return; }
             var recent = Recent().Where(x => !string.Equals(x, query, StringComparison.CurrentCultureIgnoreCase)).ToList();
             recent.Insert(0, query);
-            try { Files.Write(RecentFile, recent.Take(RecentSearches).ToList()); } catch (Exception e) { Files.Error("searches: " + e.Message); }
+            try { Files.Write(RecentFile, recent.Take(RecentSearches).ToList()); Interests.Add(query); } catch (Exception e) { Files.Error("searches: " + e.Message); }
 
             int run = ++findRun;
             found = new List<Video>(); findStatus = T("find-searching");

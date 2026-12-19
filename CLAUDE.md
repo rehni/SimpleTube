@@ -50,7 +50,8 @@ Slogan: "A lightweight player for YouTube. Not just for kids."
 - YouTube marks only a part of the videos as made for kids (about 28 % in a Czech sample). Detection is in `Audience` in `Settings.cs`; it reads an undocumented YouTube answer and can break. Then only words in titles decide.
 - The catalog must be saved continuously: the first version saved it only after the refresh (about 2 minutes) and lost everything when closed earlier.
 - `data\` is never touched by updates.
-- Modes by age (`kids` in `settings.json`): 2 = Kids (only videos YouTube marks for kids), 1 = Young (what YouTube's restricted mode allows, without `little-words` and `young-block` words, own topics `search-young` of the language and of English, videos in other languages are kept, those in the chosen language come first), 0 = Unrestricted (the default).
+- Modes by age (`kids` in `settings.json`): 2 = Kids (only videos YouTube marks for kids), 1 = Young (what YouTube's restricted mode allows, without `little-words` and `young-block` words, own topics `search-young` of the language and of English, videos in other languages are kept, those in the chosen language come first), 3 = Senior (everything, own topics `search-senior`, search on, no parental lock offered), 0 = Unrestricted (the default, no badge in the header).
+  Searches teach the catalog (`Interests.cs`, `interests<mode>.json`): frequent, recent and similar searches add queries to the refresh and raise matching videos.
   Each mode has its own catalog and favorites. When the audience detection breaks, words decide and Young becomes stricter, not looser.
   `tools\check-youtube.ps1` checks the detection and the yt-dlp search (exit code = errors); the daily scheduled issues check runs it.
 - Search page (`Search.cs`): always in Unrestricted, in Young only with `youngSearch` (a parent turns it on), never in Kids. Results are checked by `Audience.Suitable` like the catalog.
@@ -62,7 +63,7 @@ Slogan: "A lightweight player for YouTube. Not just for kids."
 - The icon (`src\app.ico`, `docs\icon.png` in README) is the red circle from the header of the window, drawn by `tools\make-icon.ps1`. Run it again after changing the color or the shape.
 - Licenses: `LICENSE` (GPL-3.0) is added to the application by the build; mpv, yt-dlp and deno need their LICENSE file next to the exe in `programs\`.
 - The programs are not signed, so Windows warns about an unknown publisher.
-- **After every change of the look**: take new pictures for README (`tools\readme-shots.ps1`, about 4 minutes, English, a fresh catalog, no own history;
+- **Only when the owner says to release** (not after every change of the look, things change several times before a release): take new pictures for README (`tools\readme-shots.ps1`, about 4 minutes, English, a fresh catalog, no own history;
   the player separately: `tools\render-player.ps1 -Out docs\screenshots\player.jpg -Volume 70 -Keys DOWN -Length 492 -Position 131 -Title "<video title>" -Background <1280x720 frame>`),
   check them, update README.md, and the description and topics of the repository on GitHub (`gh repo edit rehni/SimpleTube --description ... --add-topic ...`).
   Leave out pictures that show this computer's graphics card (it is a fast one, the program is sold on old computers).

@@ -162,6 +162,16 @@ namespace SimpleTube
                         history.Remove("test1"); Files.Write(Database.HistoryFile, history);
                     }
                     else if (co == "autostart") await Task.Delay(10000);       // TestAutostart ends it
+                    else if (co == "interests")
+                    {
+                        // learning from searches: similar searches strengthen each other, titles with their words get points
+                        foreach (var q in new[] { "vlaky v zimě", "Vlaky v zimě", "parní vlak", "pečení chleba" }) Interests.Add(q);
+                        var top = Interests.Top(4); var words = Interests.Words();
+                        Check("interests top", top.Count > 0 && top[0] == "vlaky v zimě" && top[1] == "parní vlak", string.Join(" | ", top));
+                        Check("interests boost", Interests.Boost("Parní vlaky na Šumavě", words) > 0 && Interests.Boost("Fotbal dnes", words) == 0,
+                            Interests.Boost("Parní vlaky na Šumavě", words) + " / " + Interests.Boost("Fotbal dnes", words));
+                        Check("interests file", File.Exists(Paths.InData("interests" + Settings.ModeSuffix + ".json")), Settings.ModeSuffix);
+                    }
                     else await TestAll();
                 }
                 catch (Exception x) { L("ERROR in the test: " + x); }
@@ -225,7 +235,7 @@ namespace SimpleTube
                     Settings.Current.kids = mode; ApplyTexts(); ApplySize(); ShowSettings(); Win.UpdateLayout();
                     if (mode == 1 || j.Key == "en") Screenshot("language-" + j.Key + (mode == 0 ? "-videos" : ""));
                 }
-                Check("language " + j.Key, missing.Count == 0 && Language.T("search").Split(';').Length >= 4 && j.Value["search-young"].Split(';').Length >= 4, Language.T("title") + ", " + DateTime.Now.ToString("g", Language.Culture) + (missing.Count > 0 ? ", wrong: " + string.Join(" ", missing) : ""));
+                Check("language " + j.Key, missing.Count == 0 && Language.T("search").Split(';').Length >= 4 && j.Value["search-young"].Split(';').Length >= 4 && j.Value["search-senior"].Split(';').Length >= 4, Language.T("title") + ", " + DateTime.Now.ToString("g", Language.Culture) + (missing.Count > 0 ? ", wrong: " + string.Join(" ", missing) : ""));
             }
             Settings.Current.language = original; Settings.Current.kids = 1; ApplyTexts(); ShowSettings();
         }

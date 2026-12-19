@@ -1,9 +1,12 @@
 ---
 name: look-change
-description: Routine after a change of the look or the texts of SimpleTube - check all 20 languages, take new README pictures, look at them, update README.md. Use after changing XAML, files\languages.txt, player.lua or anything visible, and before a release that has such changes.
+description: Pictures and README of SimpleTube before a release - check all 20 languages, take new README pictures, look at them, update README.md. Run only as a part of the release skill, when the owner said to release; never after each change of the look (things change several times before a release).
 ---
 
-# After a change of the look or the texts
+# Pictures and README before a release
+
+Only when the owner said to release (from the `release` skill). Between releases, after a change of the look,
+only check the texts (step 1) and look at the changed place with `tools\test-mode.ps1` when needed; no README pictures.
 
 Talk to the owner in Czech. Everything runs hidden; test windows are drawn off the screen.
 

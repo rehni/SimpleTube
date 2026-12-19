@@ -17,7 +17,7 @@ namespace SimpleTube
         public string startup = "tray";        // how to start with Windows: maximized, minimized, tray (next to the clock)
         public string accent = "red";
         public string screen = "";             // the screen for videos (\\.\DISPLAY2), "" = the screen of the window          // the accent color, one of Theme.Accents
-        public int kids = 0;                   // modes by age: 0 Unrestricted, 1 Young (what YouTube's restricted mode allows, nothing for the smallest), 2 Kids (only videos marked as made for kids)
+        public int kids = 0;                   // modes by age: 0 Unrestricted, 1 Young (what YouTube's restricted mode allows, nothing for the smallest), 2 Kids (only videos marked as made for kids), 3 Senior (unrestricted, topics for seniors)
         public bool youngSearch = false;       // the search page in the Young mode, turned on by a parent
         public int columns = 0;                // pictures in a row, 0 = by the screen width
         public int resolution = 0, fps = 0;                // 0 and "auto" = by what the computer can do (Hardware.cs)
@@ -39,7 +39,7 @@ namespace SimpleTube
             if (!Theme.Accents.Any(a => a[0] == v.accent)) v.accent = d.accent;
             if (v.screen == null) v.screen = "";
             if (v.startup != "maximized" && v.startup != "minimized") v.startup = d.startup;
-            if (v.kids < 0 || v.kids > 2) v.kids = d.kids;
+            if (v.kids < 0 || v.kids > 3) v.kids = d.kids;
             if (!Resolutions.Contains(v.resolution)) v.resolution = 0;
             if (!FrameRates.Contains(v.fps)) v.fps = 0;
             if (!Codecs.Contains(v.codec)) v.codec = "auto";
@@ -49,10 +49,14 @@ namespace SimpleTube
             Current = v;
         }
         public static void Save() { try { Files.Write(FilePath, Current); } catch (Exception e) { Files.Error("settings: " + e.Message); } }
-        public static bool Kids { get { return Current.kids > 0; } }
+        // the modes for children (Kids, Young); Senior is unrestricted with its own topics
+        public static bool Kids { get { return Current.kids == 1 || Current.kids == 2; } }
         public static bool Young { get { return Current.kids == 1; } }
+        public static bool Senior { get { return Current.kids == 3; } }
+        // part of the names of the files that each mode has for itself
+        public static string ModeSuffix { get { return Current.kids == 1 ? "-young" : Current.kids == 2 ? "-kids" : Current.kids == 3 ? "-senior" : ""; } }
         // Each language and mode has its own catalog of videos
-        public static string CatalogFile { get { return Paths.InData("catalog-" + Language.Code + (Young ? "-young" : Kids ? "-kids" : "") + ".json"); } }
+        public static string CatalogFile { get { return Paths.InData("catalog-" + Language.Code + ModeSuffix + ".json"); } }
 
         // Format selection for yt-dlp: first the chosen codec, and if the video does not have it, anything up to the chosen resolution
         public string Format()
