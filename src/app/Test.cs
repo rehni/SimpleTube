@@ -72,6 +72,15 @@ namespace SimpleTube
                         // the settings with the gray shapes of the size, dark and light
                         Show("settingsPage"); await Task.Delay(500); settingsPage.ScrollToVerticalOffset(250);
                         foreach (var t in new[] { "dark", "light" }) { Settings.Current.theme = t; Theme.Apply(); Win.UpdateLayout(); await Task.Delay(300); Screenshot("window-settings-" + t); }
+                        // every accent color in both themes, scrolled to the circles
+                        string accent = Settings.Current.accent;
+                        foreach (var t in new[] { "dark", "light" })
+                            foreach (var a in Theme.Accents)
+                            {
+                                Settings.Current.theme = t; Settings.Current.accent = a[0]; Theme.Apply(); ShowAccents();
+                                Element<FrameworkElement>("OptAccent").BringIntoView(); Win.UpdateLayout(); await Task.Delay(300); Screenshot("window-accent-" + t + "-" + a[0]);
+                            }
+                        Settings.Current.accent = accent; settingsPage.ScrollToVerticalOffset(250);
                         // the menu with the most and with five pictures in a row, light
                         Settings.Current.theme = "light"; Theme.Apply();
                         foreach (int n in new[] { (int)-sizeSlider.Minimum, 5 })

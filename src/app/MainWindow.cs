@@ -482,7 +482,7 @@ namespace SimpleTube
                 "--cache=yes", "--demuxer-max-bytes=150MiB", "--demuxer-readahead-secs=30", "--sid=no", "--sub-auto=no",
                 "--fs", "--ontop", "--idle=no", "--force-window=immediate", "--keep-open=no", Quote("--title=SimpleTube"),
                 Quote("--script-opts-append=player-opening=" + T("opening")), Quote("--script-opts-append=player-closing=" + T("closing")),
-                Quote("--script-opts-append=player-noads=" + T("no-ads")),
+                Quote("--script-opts-append=player-noads=" + T("no-ads")), "--script-opts-append=player-accent=" + Theme.AccentBgr,
                 // no mpv controls or keys, player.lua draws the controls
                 "--osc=no", "--osd-bar=no", "--taskbar-progress=no", "--osd-playing-msg=", "--input-default-bindings=no", "--input-doubleclick-time=0",
                 "--window-dragging=no", "--drag-and-drop=no", "--load-console=no", "--load-select=no", "--load-commands=no",
@@ -680,8 +680,9 @@ namespace SimpleTube
             Element<TextBlock>("TxtLock").Text = Language.T("lock-info", ShortPath(LockFile));
             Options("OptLanguage", v.language, x => { if (x != Settings.Current.language) { Settings.Current.language = x; ModeChanged(); } },
                 new[] { M("", T("by-windows") + " (" + Language.All[Language.FromWindows()]["name"] + ")") }.Concat(Language.All.OrderBy(j => j.Key == "en" ? "" : j.Key, StringComparer.Ordinal).Select(j => M(j.Key, j.Value["name"]))).ToArray());      // English, then by the ISO code
-            Options("OptTheme", v.theme, x => { v.theme = x; Settings.Save(); Theme.Apply(); }, M("auto", T("auto")), M("dark", "\uE708"), M("light", "\uE706"));
+            Options("OptTheme", v.theme, x => { v.theme = x; Settings.Save(); Theme.Apply(); ShowAccents(); }, M("auto", T("auto")), M("dark", "\uE708"), M("light", "\uE706"));
             foreach (RadioButton b in Element<WrapPanel>("OptTheme").Children.Cast<RadioButton>().Skip(1)) { b.FontFamily = new FontFamily("Segoe MDL2 Assets"); b.LayoutTransform = new ScaleTransform(1.3, 1.3); }
+            ShowAccents();
             OptSize();
             Options("OptResolution", v.resolution, x => { v.resolution = x; Settings.Save(); }, new[] { M(0, Auto(h.Resolution + "p")) }.Concat(Settings.Resolutions.Select(r => M(r, r == 2160 ? "4K" : r + "p"))).ToArray());
             Options("OptCodec", v.codec, x => { v.codec = x; Settings.Save(); }, new[] { M("auto", Auto(Hardware.CodecName(h.Codec))) }.Concat(Settings.Codecs.Select(k => M(k, Hardware.CodecName(k)))).ToArray());
@@ -689,6 +690,19 @@ namespace SimpleTube
             Options("OptDecoding", v.decoding, x => { v.decoding = x; Settings.Save(); }, M("auto", Auto(h.MaxResolution.Count > 0 ? "Direct3D 11" : T("cpu"))), M("d3d11", "Direct3D 11"), M("dxva2", "DXVA2"), M("cpu", T("cpu")));
             txtAdapter.Text = h.ToString() + (v.autoMaxResolution > 0 || v.autoMaxFps > 0 ? "\n" + T("stutter-limit") : "");
             ShowAutostart();
+        }
+        // Circles in the accent colors, without texts
+        void ShowAccents()
+        {
+            var p = Element<WrapPanel>("OptAccent"); var style = (Style)Win.FindResource("Swatch");
+            p.Children.Clear();
+            foreach (var a in Theme.Accents)
+            {
+                string name = a[0];
+                var b = new RadioButton { Style = style, GroupName = "OptAccent", IsChecked = name == Settings.Current.accent, Tag = new SolidColorBrush((Color)ColorConverter.ConvertFromString(Theme.AccentColor(name))) };
+                b.Click += (s, e) => { Settings.Current.accent = name; Settings.Save(); Theme.Apply(); };
+                p.Children.Add(b);
+            }
         }
         void SetKids(int x)
         {

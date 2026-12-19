@@ -1,6 +1,7 @@
 -- Playback in mpv: simple controls and a log for statistics.
 --   left click = pause / resume, click on the timeline = seek, right button, Esc, Backspace, Delete, Q, Stop = quit
--- Options (script-opts): player-opening, player-closing = texts while loading and closing, player-noads = note under the loading text, player-log = where to write, player-start = "id:seconds;id:seconds" (where to continue)
+-- Options (script-opts): player-opening, player-closing = texts while loading and closing, player-noads = note under the loading text, player-log = where to write, player-start = "id:seconds;id:seconds" (where to continue),
+--   player-accent = the accent color of the application as BBGGRR (red when missing)
 -- Written lines (separated by tabs):
 --   START     id
 --   POSITION  id position maximum duration watched        (every 30 s, so that nothing is lost when the computer is switched off)
@@ -12,6 +13,7 @@
 local msg = require 'mp.msg'
 local log_file = mp.get_opt('player-log')
 local text_opening, text_closing = mp.get_opt('player-opening') or '…', mp.get_opt('player-closing') or '…'
+local accent = (mp.get_opt('player-accent') or ''):match('^%x%x%x%x%x%x$') or '2F12E0'
 local text_noads = mp.get_opt('player-noads') or ''      -- loading takes a while, the user should know why
 local start_at = {}
 for id, s in (mp.get_opt('player-start') or ''):gmatch('([%w_-]+):(%d+)') do start_at[id] = tonumber(s) end
@@ -106,7 +108,7 @@ local function draw()
         local p = duration > 0 and math.min(1, pos / duration) or 0
         local px = bar.x1 + (bar.x2 - bar.x1) * p
         e[#e + 1] = rect(bar.x1, bar.y - 7 * s, bar.x2, bar.y + 7 * s, 'FFFFFF', '90')
-        e[#e + 1] = rect(bar.x1, bar.y - 7 * s, px, bar.y + 7 * s, '0000FF', '00')
+        e[#e + 1] = rect(bar.x1, bar.y - 7 * s, px, bar.y + 7 * s, accent, '00')
         e[#e + 1] = rect(px - 7 * s, bar.y - 17 * s, px + 7 * s, bar.y + 17 * s, 'FFFFFF', '00')
         -- speaker and the vertical volume slider above it
         -- the speaker with its three waves is centered above the slider
@@ -130,7 +132,7 @@ local function draw()
         if volume_open or dragging or mp.get_time() <= volume_until then
             e[#e + 1] = rect(bar.hl, bar.hl_panel, w, bar.top, '000000', '50')
             e[#e + 1] = rect(bar.hlx - 7 * s, bar.hl_top, bar.hlx + 7 * s, bar.hl_bottom, 'FFFFFF', '90')
-            e[#e + 1] = rect(bar.hlx - 7 * s, hy, bar.hlx + 7 * s, bar.hl_bottom, '0000FF', '00')
+            e[#e + 1] = rect(bar.hlx - 7 * s, hy, bar.hlx + 7 * s, bar.hl_bottom, accent, '00')
             e[#e + 1] = rect(bar.hlx - 18 * s, hy - 7 * s, bar.hlx + 18 * s, hy + 7 * s, 'FFFFFF', '00')
         end
     end

@@ -52,6 +52,30 @@
         </Setter.Value>
       </Setter>
     </Style>
+    <!-- a color to choose: a circle in the color (Tag), the chosen one has a ring and a check mark -->
+    <Style x:Key="Swatch" TargetType="RadioButton">
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RadioButton">
+            <Border x:Name="ring" Width="54" Height="54" CornerRadius="27" BorderThickness="3" BorderBrush="Transparent" Background="Transparent" Margin="0,0,10,8">
+              <Grid Width="40" Height="40">
+                <Ellipse Fill="{TemplateBinding Tag}"/>
+                <TextBlock x:Name="check" Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" FontSize="20" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+              </Grid>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ring" Property="BorderBrush" Value="{DynamicResource c.line}"/></Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="ring" Property="BorderBrush" Value="{DynamicResource c.text}"/>
+                <Setter TargetName="check" Property="Visibility" Value="Visible"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
     <Style x:Key="Heading" TargetType="TextBlock">
       <Setter Property="FontSize" Value="24"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="Foreground" Value="{DynamicResource c.text}"/><Setter Property="Margin" Value="0,22,0,12"/>
     </Style>
@@ -349,6 +373,7 @@
         <WrapPanel x:Name="OptLanguage"/>
         <TextBlock Text="{DynamicResource t.theme}" Style="{StaticResource Heading}"/>
         <WrapPanel x:Name="OptTheme"/>
+        <WrapPanel x:Name="OptAccent" Margin="0,4,0,0"/>
         <TextBlock Text="{DynamicResource t.playback}" Style="{StaticResource Heading}"/>
         <TextBlock Text="{DynamicResource t.playback-info}" Style="{StaticResource Note}"/>
         <TextBlock Text="{DynamicResource t.resolution}" Style="{StaticResource Subheading}"/><WrapPanel x:Name="OptResolution"/><TextBlock Text="{DynamicResource t.resolution-info}" Style="{StaticResource Note}"/>

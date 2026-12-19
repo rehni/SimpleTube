@@ -14,7 +14,8 @@ Slogan: "A lightweight player for YouTube. Not just for kids."
 - Version numbers: users see two numbers (0.13): the second rises with every release, features and fixes alike; the first with a very big improvement (1.0 when the owner declares a release).
   Inside (`files\component.json`, update.json, folders) the version keeps three numbers with the third always 0 (0.13.0), because installed launchers accept only three.
   `Paths.Shown` in the program and `-replace '\.0$'` in build, publish and verify scripts make the shown form (tags `v0.13`, files `SimpleTube-0.13-setup.exe`).
-- Colors: only shades of red, white, black and gray. No blue or purple.
+- Colors: shades of white, black and gray, and one accent color the user chooses in the settings (`Theme.Accents`: red by default, orange, green, blue, pink, graphite).
+  Red stays the color of the brand: the icon, the launcher's update window, the crossed-out speaker. No purple.
 - Windows only. No administrator rights. Do not change drivers, Secure Boot, Windows Defender or other system security settings.
 - Download helper programs only from official sources (mpv.io links, GitHub releases of yt-dlp and deno).
 - Every part must be easy to update, and the updater must be able to replace the whole program by one in another technology.
