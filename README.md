@@ -21,7 +21,7 @@ A lightweight player for YouTube that plays smoothly on very old and slow Window
 ![No admin rights](https://img.shields.io/badge/admin%20rights-not%20needed-d8152e)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-d8152e)](LICENSE)
 
-**[⬇ Download](#download)** &nbsp;·&nbsp; **[✨ Why SimpleTube](#why-it-is-simply-better)** &nbsp;·&nbsp; **[🖼️ Screenshots](#screenshots)** &nbsp;·&nbsp; **[🛡️ For parents](#for-parents)** &nbsp;·&nbsp; **[⚙️ Automatic](#simply-automatic-how-it-picks-the-picture)** &nbsp;·&nbsp; **[❓ FAQ](#faq)** &nbsp;·&nbsp; **[💡 Missing something?](#-missing-something-simply-ask)** &nbsp;·&nbsp; **[🛠️ For developers](#for-developers)**
+**[⬇ Download](#download)** &nbsp;·&nbsp; **[🎯 Why it exists](#why-it-exists)** &nbsp;·&nbsp; **[✨ Why SimpleTube](#why-it-is-simply-better)** &nbsp;·&nbsp; **[🖼️ Screenshots](#screenshots)** &nbsp;·&nbsp; **[🛡️ For parents](#for-parents)** &nbsp;·&nbsp; **[⚙️ Automatic](#simply-automatic-how-it-picks-the-picture)** &nbsp;·&nbsp; **[❓ FAQ](#faq)** &nbsp;·&nbsp; **[💡 Missing something?](#-missing-something-simply-ask)** &nbsp;·&nbsp; **[🛠️ For developers](#for-developers)**
 
 <img src="docs/screenshots/home-dark.jpg" alt="SimpleTube: a grid of big video pictures, a menu with New, Continue, Favorites and Watched" width="860">
 
@@ -101,6 +101,18 @@ A picture is a video. Click it and it plays, full screen. Click anywhere to paus
 </td>
 </tr>
 </table>
+
+## Why it exists
+
+Old computers can still play videos smoothly, just not in a web browser anymore.
+YouTube sends browsers its newer codecs, VP9 and AV1, and an older graphics card cannot decode them.
+The processor has to do it alone, and on a slow computer the video stutters, even at low resolution.
+On top of that, browsers turn off the help of graphics cards they no longer support, and every new version can leave out more of them.
+A list of such cards would never stay right for long.
+
+SimpleTube does not need one. At every start it asks the driver of the graphics card what the card can decode,
+and asks YouTube for the codec and the resolution the card plays smoothly: on old cards that is H.264, which almost every card since about 2008 decodes by itself.
+If a video still stutters, it lowers the quality by itself. A daily check makes sure YouTube still offers H.264, so we know in time if that ever changes.
 
 ## Why it is simply better
 

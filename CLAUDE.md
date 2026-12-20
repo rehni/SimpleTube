@@ -54,7 +54,7 @@ Slogan: "A lightweight player for YouTube. Not just for kids."
 - Modes by age (`kids` in `settings.json`): 2 = Kids (only videos YouTube marks for kids), 1 = Young (what YouTube's restricted mode allows, without `little-words` and `young-block` words, own topics `search-young` of the language and of English, videos in other languages are kept, those in the chosen language come first), 3 = Senior (everything, own topics `search-senior`, search on, no parental lock offered), 0 = Unrestricted (the default, no badge in the header).
   Searches teach the catalog (`Interests.cs`, `interests<mode>.json`): frequent, recent and similar searches add queries to the refresh and raise matching videos.
   Each mode has its own catalog and favorites. When the audience detection breaks, words decide and Young becomes stricter, not looser.
-  `tools\check-youtube.ps1` checks the detection and the yt-dlp search (exit code = errors); the daily scheduled issues check runs it.
+  `tools\check-youtube.ps1` checks the detection, the yt-dlp search and that YouTube still offers H.264 at 720p+ for old graphics cards (exit code = errors); the daily scheduled issues check runs it.
 - Search page (`Search.cs`): always in Unrestricted, in Young only with `youngSearch` (a parent turns it on), never in Kids. Results are checked by `Audience.Suitable` like the catalog.
   The parental lock (`ParentalLock.cs`) keeps a salted hash of the PIN in `data\parental-lock.txt`; deleting that file removes the lock.
 

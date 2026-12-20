@@ -4,6 +4,8 @@
   1. Audience detection (undocumented YouTube answer, the same request as Audience.Detect, with its client version read from Settings.cs):
      a video marked for kids, videos the restricted mode does not allow, an ordinary video. The modes Kids and Young depend on it.
   2. A search with yt-dlp returns videos (the yt-dlp of the installed SimpleTube, a firewall may block a copy from another folder).
+  3. YouTube still offers H.264 (avc1) up to 720p or more: old graphics cards decode nothing else, so without it they would stutter.
+     Checked on the pancakes video and the first videos of the search; one of them with H.264 at 720p+ is enough, the line shows the highest of each.
   Every line OK or ERROR; exit code = number of errors.
 #>
 param([string]$YtDlp = '')
@@ -42,4 +44,20 @@ if ($YtDlp -eq '') {
 $out = & $YtDlp --ignore-config --flat-playlist --no-warnings --print '%(id)s' 'ytsearch10:nature documentary' 2>&1
 $ids = @($out | Where-Object { "$_" -match '^[\w-]{11}$' })
 Report ($ids.Count -ge 5) ("yt-dlp search: $($ids.Count) videos" + $(if ($ids.Count -lt 5) { ' | ' + (($out | Select-Object -First 2) -join ' ') } else { '' }))
+
+# H.264 for old graphics cards: the highest avc1 video of a few ordinary videos
+$deno = Get-ChildItem (Join-Path (Split-Path (Split-Path $YtDlp -Parent) -Parent | Split-Path -Parent) 'deno') -Recurse -Filter deno.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+if (-not $deno) { $deno = Get-ChildItem (Join-Path $root 'programs\deno') -Recurse -Filter deno.exe -ErrorAction SilentlyContinue | Select-Object -First 1 }
+$js = if ($deno) { @('--js-runtimes', "deno:$($deno.FullName)") } else { @() }
+$h264 = foreach ($id in @('NCMKedZvnyI') + @($ids | Select-Object -First 2)) {
+    $heights = & $YtDlp --ignore-config --no-warnings @js --print '%(formats.:.vcodec)s|%(formats.:.height)s' "https://www.youtube.com/watch?v=$id" 2>$null
+    $best = 0
+    if ($heights) {
+        $parts = "$heights" -split '\|'
+        $codecs = $parts[0].Trim('[]') -split ',\s*'; $hs = $parts[1].Trim('[]') -split ',\s*'
+        for ($i = 0; $i -lt $codecs.Count; $i++) { if ($codecs[$i] -match 'avc1' -and $hs[$i] -match '^\d+$' -and [int]$hs[$i] -gt $best) { $best = [int]$hs[$i] } }
+    }
+    "$id $(if ($best) { "${best}p" } else { 'none' })"
+}
+Report (@($h264 | Where-Object { $_ -match ' (\d+)p$' -and [int]$Matches[1] -ge 720 }).Count -ge 1) ("H.264 for old graphics cards: " + ($h264 -join ', '))
 exit $errors
