@@ -143,7 +143,7 @@ namespace SimpleTube
                 v.autoMaxResolution = 0; v.autoMaxFps = 0; Hardware.Current.Choose();
                 Settings.Save(); ComputeRange(); ShowSettings();
             };
-            CreateHideMenu();
+            CreateHideMenu(); InitFeedback();
             PrepareTray();
             Element<Button>("BtnCheckUpdates").Click += (s, e) => CheckUpdatesNow();
 
@@ -497,8 +497,12 @@ namespace SimpleTube
                 "--load-stats-overlay=no", "--load-positioning=no", "--load-context-menu=no",
                 Quote("--script=" + Path.Combine(Paths.AppDir, "player.lua")),
                 Quote("--input-conf=" + Path.Combine(Paths.AppDir, "input.conf")),
-                Quote("--script-opts-append=player-log=" + PlaybackLog)
+                Quote("--script-opts-append=player-log=" + PlaybackLog),
+                // the player's own record for reports (Feedback.cs): this playback and the one before
+                Quote("--log-file=" + MpvLog)
             };
+            try { if (File.Exists(MpvLog)) File.Copy(MpvLog, Paths.InData("mpv-previous.log"), true); } catch { }
+            Files.Log("playback.log", "Start: hwdec " + Settings.Current.Hwdec() + ", format " + Settings.Current.Format() + ", screen " + PlaybackScreen() + ", " + string.Join(" ", queue));
             if (position.Count > 0) a.Add("--script-opts-append=player-start=" + string.Join(";", position));
 #if TEST
             a.Add(Environment.GetEnvironmentVariable("SIMPLETUBE_MPV") ?? "");
@@ -510,7 +514,13 @@ namespace SimpleTube
                 txtOverlay.Text = T("opening");
                 overlay.Visibility = Visibility.Visible;
                 mpv = new Process { EnableRaisingEvents = true, StartInfo = new ProcessStartInfo(Paths.Mpv, string.Join(" ", a)) { UseShellExecute = false, WorkingDirectory = Paths.Data } };
-                mpv.Exited += (s, e) => Win.Dispatcher.BeginInvoke(new Action(PlaybackEnded));
+                var started = DateTime.Now; var process = mpv;
+                mpv.Exited += (s, e) =>
+                {
+                    int code = -1; try { code = process.ExitCode; } catch { }
+                    Files.Log("playback.log", "The player ended with code " + code + " after " + (int)(DateTime.Now - started).TotalSeconds + " s");
+                    Win.Dispatcher.BeginInvoke(new Action(PlaybackEnded));
+                };
                 mpv.Start();
             }
             catch (Exception e) { mpv = null; overlay.Visibility = Visibility.Collapsed; Files.Error("mpv did not start: " + e.Message); }
@@ -527,12 +537,22 @@ namespace SimpleTube
             if (CatalogAge() > 1) StartRefresh();
         }
 
-        class Playback { public string Id; public int Position, Duration, Watched, Dropped, Height; public double Fps; }
+        class Playback { public string Id, Reason; public int Position, Duration, Watched, Dropped, Height; public double Fps; }
+        static string MpvLog { get { return Paths.InData("mpv.log"); } }
+        // one line per video for reports (Feedback.cs): what was played and how it went
+        void LogPlayback(Playback p)
+        {
+            WatchRecord z; history.TryGetValue(p.Id, out z);
+            Files.Log("playback.log", string.Format(CultureInfo.InvariantCulture, "{0} | {1} | {2}: watched {3} s, position {4} of {5} s, end {6}, dropped {7} frames ({8:P1}) at {9:0.##} fps {10}p",
+                p.Id, z != null ? z.title : "", z != null ? z.channel : "", p.Watched, p.Position, p.Duration, p.Reason ?? "none (the player closed without an end)",
+                p.Dropped, p.Watched > 0 && p.Fps > 0 ? p.Dropped / (p.Watched * p.Fps) : 0, p.Fps, p.Height));
+        }
         Playback worst;      // the video with the most dropped frames in the last playback
         static double DropShare(Playback p) { return p == null || p.Watched < 60 || p.Fps <= 0 ? 0 : p.Dropped / (p.Watched * p.Fps); }
         void SavePlayback(Playback p)
         {
             if (p == null) return;
+            LogPlayback(p);
             if (DropShare(p) > DropShare(worst)) worst = p;
             var z = history[p.Id];
             z.watchedSec += p.Watched;
@@ -567,13 +587,14 @@ namespace SimpleTube
                 else if (p != null && (c[0] == "POSITION" || c[0] == "END") && c.Length > 5 && c[1] == p.Id)
                 {
                     int.TryParse(c[2], out p.Position); int.TryParse(c[4], out p.Duration); int.TryParse(c[5], out p.Watched);
+                    if (c[0] == "END") p.Reason = c.Length > 6 ? c[6] : "?";
                     if (c.Length > 6 && c[6] == "error") Files.Error("mpv: playback error " + p.Id);
                 }
                 else if (p != null && c[0] == "FRAMES" && c.Length > 4 && c[1] == p.Id)
                 {
                     int.TryParse(c[2], out p.Dropped); double.TryParse(c[3], NumberStyles.Float, CultureInfo.InvariantCulture, out p.Fps); int.TryParse(c[4], out p.Height);
                 }
-                else if (c[0] == "ERROR") Files.Error("mpv: cannot load video " + (c.Length > 1 ? c[1] : ""));
+                else if (c[0] == "ERROR") { Files.Error("mpv: cannot load video " + (c.Length > 1 ? c[1] : "")); Files.Log("playback.log", "Cannot load " + (c.Length > 1 ? c[1] : "")); }
             }
             SavePlayback(p);
             Files.Write(Database.HistoryFile, history);

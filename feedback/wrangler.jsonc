@@ -1,0 +1,14 @@
+// The Worker that receives reports from SimpleTube (Settings > Program > Send to the developer).
+// Deploy: tools\deploy-feedback.ps1. The GitHub token is a secret of the Worker (GITHUB_TOKEN), never in the program.
+{
+  "name": "simpletube",
+  "main": "worker.js",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": { "REPO": "rehni/simpletube-feedback" },
+  "ratelimits": [
+    { "name": "PER_COMPUTER", "namespace_id": "2001", "simple": { "limit": 2, "period": 60 } },
+    { "name": "ALL", "namespace_id": "2002", "simple": { "limit": 20, "period": 60 } }
+  ]
+}

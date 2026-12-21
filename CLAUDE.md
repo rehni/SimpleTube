@@ -60,6 +60,13 @@ Slogan: "A lightweight player for YouTube. Not just for kids."
 - Search page (`Search.cs`): always in Unrestricted and Senior, in Young only with `youngSearch`, in Kids only with `kidsSearch` (a parent turns them on). Results are checked by `Audience.Suitable` like the catalog.
   The parental lock (`ParentalLock.cs`) keeps a salted hash of the PIN in `data\parental-lock.txt`; deleting that file removes the lock.
 
+## Reports from users
+
+- Settings > Program > Report a problem (`Feedback.cs`): the message, the computer (dxdiag, Windows, memory, screens), `playback.log` (each video: watched, end reason, dropped frames; the player's exit code), extracts of `mpv.log` and `mpv-previous.log`, the other logs and the first 60 videos each mode offers. User and computer names are replaced.
+- It is posted to the Cloudflare Worker `feedback\worker.js` (`https://simpletube.rehn.workers.dev/report`, rate limited), which saves the whole text in the private repository `rehni/simpletube-feedback` (`reports/<month>/`) and opens an issue there linking it.
+  Deploy with `tools\deploy-feedback.ps1`; the GitHub token is only the Worker's secret `GITHUB_TOKEN`. Test without sending: test mode `feedback`; with `SIMPLETUBE_FEEDBACK_URL` set it sends too.
+- When it cannot be sent, the report is saved on the user's desktop.
+
 ## Publishing on GitHub
 
 - Routines are project skills: `release` (`.claude/skills/release`, ends with `tools\verify-release.ps1`) and `look-change` (`.claude/skills/look-change`: texts, pictures, README). Follow them.

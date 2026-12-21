@@ -164,6 +164,7 @@ namespace SimpleTube
                     else if (co == "autostart") await Task.Delay(10000);       // TestAutostart ends it
                     else if (co == "kidssearch") await TestKidsSearch();
                     else if (co == "allowchannel") await TestAllowChannel();
+                    else if (co == "feedback") await TestFeedback();
                     else if (co == "interests")
                     {
                         // at first the earlier searches of the search box count
@@ -345,6 +346,30 @@ namespace SimpleTube
             AllowedChannels.Remove(c.channelId);
             var back = await KidsSearchFor(q);
             Check("taken back", !back.Any(v => v.channelId == c.channelId), back.Count + " videos");
+        }
+
+        // The report for the developer: its parts, without the user's name; sent only when SIMPLETUBE_FEEDBACK_URL is set
+        async Task TestFeedback()
+        {
+            Show("settingsPage"); ShowSettingsTab("Program"); Win.UpdateLayout();
+            Element<TextBox>("FeedbackText").Text = "Test report, please ignore.";
+            Element<ScrollViewer>("SettingsPage").ScrollToEnd(); await Task.Delay(500);
+            Screenshot("window-feedback");
+            var sw = Stopwatch.StartNew();
+            string modes = OfferedInModes();
+            string r = await Task.Run(() => Report(modes));
+            File.WriteAllText(Paths.InData("report.txt"), r, Files.Utf8);
+            L("report: " + r.Length / 1024 + " kB in " + (int)sw.Elapsed.TotalSeconds + " s, data\\report.txt");
+            foreach (var part in new[] { "settings.json", "playback.log", "errors.log", "hardware.log", "mpv.log", "What the modes offer", "DirectX diagnostics", "Display Devices", "Card name" })
+                Check("report has " + part, r.Contains(part), "");
+            Check("report without the user's name", !r.ToLowerInvariant().Contains(Environment.UserName.ToLowerInvariant() + "\\") && !r.Contains("Machine name"), "");
+            if (Environment.GetEnvironmentVariable("SIMPLETUBE_FEEDBACK_URL") == null) return;
+            SendFeedback(false);
+            while (feedbackBusy && sw.Elapsed.TotalSeconds < 300) await Task.Delay(200);
+            string status = Element<TextBlock>("TxtFeedbackStatus").Text;
+            Check("report sent", status == Language.T("feedback-sent", status.Split(' ').Last().TrimEnd('.')), status);
+            Element<ScrollViewer>("SettingsPage").ScrollToEnd(); await Task.Delay(300);
+            Screenshot("window-feedback-sent");
         }
 
         async Task TestAll()

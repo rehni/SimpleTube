@@ -208,6 +208,7 @@ English · Čeština · Slovenčina · Deutsch · Français · Español · Portu
 - **Learns what you like**: what is searched often and recently, and searches with similar words, bring more such videos into New. Each mode learns on its own.
 - **Hide a video or a whole channel** with a right click on its picture. Hidden videos can be offered again from **For parents**.
 - **Allow a channel in Kids**: YouTube marks few toy and hobby videos (Lego) as made for kids. Right-click a video of the channel in another mode, and its videos for everyone come to Kids too, without horror or adult words. Taken back the same way in Kids.
+- **Report a problem** from Settings > Program: what you write goes to the developer with information about the computer, how the last videos played (dropped frames, errors of the player) and what each mode offers. No account needed, you can see everything before it is sent.
 - **For parents** shows what was played, what was watched to the end and how much time was spent.
 - **Parental lock**: with a PIN of 4 digits, Settings, For parents and hiding videos are only for those who know it, so a child cannot change the mode or the playback.
   The PIN is typed on big buttons on the screen. After 5 wrong attempts it waits a minute. A forgotten PIN? Delete the file `data\parental-lock.txt` shown in Settings.

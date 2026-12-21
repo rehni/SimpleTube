@@ -453,6 +453,18 @@
           <Button x:Name="BtnCheckUpdates" Style="{StaticResource ActionButton}" Content="{DynamicResource t.update-check}"/>
           <TextBlock x:Name="TxtUpdateCheck" FontSize="16" Foreground="{DynamicResource c.text}" VerticalAlignment="Center" Margin="16,0,18,0" TextWrapping="Wrap"/>
         </StackPanel>
+        <!-- a report for the developer (Feedback.cs) -->
+        <TextBlock Text="{DynamicResource t.feedback}" Style="{StaticResource Heading}"/>
+        <TextBlock Text="{DynamicResource t.feedback-info}" FontSize="15" Foreground="{DynamicResource c.dim}" TextWrapping="Wrap" MaxWidth="760" HorizontalAlignment="Left" Margin="0,0,18,10"/>
+        <Border Width="620" HorizontalAlignment="Left" CornerRadius="12" Background="{DynamicResource c.card}" BorderBrush="{DynamicResource c.accent}" BorderThickness="2">
+          <TextBox x:Name="FeedbackText" FontSize="17" Padding="10,8" Height="120" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource c.text}"
+                   CaretBrush="{DynamicResource c.text}" SelectionBrush="{DynamicResource c.accent}" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" MaxLength="5000"/>
+        </Border>
+        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+          <Button x:Name="BtnFeedbackSend" Style="{StaticResource ActionButton}" Content="{DynamicResource t.feedback-send}"/>
+          <Button x:Name="BtnFeedbackShow" Style="{StaticResource ActionButton}" Content="{DynamicResource t.feedback-show}" Margin="12,0,0,0" Background="{DynamicResource c.hover}" Foreground="{DynamicResource c.text}"/>
+        </StackPanel>
+        <TextBlock x:Name="TxtFeedbackStatus" FontSize="16" Foreground="{DynamicResource c.text}" TextWrapping="Wrap" MaxWidth="760" HorizontalAlignment="Left" Margin="0,10,18,0"/>
         </StackPanel>
       </StackPanel>
     </ScrollViewer>
