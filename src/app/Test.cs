@@ -58,6 +58,19 @@ namespace SimpleTube
                         while (checkTimer.IsEnabled && sw.Elapsed.TotalSeconds < 90) await Task.Delay(200);
                         Check("manual update check", t.Text != T("update-failed") && t.Text != T("update-checking"), t.Text + " after " + (int)sw.Elapsed.TotalSeconds + " s");
                         settingsPage.ScrollToEnd(); Screenshot("window-update-check");
+                        // a downloaded newer version: its number in the settings, the status line and the countdown
+                        string fake = Path.Combine(Paths.DirOf("app"), "9.9.0"), newest = Path.Combine(Paths.UpdatesDir, "newest-version.txt");
+                        string before = File.Exists(newest) ? File.ReadAllText(newest) : null;
+                        Directory.CreateDirectory(fake); File.WriteAllText(Path.Combine(fake, "component.json"), "{}"); File.WriteAllText(newest, "9.9.0");
+                        try
+                        {
+                            ShowSettings(); Win.UpdateLayout();
+                            Check("new version in the settings", txtVersion.Text.Contains("9.9.0"), txtVersion.Text.Replace("\n", " | "));
+                            Check("new version in the status and the countdown", ReadyText().Contains("9.9") && RestartText(30).Contains("9.9") && !RestartText(30).Contains("{"), ReadyText() + " | " + RestartText(30));
+                            var w = CreateDialog(RestartText(30), T("update-now"), T("update-later")); w.ShowActivated = false; w.WindowStartupLocation = WindowStartupLocation.Manual; w.Left = -4000; w.Top = 0;
+                            w.Show(); w.UpdateLayout(); await Task.Delay(300); Screenshot(w, (int)w.ActualWidth, (int)w.ActualHeight, "window-update-countdown-version"); w.Close();
+                        }
+                        finally { Directory.Delete(fake, true); if (before != null) File.WriteAllText(newest, before); else File.Delete(newest); }
                     }
                     else if (co == "restart")
                     {
@@ -79,7 +92,7 @@ namespace SimpleTube
                         Check("old update status ignored", Win.OwnedWindows.Count == 0 && updateText == "", "status " + (File.Exists(Path.Combine(Paths.UpdatesDir, "status.txt")) ? "still there" : "deleted"));
                         updateAsked = true;     // only the text, no countdown
                         File.WriteAllText(Path.Combine(Paths.UpdatesDir, "status.txt"), "ready"); ShowUpdateStatus();
-                        Check("new update status shown", updateText == T("update-ready"), updateText);
+                        Check("new update status shown", updateText == ReadyText(), updateText);
                         File.Delete(Path.Combine(Paths.UpdatesDir, "status.txt")); ShowUpdateStatus();
                     }
                     else if (co == "settingslook")

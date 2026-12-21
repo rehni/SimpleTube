@@ -284,7 +284,7 @@ namespace SimpleTube
             // a status written before this start belongs to the version that runs now: the launcher deletes it only once this one reports that it works,
             // and a slow computer would otherwise ask for the same update again right after the restart
             try { string f = Path.Combine(Paths.UpdatesDir, "status.txt"); if (File.Exists(f) && File.GetLastWriteTime(f) > Process.GetCurrentProcess().StartTime) s = File.ReadAllText(f).Trim(); } catch { }
-            updateText = s == "downloading" ? T("update-downloading") : s == "ready" ? T("update-ready") : "";
+            updateText = s == "downloading" ? T("update-downloading") : s == "ready" ? ReadyText() : "";
             ShowStatus();
             // A downloaded update is used at the next start, but the program is only hidden when closed.
             // So it restarts itself while nobody uses it: hidden, nothing playing, running for a while.
@@ -334,17 +334,21 @@ namespace SimpleTube
             string status = "", last = Path.Combine(Paths.UpdatesDir, "last-check.txt");
             try { string f = Path.Combine(Paths.UpdatesDir, "status.txt"); if (File.Exists(f)) status = File.ReadAllText(f).Trim(); } catch { }
             bool checkedNow = File.Exists(last) && File.GetLastWriteTime(last) >= checkAsked.AddSeconds(-2);
-            string text = status == "downloading" ? T("update-downloading") : status == "ready" && checkedNow ? T("update-ready")
+            string text = status == "downloading" ? T("update-downloading") : status == "ready" && checkedNow ? ReadyText()
                 : checkedNow ? T("update-none") : (DateTime.Now - checkAsked).TotalSeconds > 60 ? T("update-failed") : T("update-checking");
             Element<TextBlock>("TxtUpdateCheck").Text = text;
-            if (text != T("update-checking") && text != T("update-downloading")) { checkTimer.Stop(); ShowUpdateStatus(); if (page == "settingsPage") ShowSettings(); }
+            ShowVersion();      // the launcher writes the newest version at the start of the check, before it downloads it
+            if (text != T("update-checking") && text != T("update-downloading")) { checkTimer.Stop(); if (page == "settingsPage") ShowSettings(); ShowUpdateStatus(); }
         }
+        // with the number of the new version of the application; only tools (yt-dlp, mpv, deno) have none
+        static string ReadyText() { string v = Paths.PendingVersion(); return v == null ? T("update-ready") : Language.T("update-ready-version", Paths.Shown(v)); }
+        static string RestartText(int seconds) { string v = Paths.PendingVersion(); return v == null ? Language.T("update-restart", seconds) : Language.T("update-restart-version", seconds).Replace("{1}", Paths.Shown(v)); }
         // the application started after the restart shows its window, although the launcher starts it next to the clock
         public static readonly string ShowAfterRestart = Path.Combine(Paths.UpdatesDir, "show-after-restart.txt");
         public static readonly string MinimizedAfterRestart = Path.Combine(Paths.UpdatesDir, "minimized-after-restart.txt");
         bool AskUpdate()
         {
-            var w = CreateDialog(Language.T("update-restart", UpdateCountdown.ToString()), T("update-now"), T("update-later"));
+            var w = CreateDialog(RestartText(UpdateCountdown), T("update-now"), T("update-later"));
             var text = (TextBlock)((StackPanel)w.Content).Children[0];
 #if TEST
             w.ShowActivated = false; w.WindowStartupLocation = WindowStartupLocation.Manual; w.Left = -4000; w.Top = 0;      // not on the screen of the user
@@ -355,7 +359,7 @@ namespace SimpleTube
             timer.Tick += (s, e) =>
             {
                 if (--left <= 0) { timer.Stop(); w.DialogResult = true; return; }
-                text.Text = Language.T("update-restart", left.ToString());
+                text.Text = RestartText(left);
             };
             timer.Start();
 #if TEST
@@ -808,6 +812,11 @@ namespace SimpleTube
         void ShowSettings()
         {
             ShowOptions();
+            ShowVersion();
+            ShowPreview((int)-sizeSlider.Value);
+        }
+        void ShowVersion()
+        {
             string pending = Paths.PendingVersion();
             // here with all three numbers; the newest one is written by the launcher at each check
             string newest = null;
@@ -815,7 +824,6 @@ namespace SimpleTube
             txtVersion.Text = Language.T("version", Paths.MyVersion)
                 + (string.IsNullOrEmpty(newest) ? "" : "\n" + Language.T("version-newest", newest))
                 + (pending == null ? "" : "\n" + Language.T("new-version", pending));
-            ShowPreview((int)-sizeSlider.Value);
         }
         // one row of gray shapes in Settings shows the chosen size without loading pictures
         void ShowPreview(int n)
