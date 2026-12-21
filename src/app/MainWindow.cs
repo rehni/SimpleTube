@@ -714,6 +714,8 @@ namespace SimpleTube
                 {
                     int.TryParse(c[2], out p.Dropped); double.TryParse(c[3], NumberStyles.Float, CultureInfo.InvariantCulture, out p.Fps); int.TryParse(c[4], out p.Height);
                     if (c.Length > 5) p.Decoder = c[5];
+                    // DXVA2 directly or copied back: the settings name it (Hardware.Dxva2Name)
+                    if ((p.Decoder == "dxva2" || p.Decoder == "dxva2-copy") ) { string card = Hardware.PrimaryAdapter(); if (p.Decoder != Settings.Current.dxva2Seen || card != Settings.Current.dxva2Card) { Settings.Current.dxva2Seen = p.Decoder; Settings.Current.dxva2Card = card; Settings.Save(); } }
                 }
                 else if (c[0] == "SIGNIN" && c.Length > 2) Files.Log("playback.log", "Tried again with the YouTube sign-in (" + c[2] + "): " + c[1]);
                 else if (c[0] == "ERROR")
@@ -847,7 +849,7 @@ namespace SimpleTube
             Options("OptResolution", v.resolution, x => { v.resolution = x; Settings.Save(); }, new[] { M(0, Auto(h.Resolution + "p")) }.Concat(Settings.Resolutions.Select(r => M(r, r == 2160 ? "4K (2160p)" : r + "p"))).ToArray());
             Options("OptCodec", v.codec, x => { v.codec = x; Settings.Save(); }, new[] { M("auto", Auto(Hardware.CodecName(h.Codec))) }.Concat(Settings.Codecs.Select(k => M(k, Hardware.CodecName(k)))).ToArray());
             Options("OptFps", v.fps, x => { v.fps = x; Settings.Save(); }, new[] { M(0, Auto(h.Fps.ToString())) }.Concat(Settings.FrameRates.Select(f => M(f, f.ToString()))).ToArray());
-            Options("OptDecoding", v.decoding, x => { v.decoding = x; Settings.Save(); }, M("auto", Auto(h.AutoDecoding)), M("d3d11", "Direct3D 11"), M("dxva2", "DXVA2"), M("cpu", T("cpu")));
+            Options("OptDecoding", v.decoding, x => { v.decoding = x; Settings.Save(); }, M("auto", Auto(h.AutoDecoding)), M("d3d11", "Direct3D 11"), M("dxva2", h.Dxva2Name), M("cpu", T("cpu")));
             // the processor, the card and its limits, then each screen with its resolution (a number only when there are more)
             var screens = Hardware.Screens();
             txtAdapter.Text = "CPU: " + h.Processor + "\nGPU: " + h.Limits + "\n" + string.Join("   ·   ", screens.Select((x, i) =>

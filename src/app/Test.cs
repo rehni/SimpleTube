@@ -194,6 +194,9 @@ namespace SimpleTube
                         Check("recommended names the decoding", recommended.Contains("Direct3D 11") || recommended.Contains("DXVA2") || recommended.Contains(T("cpu")), recommended);
                         string log = File.ReadAllText(Paths.InData("playback.log"));
                         Check("playback log names the decoder", log.Contains("decoder dxva2-copy"), log.Length > 300 ? log.Substring(log.Length - 300) : log);
+                        // DXVA2 played with copying the frames back: the button says so
+                        ShowOptions(); var dx = Element<WrapPanel>("OptDecoding").Children.Cast<RadioButton>().Select(b => b.Content as string).ToList();
+                        Check("DXVA2 copy named", dx.Contains("DXVA2 copy") && Settings.Current.dxva2Seen == "dxva2-copy", string.Join(" | ", dx));
                         Check("recommended removes the limits", Settings.Current.autoMaxResolution == 0 && Settings.Current.autoMaxFps == 0 && h.Codec + " " + h.Resolution + "p " + h.Fps == start, h.Codec + " " + h.Resolution + "p " + h.Fps);
                         history.Remove("test1"); Files.Write(Database.HistoryFile, history);
                         // the clicked video did not load (player.lua closes then): the user is told, a later one that failed says nothing

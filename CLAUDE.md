@@ -65,6 +65,7 @@ Slogan: "A lightweight player for YouTube. Not just for kids."
 - Automatic playback values come from the driver of the graphics card (`Hardware.cs`). When more than 10 % of frames of a video watched for a minute are dropped
   (`FRAMES` lines of `player.lua`), `CheckStutter` in `MainWindow.cs` lowers them one step and remembers it in `settings.json` (`autoMaxFps`, `autoMaxResolution`).
   Test without a video: test mode `stutter`.
+  The decoder mpv used is in the `FRAMES` lines too: when DXVA2 had to copy the frames back (`dxva2-copy`, the card cannot do it directly), the settings call it "DXVA2 copy" on that card (`dxva2Seen`, `Hardware.Dxva2Name`).
 - Test of this computer (`Benchmark.cs`): the third button at the end of the installer (`--benchmark`, no window before, then Open or Close) and the button under the playback values in the settings.
   mpv plays one of `Benchmark.Videos` (the first; the next ones only when it does not load or lacks the resolution) through its IPC pipe, 12 s per step after a stock of 15 s,
   from 480p at 30 fps up to the largest screen (`Hardware.LargestScreen`) and 60 fps there. It starts at the driver's estimate, goes up while smooth (< 3 % dropped and the player under 80 % of the processor), down while not, and tries the processor when the card fails.

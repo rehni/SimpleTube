@@ -39,7 +39,7 @@ namespace SimpleTube
             var h = new Hardware();
             try { h.ScreenHeight = GetSystemMetrics(1); } catch { }
             try { int most = LargestScreen(); if (most > 0) h.ScreenHeight = most; } catch { }
-            try { var d = new DisplayDevice(); d.cb = Marshal.SizeOf(d); for (uint i = 0; EnumDisplayDevices(null, i, ref d, 0); i++) if ((d.StateFlags & 4) != 0) { h.Adapter = d.DeviceString.Trim(); break; } } catch { }
+            h.Adapter = PrimaryAdapter();
             try { if (h.Adapter != "") h.Driver = DriverOf(h.Adapter); } catch { }
             try { h.DetectProcessor(); } catch (Exception e) { Files.Error("processor detection: " + e.Message); }
             try { if (Environment.GetEnvironmentVariable("SIMPLETUBE_ONLY_DXVA2") == null) h.DetectDecoders(); } catch (Exception e) { Files.Error("graphics detection: " + e.Message); }
@@ -65,11 +65,19 @@ namespace SimpleTube
         }
         // The graphics card and its driver: a test (Benchmark.cs) counts only for the same ones
         public string Card { get { return Adapter; } }      // a new driver keeps the test result, another card asks for a new test
+        // the graphics card of the main screen, quickly (without the detection of its decoders)
+        public static string PrimaryAdapter()
+        {
+            try { var d = new DisplayDevice(); d.cb = Marshal.SizeOf(d); for (uint i = 0; EnumDisplayDevices(null, i, ref d, 0); i++) if ((d.StateFlags & 4) != 0) return d.DeviceString.Trim(); } catch { }
+            return "";
+        }
+        // DXVA2 as it played last on this card (FRAMES in player.lua): "DXVA2 copy" when mpv had to copy the frames back (dxva2-copy), the card cannot do it directly
+        public string Dxva2Name { get { var v = Settings.Current; return v.dxva2Seen == "dxva2-copy" && v.dxva2Card == Card ? "DXVA2 copy" : "DXVA2"; } }
         public bool Tested { get { var v = Settings.Current; return v.benchResolution > 0 && v.benchCard == Card; } }
         // the automatic decoding: Direct3D 11, for old drivers DXVA2; mpv takes the first one that works (Settings.Hwdec)
         public string AutoHwdec { get { return OnlyDxva2 ? "dxva2,dxva2-copy" : "d3d11va,dxva2,dxva2-copy"; } }
         // the name of the automatic decoding in the settings
-        public string AutoDecoding { get { return Tested ? (Settings.Current.benchDecoding == "cpu" ? Language.T("cpu") : OnlyDxva2 ? "DXVA2" : "Direct3D 11") : MaxResolution.Count == 0 ? Language.T("cpu") : OnlyDxva2 ? "DXVA2" : "Direct3D 11"; } }
+        public string AutoDecoding { get { return Tested ? (Settings.Current.benchDecoding == "cpu" ? Language.T("cpu") : OnlyDxva2 ? Dxva2Name : "Direct3D 11") : MaxResolution.Count == 0 ? Language.T("cpu") : OnlyDxva2 ? Dxva2Name : "Direct3D 11"; } }
         // what the driver alone suggests, without a test
         public void Estimate(out string codec, out int resolution, out int fps)
         {
@@ -101,7 +109,7 @@ namespace SimpleTube
 
         public override string ToString()
         {
-            return Adapter + ": " + (MaxResolution.Count == 0 ? "–" : string.Join(", ", MaxResolution.Select(x => CodecName(x.Key) + " " + x.Value + "p"))) + (OnlyDxva2 && MaxResolution.Count > 0 ? " (DXVA2)" : "");
+            return Adapter + ": " + (MaxResolution.Count == 0 ? "–" : string.Join(", ", MaxResolution.Select(x => CodecName(x.Key) + " " + x.Value + "p"))) + (OnlyDxva2 && MaxResolution.Count > 0 ? " (" + Dxva2Name + ")" : "");
         }
         // The height of the largest picture a 16:9 video fills on any screen, in real pixels (1080 on a Full HD screen,
         // 2160 on a 4K one; a narrow or turned screen gives less): no resolution above it is chosen or tested
