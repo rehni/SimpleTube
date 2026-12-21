@@ -266,6 +266,7 @@ static class Setup
         var list = new StackPanel();
         var box = new Border { Background = C("#272727"), BorderBrush = C("#3D3D3D"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(6),
             Child = new ScrollViewer { MaxHeight = 360, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = list } };
+        ((ScrollViewer)box.Child).Resources.Add(typeof(ScrollBar), ScrollBarStyle.Value);
         var popup = new Popup { PlacementTarget = b, Placement = PlacementMode.Bottom, VerticalOffset = 4, StaysOpen = false, AllowsTransparency = true, Child = box };
         foreach (var i in items)
         {
@@ -278,6 +279,43 @@ static class Setup
         lists[label] = popup;
         return b;
     }
+    // The scroll bar of the application (MainWindow.xaml) in its dark colors: thin arrows, a rounded handle, red under the mouse; the one of Windows is light gray
+    static readonly Lazy<Style> ScrollBarStyle = new Lazy<Style>(() => (Style)System.Windows.Markup.XamlReader.Parse(@"
+<Style TargetType='ScrollBar' xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+  <Style.Resources>
+    <Style x:Key='Arrow' TargetType='RepeatButton'>
+      <Setter Property='Focusable' Value='False'/>
+      <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='RepeatButton'>
+        <Border Background='Transparent' Height='20'><TextBlock x:Name='t' Text='{TemplateBinding Tag}' FontFamily='Segoe MDL2 Assets' FontSize='9' Foreground='#AAAAAA' HorizontalAlignment='Center' VerticalAlignment='Center'/></Border>
+        <ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Setter TargetName='t' Property='Foreground' Value='#E0122F'/></Trigger></ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key='Blank' TargetType='RepeatButton'>
+      <Setter Property='Focusable' Value='False'/>
+      <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='RepeatButton'><Border Background='Transparent'/></ControlTemplate></Setter.Value></Setter>
+    </Style>
+  </Style.Resources>
+  <Setter Property='Width' Value='14'/>
+  <Setter Property='MinWidth' Value='14'/>
+  <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='ScrollBar'>
+    <Grid Background='Transparent'>
+      <Grid.RowDefinitions><RowDefinition Height='Auto'/><RowDefinition Height='*'/><RowDefinition Height='Auto'/></Grid.RowDefinitions>
+      <RepeatButton Style='{StaticResource Arrow}' Tag='&#xE70E;' Command='ScrollBar.LineUpCommand'/>
+      <Track x:Name='PART_Track' Grid.Row='1' IsDirectionReversed='True'>
+        <Track.DecreaseRepeatButton><RepeatButton Style='{StaticResource Blank}' Command='ScrollBar.PageUpCommand'/></Track.DecreaseRepeatButton>
+        <Track.IncreaseRepeatButton><RepeatButton Style='{StaticResource Blank}' Command='ScrollBar.PageDownCommand'/></Track.IncreaseRepeatButton>
+        <Track.Thumb><Thumb MinHeight='40'><Thumb.Template><ControlTemplate TargetType='Thumb'>
+          <Border Background='Transparent'><Border x:Name='b' Margin='3,0' CornerRadius='4' Background='#5A5A5A'/></Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='b' Property='Background' Value='#E0122F'/></Trigger>
+            <Trigger Property='IsDragging' Value='True'><Setter TargetName='b' Property='Background' Value='#E0122F'/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
+      </Track>
+      <RepeatButton Grid.Row='2' Style='{StaticResource Arrow}' Tag='&#xE70D;' Command='ScrollBar.LineDownCommand'/>
+    </Grid>
+  </ControlTemplate></Setter.Value></Setter>
+</Style>"));
     static KeyValuePair<string, string> Item(string key, string text) { return new KeyValuePair<string, string>(key, text); }
 
     static bool working;
