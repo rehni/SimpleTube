@@ -12,6 +12,7 @@
 #   tools\test-mode.ps1 -Mode signin   the YouTube sign-in window; with SIMPLETUBE_WEBVIEW_PROFILE (a WebView2 profile signed in to Google) it signs in by itself
 #   tools\test-mode.ps1 -Mode benchmark -Seconds 600   the real test of this computer with YouTube (Benchmark.cs); SIMPLETUBE_MPV='--fs=no --geometry=640x360+20+20 --focus-on=never --ontop=no' keeps the player small and off the keyboard
 #   tools\test-mode.ps1 -Mode feedback -Data <folder>   with a catalog and history.json of that folder: the report lists the first 60 videos the New page offers
+#   tools\test-mode.ps1 -Mode firststart -Settings '{"language":"cs","kids":2}'   the first start in a mode the installer chose opens Settings > Limits (window-first-start.png)
 #   tools\test-mode.ps1 -Mode restart         countdown, restart with the window and the launcher's "updating" window (window-restarting.png)
 # The tools are linked from the installed SimpleTube and the test build connects through curl.exe, so the firewall does not ask (CLAUDE.md).
 param([Parameter(Mandatory)][string]$Mode, [string]$Work = "$env:TEMP\simpletube-test\mode", [string]$Language = 'cs', [string]$Settings = '', [int]$Seconds = 180, [string]$Data = '')

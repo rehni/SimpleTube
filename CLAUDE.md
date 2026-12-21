@@ -50,7 +50,7 @@ Slogan: "A lightweight player for YouTube. Not just for kids."
   built-in ones (language, autostart, version, desktop, menu; one left out comes at the end) and settings of the application (`select` with options and hints, `check` true/false),
   labels as keys of `languages.txt`. The build turns it into `setup-choices.json` with all languages, published in the release `updates`, so a new choice needs no new installer
   (an older installer skips types it does not know). An installed application keeps its values; silently `--set=kids:2`. Now: who is watching (`kids`);
-  a mode for children chosen there gets the parental lock offered at the very first start of the application (`lockOffered`).
+  another mode than Unrestricted opens Settings > Limits (the mode, the parental lock) at the very first start of the application, once (`limitsShown`, test mode `firststart`).
   `tools\test-setup.ps1` (hidden, about a minute) builds a test release 0.30 with an older 0.25 and installs from it on the disk (`SIMPLETUBE_SETUP_SOURCE` = file:///…): pictures of the window and the lists, silent installations with each start with Windows choice, `--set` of a choice,
   an installation over an installed one, the hold, the removal (exit code = errors).
 - XAML is loaded at run time, so a mistake in it appears only after the start.

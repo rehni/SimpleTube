@@ -167,16 +167,15 @@ namespace SimpleTube
             // asked once the window is there: another graphics card or driver than at the test of this computer
             bool cardChecked = false;
             Win.ContentRendered += (s, e) => { if (cardChecked) return; cardChecked = true; Win.Dispatcher.BeginInvoke(new Action(CheckTestedCard), System.Windows.Threading.DispatcherPriority.ApplicationIdle); };
-#if !TEST
-            // the installer can choose a mode for children: the parent, who installed it, gets the lock offered at the very first start (nothing watched yet), once
+            // the installer can choose the mode: the one who installed it sees Settings > Limits at the very first start (nothing watched yet), once,
+            // with the mode and the parental lock (test mode firststart)
             bool fresh = history.Count == 0;
             Win.ContentRendered += (s, e) =>
             {
-                if (!fresh || !Settings.Kids || Locked || Settings.Current.lockOffered) return;
+                if (!fresh || Settings.Current.kids == 0 || Locked || Settings.Current.limitsShown || (Environment.GetEnvironmentVariable("SIMPLETUBE_TEST") ?? "firststart") != "firststart") return;
                 fresh = false;
-                Win.Dispatcher.BeginInvoke(new Action(() => { Settings.Current.lockOffered = true; Settings.Save(); if (Ask(T("lock-offer"), T("lock-set"), T("not-now"))) ChangeLock(true); }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                Win.Dispatcher.BeginInvoke(new Action(ShowLimitsFirst), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
             };
-#endif
         }
 
         void LoadCatalog()
@@ -951,7 +950,7 @@ namespace SimpleTube
             if (x == 3 && Settings.Kids && !Ask(T("senior-ask"), T("mode-senior"), T("back"))) { ShowOptions(); return; }
             Settings.Current.kids = x; ModeChanged();
             // a parent who chooses a mode for children gets the lock offered at once
-            if (Settings.Kids && !Locked) { Settings.Current.lockOffered = true; if (Ask(T("lock-offer"), T("lock-set"), T("not-now"))) ChangeLock(true); }
+            if (Settings.Kids && !Locked && Ask(T("lock-offer"), T("lock-set"), T("not-now"))) ChangeLock(true);
         }
 
         // Tabs of the settings: Limits, Look, Playback, Program
@@ -961,6 +960,11 @@ namespace SimpleTube
                 Element<FrameworkElement>("Tab" + tab).Visibility = tab == name ? Visibility.Visible : Visibility.Collapsed;
             var b = Element<RadioButton>("TabBtn" + name); if (b.IsChecked != true) b.IsChecked = true;
             settingsPage.ScrollToTop();
+        }
+        void ShowLimitsFirst()
+        {
+            Settings.Current.limitsShown = true; Settings.Save();
+            Element<RadioButton>("MenuSettings").IsChecked = true; Show("settingsPage"); ShowSettingsTab("Limits");
         }
         void ShowSettings()
         {

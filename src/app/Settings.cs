@@ -18,7 +18,7 @@ namespace SimpleTube
         public string accent = "red";
         public string screen = "";             // the screen for videos (\\.\DISPLAY2), "" = the screen of the window          // the accent color, one of Theme.Accents
         public int kids = 0;                   // modes by age: 0 Unrestricted, 1 Young (what YouTube's restricted mode allows, nothing for the smallest), 2 Kids (only videos marked as made for kids), 3 Senior (unrestricted, topics for seniors)
-        public bool lockOffered = false;       // the parental lock was offered for a mode for children (SetKids, or the first start after the installer chose the mode)
+        public bool limitsShown = false;       // the first start in a mode the installer chose opened Settings > Limits (the mode and the parental lock), once
         public bool youngSearch = false;       // the search page in the Young mode, turned on by a parent
         public bool kidsSearch = false;        // the same in the Kids mode
         public int columns = 0;                // pictures in a row, 0 = by the screen width

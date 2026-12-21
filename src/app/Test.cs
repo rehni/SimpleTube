@@ -85,6 +85,13 @@ namespace SimpleTube
                         Win.WindowState = WindowState.Minimized;
                         for (int i = 0; i < 90; i++) { File.WriteAllText(Path.Combine(Paths.UpdatesDir, "status.txt"), "ready"); ShowUpdateStatus(); await Task.Delay(1000); }
                     }
+                    else if (co == "firststart")
+                    {
+                        // a mode chosen by the installer: the very first start shows Settings > Limits, once
+                        await Task.Delay(1500); Win.UpdateLayout();
+                        Check("first start shows the limits", page == "settingsPage" && Element<FrameworkElement>("TabLimits").IsVisible && Settings.Current.limitsShown, "page " + page + ", kids " + Settings.Current.kids);
+                        Screenshot("window-first-start");
+                    }
                     else if (co == "stalestatus")
                     {
                         // "ready" written before the start (tools\test-mode.ps1) is the update in use now: no question, no text
