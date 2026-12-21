@@ -42,20 +42,25 @@ namespace SimpleTube
         // The window of mpv gets the icon of this application, otherwise the taskbar shows the logo of mpv
         [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr window, int message, IntPtr w, IntPtr l, int flags, int timeout, out IntPtr result);
         const int GetIcon = 0x7F, SetIcon = 0x80;
-        System.Drawing.Icon smallIcon, bigIcon; bool playerIconSet;
+        static System.Drawing.Icon smallIcon, bigIcon; bool playerIconSet;
         static System.Drawing.Icon LoadIcon(System.Drawing.Size size) { using (var s = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("app.ico")) return new System.Drawing.Icon(s, size); }
         void SetPlayerIcon()
         {
             if (mpv == null || playerIconSet) return;
+            playerIconSet = GiveIcon(mpv);
+        }
+        // false while the player has no window yet
+        internal static bool GiveIcon(System.Diagnostics.Process player)
+        {
             try
             {
-                mpv.Refresh(); IntPtr w = mpv.MainWindowHandle, r;
-                if (w == IntPtr.Zero) return;
+                player.Refresh(); IntPtr w = player.MainWindowHandle, r;
+                if (w == IntPtr.Zero) return false;
                 if (bigIcon == null) { smallIcon = LoadIcon(Forms.SystemInformation.SmallIconSize); bigIcon = LoadIcon(Forms.SystemInformation.IconSize); }
                 SendMessageTimeout(w, SetIcon, (IntPtr)0, smallIcon.Handle, 2, 500, out r); SendMessageTimeout(w, SetIcon, (IntPtr)1, bigIcon.Handle, 2, 500, out r);
-                playerIconSet = true;
+                return true;
             }
-            catch (InvalidOperationException) { }       // the player has just ended
+            catch (InvalidOperationException) { return false; }       // the player has just ended
         }
 
         void PrepareTray()

@@ -58,7 +58,6 @@ namespace SimpleTube
         public string Failure;       // null, "youtube" (the test video did not load), "network", "cancelled", "error"
         // our own screen over the video: the video is drawn below it as in real playback (the same work for the card), the user sees only this
         public string Title = "", Stop = "", Accent = "2F12E0";       // Accent: the accent color as BGR for ASS
-        public int Count;
         Process mpv; StreamReader reader; StreamWriter writer; int request;
         volatile bool cancelled;
 
@@ -93,10 +92,9 @@ namespace SimpleTube
                 while (i >= 0 && i < ladder.Count && !cancelled)
                 {
                     var s = ladder[i];
+                    // for the percent: the steps at most still to come in this direction
+                    left = up == false ? i : ladder.Count - 1 - i;
                     bool ok = Try(s, h.AutoHwdec, i);
-#if TEST
-                    if (Done.Count == 1) Command("screenshot-to-file", Paths.InData("benchmark-screen.png"), "window");
-#endif
                     if (s.NotLoaded) { if (Best == null) Failure = "youtube"; break; }
                     // the card did not manage: perhaps the processor alone does (copying the frames back costs a lot on old cards)
                     if (!ok && !s.Network && !s.Missing && s.ByCard && !cancelled) { var p = s.Copy(); if (Try(p, "no", i)) { s = p; ok = true; } }
@@ -135,11 +133,18 @@ namespace SimpleTube
                 catch (TimeoutException) { if (k > 30 || mpv.HasExited) throw; }
                 catch (IOException) { if (k > 30 || mpv.HasExited) throw; Thread.Sleep(300); }
             }
+            // the icon of SimpleTube instead of the logo of mpv on the window and the taskbar
+            for (int k = 0; k < 20 && !MainWindow.GiveIcon(mpv); k++) Thread.Sleep(100);
             reader = new StreamReader(client, new UTF8Encoding(false)); writer = new StreamWriter(client, new UTF8Encoding(false)) { AutoFlush = true, NewLine = "\n" };
         }
 
         // With the video in use, then with the next ones while it does not load or lacks the resolution
         bool Try(Step s, string hwdec, int index)
+        {
+            try { return TryVideos(s, hwdec, index); }
+            finally { finished++; }
+        }
+        bool TryVideos(Step s, string hwdec, int index)
         {
             for (; ; video++)
             {
@@ -152,9 +157,9 @@ namespace SimpleTube
         }
         bool TryVideo(Step s, string hwdec, int index)
         {
-            s.Hwdec = hwdec; s.Video = Videos[video]; s.Speed = 1; Done.Add(s);
+            s.Hwdec = hwdec; s.Video = Videos[video]; s.Speed = 1; Done.Add(s); current = s;
             string k = s.Codec == "h264" ? "[vcodec^=avc1]" : s.Codec == "vp9" ? "[vcodec^=vp]" : "[vcodec^=av01]";
-            Overlay(s, index);
+            Progress(0);
             Command("set_property", "hwdec", hwdec);
             string h = "[height<=" + s.Resolution + "]", sdr = "[dynamic_range=SDR]";
             Command("set_property", "speed", "1");
@@ -166,6 +171,7 @@ namespace SimpleTube
             {
                 if (cancelled) return false;
                 if (sw.Elapsed.TotalSeconds > 60 || (sw.Elapsed.TotalSeconds > 5 && Get("idle-active") == "true")) { s.NotLoaded = true; return false; }
+                Progress(0.15 * Math.Min(1, sw.Elapsed.TotalSeconds / 10));
                 Thread.Sleep(300);
             }
             s.Height = (int)Number("height");
@@ -175,9 +181,21 @@ namespace SimpleTube
             if (vfps > 1) { s.Speed = Math.Min(3, s.Fps / vfps); Command("set_property", "speed", s.Speed.ToString("0.###", CultureInfo.InvariantCulture)); }
             // a stock of the video first
             sw.Restart();
-            while (Number("demuxer-cache-duration") < StockSeconds * s.Speed && Get("demuxer-cache-idle") != "true" && sw.Elapsed.TotalSeconds < 30 && !cancelled) Thread.Sleep(300);
+            for (double stock; (stock = Number("demuxer-cache-duration")) < StockSeconds * s.Speed && Get("demuxer-cache-idle") != "true" && sw.Elapsed.TotalSeconds < 30 && !cancelled; )
+            {
+                Progress(0.15 + 0.3 * Math.Max(stock / (StockSeconds * s.Speed), sw.Elapsed.TotalSeconds / 30));
+                Thread.Sleep(300);
+            }
             double d0 = Drops(), p0 = Number("playback-time"); var c0 = mpv.TotalProcessorTime; var m = Stopwatch.StartNew();
-            while (m.Elapsed.TotalSeconds < MeasureSeconds && !cancelled) { if (Get("paused-for-cache") == "true") s.Network = true; Thread.Sleep(500); }
+            while (m.Elapsed.TotalSeconds < MeasureSeconds && !cancelled)
+            {
+                if (Get("paused-for-cache") == "true") s.Network = true;
+                Progress(0.45 + 0.55 * m.Elapsed.TotalSeconds / MeasureSeconds);
+#if TEST
+                if (finished == 0 && !pictured && m.Elapsed.TotalSeconds > MeasureSeconds / 2) { pictured = true; Command("screenshot-to-file", Paths.InData("benchmark-screen.png"), "window"); }
+#endif
+                Thread.Sleep(500);
+            }
             if (cancelled) return false;
             double d1 = Drops(), played = Number("playback-time") - p0, fps = Number("container-fps"); var c1 = mpv.TotalProcessorTime;
             s.Decoder = (Get("hwdec-current") ?? "").Trim('"'); s.Height = (int)Number("height");
@@ -215,10 +233,21 @@ namespace SimpleTube
         }
         // In the middle of a dark screen: the logo, SimpleTube, the title, the step with a bar of the progress; how to stop at the bottom.
         // ASS of 720 lines, as wide as the screen's aspect; rounded like the program (the bar is a pill)
-        void Overlay(Step s, int index)
+        // The whole test in percent: the steps done and this one, of those that can still come; it never goes back and stays under 100 until the end
+        Step current; int finished, left, shown, width;
+#if TEST
+        bool pictured;
+#endif
+        void Progress(double step)
         {
-            double w = Number("osd-width"), h = Number("osd-height");
-            int W = w > 0 && h > 0 ? (int)(720 * w / h) : 1280, c = W / 2;
+            int p = (int)(100 * (finished + Math.Min(1, step)) / (finished + 1 + left));
+            shown = Math.Min(99, Math.Max(shown, p));
+            Overlay(current, shown);
+        }
+        void Overlay(Step s, int percent)
+        {
+            if (width == 0) { double w = Number("osd-width"), h = Number("osd-height"); width = w > 0 && h > 0 ? (int)(720 * w / h) : 1280; }
+            int W = width, c = W / 2;
             Func<string, string> clean = x => x.Replace("{", "(").Replace("}", ")").Replace("\n", "\\N");
             Func<double, double, double, double, double, string> pill = (x1, y1, x2, y2, rr) =>
             {
@@ -236,9 +265,10 @@ namespace SimpleTube
             a.Append("{\\an8\\pos(" + c + ",280)\\fs56\\b1\\bord0\\shad0\\1c&HF1F1F1&}SimpleTube\n");
             a.Append("{\\an8\\pos(" + c + ",352)\\fs34\\bord0\\shad0\\1c&HAAAAAA&}" + clean(Title) + "\n");
             a.Append("{\\an8\\pos(" + c + ",440)\\fs30\\b1\\bord0\\shad0\\1c&HF1F1F1&}" + s.Resolution + "p, " + s.Fps + " fps\n");
-            int bw = 420, x0 = c - bw / 2, done = Count > 0 ? (int)(bw * (index + 1.0) / Count) : 0;
+            int bw = 420, x0 = c - bw / 2, done = bw * percent / 100;
             a.Append(shape + "\\1c&H272727&}" + pill(x0, 496, x0 + bw, 508, 6) + "{\\p0}\n");
             if (done >= 12) a.Append(shape + "\\1c&H" + Accent + "&}" + pill(x0, 496, x0 + done, 508, 6) + "{\\p0}\n");
+            a.Append("{\\an8\\pos(" + c + ",524)\\fs26\\bord0\\shad0\\1c&HAAAAAA&}" + percent + " %\n");
             a.Append("{\\an2\\pos(" + c + ",680)\\fs24\\bord0\\shad0\\1c&H808080&}" + clean(Stop));
             Send("{\"name\":\"osd-overlay\",\"id\":1,\"format\":\"ass-events\",\"data\":" + Json(a.ToString()) + ",\"res_x\":" + W + ",\"res_y\":720}");
         }
@@ -258,8 +288,7 @@ namespace SimpleTube
             if (OnBattery() && !Ask(T("bench-battery"), T("bench-run"), T("not-now"))) { if (alone) Exit(); return; }
             if (OnBattery()) from += ", on battery";
             var b = benchmark = new Benchmark(); var h = Hardware.Current;
-            int count = Benchmark.Ladder(h).Count;
-            b.Title = T("bench-title"); b.Stop = T("bench-stop"); b.Count = count; b.Accent = Theme.AccentBgr;
+            b.Title = T("bench-title"); b.Stop = T("bench-stop"); b.Accent = Theme.AccentBgr;
             string cache = Path.Combine(Paths.Data, "cache"), input = Path.Combine(Paths.TempDir, "benchmark-input.conf");
             File.WriteAllText(input, "ESC quit\nq quit\nSPACE quit\nENTER quit\nMBTN_LEFT quit\nMBTN_RIGHT quit\n");
             int screen = PlaybackScreen();
@@ -337,7 +366,7 @@ namespace SimpleTube
             t.Start();
         }
 
-        // A test of another graphics card or driver no longer counts; the user is asked whether to test again
+        // A test of another graphics card no longer counts; the user is asked whether to test again
         void CheckTestedCard()
         {
             var v = Settings.Current; var h = Hardware.Current;
