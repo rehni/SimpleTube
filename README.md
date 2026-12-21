@@ -67,7 +67,7 @@ Click a picture and it plays. Click to pause, right-click to go back. That is al
 <td width="25%" valign="top">
 
 **🙂 Simple use**<br>
-Four places: New (with a search box at the top when you want it), Continue, Favorites, Watched. Nobody gets lost, nothing to learn.
+Four places: Recommended (with a search box at the top when you want it), Continue, Favorites, Watched. Nobody gets lost, nothing to learn.
 
 </td>
 <td width="25%" valign="top">
@@ -141,7 +141,7 @@ Big pictures, big buttons, big text, and you can make everything even bigger wit
 <td valign="top">
 
 **🧒 Simply made for little hands**<br>
-Children find their fairy tales in **New**, go back to an unfinished one in **Continue** and keep the best ones in **Favorites**. They do not end up in comments, Shorts or the endless "up next" rabbit hole.
+Children find their fairy tales in **Recommended**, go back to an unfinished one in **Continue** and keep the best ones in **Favorites**. They do not end up in comments, Shorts or the endless "up next" rabbit hole.
 
 </td>
 </tr>
@@ -204,8 +204,8 @@ English · Čeština · Slovenčina · Deutsch · Français · Español · Portu
     Videos in the chosen language come first, English ones too: older children know a bit of English or read subtitles.
   - **Senior**: everything, with topics older people like first: exercise and health, old songs and brass bands, history, nature and travel documentaries,
     cooking, gardening, trains, old films. Search is on, no parental lock is offered.
-- **Search**: a box at the top of New to write what to watch, with earlier searches to click again and suggestions from earlier searches of the same mode (never with blocked words). Always in Unrestricted and Senior; in Young and Kids only when a parent turns it on, and the results pass the same checks (in Kids only videos made for kids, other videos of the same channels, allowed channels and fairy tales).
-- **Learns what you like**: what is searched often and recently, and searches with similar words, bring more such videos into New. Each mode learns on its own.
+- **Search**: a box at the top of Recommended to write what to watch, with earlier searches to click again and suggestions from earlier searches of the same mode (never with blocked words). Always in Unrestricted and Senior; in Young and Kids only when a parent turns it on, and the results pass the same checks (in Kids only videos made for kids, other videos of the same channels, allowed channels and fairy tales).
+- **Learns what you like**: what is searched often and recently, and searches with similar words, bring more such videos into Recommended. Each mode learns on its own.
 - **Hide a video or a whole channel** with a right click on its picture. In **For parents** each hidden video or channel can be offered again.
 - **For parents**: what was watched, what was searched in each mode (a search can be deleted), hidden videos and channels, and blocked words: your own ones keep videos out of every mode, the built-in ones of Kids and Young can be turned off one by one.
 - **Allow a channel in Kids**: YouTube marks few toy and hobby videos (Lego) as made for kids. Right-click a video of the channel in another mode, and its videos for everyone come to Kids too, without horror or adult words. Taken back the same way in Kids.
