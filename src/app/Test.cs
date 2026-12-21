@@ -173,7 +173,7 @@ namespace SimpleTube
                     {
                         // a playback with a quarter of the frames dropped lowers the automatic values one step, a smooth one does not
                         var h = Hardware.Current; string start = h.Codec + " " + h.Resolution + "p " + h.Fps;
-                        Action<int> play = dropped => File.WriteAllText(PlaybackLog, "START\ttest1\nFRAMES\ttest1\t" + dropped + "\t" + (h.Fps > 30 ? "60.00" : "30.00") + "\t" + h.Resolution + "\nEND\ttest1\t100\t100\t500\t100\tquit\n");
+                        Action<int> play = dropped => File.WriteAllText(PlaybackLog, "START\ttest1\nFRAMES\ttest1\t" + dropped + "\t" + (h.Fps > 30 ? "60.00" : "30.00") + "\t" + h.Resolution + "\tdxva2-copy\nEND\ttest1\t100\t100\t500\t100\tquit\n");
                         play(30); ImportPlayback(); Check("smooth video changes nothing", Settings.Current.autoMaxResolution == 0 && Settings.Current.autoMaxFps == 0 && notice == "", start);
                         for (int i = 1; i <= 3; i++)
                         {
@@ -183,6 +183,10 @@ namespace SimpleTube
                         Check("stutter lowers", h.Resolution < 1440 || h.Fps == 30, "");
                         Element<RadioButton>("MenuSettings").IsChecked = true; Show("settingsPage"); ShowSettingsTab("Playback"); Win.UpdateLayout(); settingsPage.ScrollToEnd(); Screenshot("window-stutter");
                         Element<Button>("BtnRecommended").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                        string recommended = Element<TextBlock>("TxtRecommended").Text;
+                        Check("recommended names the decoding", recommended.Contains("Direct3D 11") || recommended.Contains("DXVA2") || recommended.Contains(T("cpu")), recommended);
+                        string log = File.ReadAllText(Paths.InData("playback.log"));
+                        Check("playback log names the decoder", log.Contains("decoder dxva2-copy"), log.Length > 300 ? log.Substring(log.Length - 300) : log);
                         Check("recommended removes the limits", Settings.Current.autoMaxResolution == 0 && Settings.Current.autoMaxFps == 0 && h.Codec + " " + h.Resolution + "p " + h.Fps == start, h.Codec + " " + h.Resolution + "p " + h.Fps);
                         history.Remove("test1"); Files.Write(Database.HistoryFile, history);
                         // the clicked video did not load (player.lua closes then): the user is told, a later one that failed says nothing

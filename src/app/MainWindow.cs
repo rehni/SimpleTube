@@ -626,15 +626,15 @@ namespace SimpleTube
 
         // why yt-dlp could not get a video (why_of in player.lua), each has the text "why-<reason>"
         static readonly string[] WhyNotLoaded = { "bot", "private", "age", "upcoming", "country", "removed", "network", "signin", "other" };
-        class Playback { public string Id, Reason; public int Position, Duration, Watched, Dropped, Height; public double Fps; }
+        class Playback { public string Id, Reason, Decoder; public int Position, Duration, Watched, Dropped, Height; public double Fps; }
         static string MpvLog { get { return Paths.InData("mpv.log"); } }
         // one line per video for reports (Feedback.cs): what was played and how it went
         void LogPlayback(Playback p)
         {
             WatchRecord z; history.TryGetValue(p.Id, out z);
-            Files.Log("playback.log", string.Format(CultureInfo.InvariantCulture, "{0} | {1} | {2}: watched {3} s, position {4} of {5} s, end {6}, dropped {7} frames ({8:P1}) at {9:0.##} fps {10}p",
+            Files.Log("playback.log", string.Format(CultureInfo.InvariantCulture, "{0} | {1} | {2}: watched {3} s, position {4} of {5} s, end {6}, dropped {7} frames ({8:P1}) at {9:0.##} fps {10}p, decoder {11}",
                 p.Id, z != null ? z.title : "", z != null ? z.channel : "", p.Watched, p.Position, p.Duration, p.Reason ?? "none (the player closed without an end)",
-                p.Dropped, p.Watched > 0 && p.Fps > 0 ? p.Dropped / (p.Watched * p.Fps) : 0, p.Fps, p.Height));
+                p.Dropped, p.Watched > 0 && p.Fps > 0 ? p.Dropped / (p.Watched * p.Fps) : 0, p.Fps, p.Height, p.Decoder == "no" ? "processor" : p.Decoder ?? "?"));
         }
         Playback worst;      // the video with the most dropped frames in the last playback
         static double DropShare(Playback p) { return p == null || p.Watched < 60 || p.Fps <= 0 ? 0 : p.Dropped / (p.Watched * p.Fps); }
@@ -682,6 +682,7 @@ namespace SimpleTube
                 else if (p != null && c[0] == "FRAMES" && c.Length > 4 && c[1] == p.Id)
                 {
                     int.TryParse(c[2], out p.Dropped); double.TryParse(c[3], NumberStyles.Float, CultureInfo.InvariantCulture, out p.Fps); int.TryParse(c[4], out p.Height);
+                    if (c.Length > 5) p.Decoder = c[5];
                 }
                 else if (c[0] == "SIGNIN" && c.Length > 2) Files.Log("playback.log", "Tried again with the YouTube sign-in (" + c[2] + "): " + c[1]);
                 else if (c[0] == "ERROR")
