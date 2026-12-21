@@ -162,6 +162,7 @@ namespace SimpleTube
                         history.Remove("test1"); Files.Write(Database.HistoryFile, history);
                     }
                     else if (co == "autostart") await Task.Delay(10000);       // TestAutostart ends it
+                    else if (co == "kidssearch") await TestKidsSearch();
                     else if (co == "interests")
                     {
                         // at first the earlier searches of the search box count
@@ -281,6 +282,31 @@ namespace SimpleTube
             Screenshot("window-search");
             Settings.Current.kids = 2; ApplyTexts(); Check("no search in Kids", !Element<RadioButton>("MenuSearch").IsVisible, "");
             Settings.Current.kids = 1; ApplyTexts(); ApplySize(); Element<RadioButton>("MenuOverview").IsChecked = true; Show("overview");
+        }
+
+        // The search page in the Kids mode: hidden until a parent turns it on, then only videos made for kids and full-length fairy tales
+        async Task TestKidsSearch()
+        {
+            Settings.Current.kids = 2; Settings.Current.kidsSearch = false; ApplyTexts(); ApplySize();
+            Check("no search in Kids while off", !Element<RadioButton>("MenuSearch").IsVisible, "");
+            Settings.Current.kidsSearch = true; ShowSearchMenu(); ApplySize(); Win.UpdateLayout();
+            Check("search in Kids when on", Element<RadioButton>("MenuSearch").IsVisible, "");
+            Element<RadioButton>("MenuSearch").IsChecked = true;
+            var queries = (Environment.GetEnvironmentVariable("SIMPLETUBE_QUERIES") ?? "pohádka;lego;dinosauři;hasičské auto;horor;vražda").Split(';');
+            int n = 0;
+            foreach (var q in queries)
+            {
+                findBox.Text = q; Find(q);
+                var sw = Stopwatch.StartNew();
+                await Task.Delay(300);
+                while (findStatus == T("find-searching") && sw.Elapsed.TotalSeconds < 120) await Task.Delay(100);
+                L("search '" + q + "': " + found.Count + " videos after " + (int)sw.Elapsed.TotalSeconds + " s, " + found.Count(v => v.audience == "kids") + " made for kids, "
+                    + found.Count(v => v.audience != "kids") + " fairy tales; " + findStatus);
+                foreach (var v in found) L("    " + (v.audience ?? "?") + " " + v.duration / 60 + " min | " + v.channel + " | " + v.title);
+                Check("search '" + q + "' only suitable", found.All(v => v.audience == "kids" || (v.audience == "general" && v.duration >= 45 * 60 && Picker.FairyTale(v.title))), "");
+                while ((adding || tiles.Take(10).Any(d => d.Image == null)) && sw.Elapsed.TotalSeconds < 150) await Task.Delay(100);
+                Screenshot("window-kidssearch-" + (++n));
+            }
         }
 
         async Task TestAll()

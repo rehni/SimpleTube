@@ -5,6 +5,7 @@
 #   tools\test-mode.ps1 -Mode stalestatus     an update status from before the start does not ask again
 #   tools\test-mode.ps1 -Mode settingslook    pictures of the settings, dark and light, every accent color (window-accent-*.png) and the tabs (window-tab-*.png)
 #   tools\test-mode.ps1 -Mode autostart -Settings '{"startup":"minimized"}'   started by Windows: maximized, minimized or tray as in the settings
+#   tools\test-mode.ps1 -Mode kidssearch -Settings '{"language":"cs","kids":2}'   the search box in Kids (queries in SIMPLETUBE_QUERIES, separated by ;)
 #   tools\test-mode.ps1 -Mode interests -Settings '{"kids":3}'   learning from searches (Interests.cs)
 #   tools\test-mode.ps1 -Mode restart         countdown, restart with the window and the launcher's "updating" window (window-restarting.png)
 # The tools are linked from the installed SimpleTube and the test build connects through curl.exe, so the firewall does not ask (CLAUDE.md).
