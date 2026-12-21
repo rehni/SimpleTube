@@ -1,5 +1,6 @@
 // What this computer can do. Nothing is guessed from the name of the graphics card: its driver itself tells which codecs
-// it can decode and up to which resolution (D3D11 Video). The "Automatic" settings are chosen from that.
+// it can decode and up to which resolution (D3D11 Video). Drivers older than Windows 8 (WDDM 1.1, e.g. the first Intel HD Graphics)
+// have no D3D11 Video; DXVA2 is asked then, which mpv uses for them (dxva2-copy). The "Automatic" settings are chosen from that.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -13,6 +14,7 @@ namespace SimpleTube
         public string Adapter = "";
         public readonly Dictionary<string, int> MaxResolution = new Dictionary<string, int>();      // codec -> highest resolution, missing = not supported
         public int ScreenHeight = 1080, Cores = Environment.ProcessorCount;
+        public bool OnlyDxva2;      // an old driver: frames are copied back from the card (dxva2-copy), which costs too much at 1080p
         // chosen values
         public string Codec = "h264";
         public int Resolution = 720, Fps = 30;
@@ -25,7 +27,9 @@ namespace SimpleTube
             var h = new Hardware();
             try { h.ScreenHeight = GetSystemMetrics(1); } catch { }
             try { var d = new DisplayDevice(); d.cb = Marshal.SizeOf(d); for (uint i = 0; EnumDisplayDevices(null, i, ref d, 0); i++) if ((d.StateFlags & 4) != 0) { h.Adapter = d.DeviceString.Trim(); break; } } catch { }
-            try { h.DetectDecoders(); } catch (Exception e) { Files.Error("graphics detection: " + e.Message); }
+            try { if (Environment.GetEnvironmentVariable("SIMPLETUBE_ONLY_DXVA2") == null) h.DetectDecoders(); } catch (Exception e) { Files.Error("graphics detection: " + e.Message); }
+            if (h.MaxResolution.Count == 0)
+                try { h.DetectDxva2(); } catch (Exception e) { Files.Error("graphics detection (DXVA2): " + e.Message); }
             h.Choose();
             Files.Log("hardware.log", h + "; screen " + h.ScreenHeight + ", cores " + h.Cores + " -> " + h.Codec + " " + h.Resolution + "p " + h.Fps + " fps");
             return h;
@@ -55,13 +59,14 @@ namespace SimpleTube
             if (r > 1080) k = new[] { "vp9", "av1" }.FirstOrDefault(x => Max(x) >= r);
             if (k == null) { r = Math.Min(r, 1080); k = new[] { "h264", "vp9", "av1" }.FirstOrDefault(x => Max(x) >= r) ?? MaxResolution.OrderByDescending(x => x.Value).First().Key; }
             Codec = k; Resolution = Math.Min(r, Max(k));
+            if (OnlyDxva2) Resolution = Math.Min(Resolution, 720);
             // cards without VP9 are older than about 2016, keep them at 30 frames
             Fps = Cores >= 4 && (Max("vp9") > 0 || Max("av1") > 0) ? 60 : 30;
         }
 
         public override string ToString()
         {
-            return Adapter + ": " + (MaxResolution.Count == 0 ? "–" : string.Join(", ", MaxResolution.Select(x => CodecName(x.Key) + " " + x.Value + "p")));
+            return Adapter + ": " + (MaxResolution.Count == 0 ? "–" : string.Join(", ", MaxResolution.Select(x => CodecName(x.Key) + " " + x.Value + "p"))) + (OnlyDxva2 && MaxResolution.Count > 0 ? " (DXVA2)" : "");
         }
         // Screens: Windows name -> resolution in real pixels ("1920×1080"), in the order of Windows
         public static List<KeyValuePair<string, string>> Screens()
@@ -153,6 +158,66 @@ namespace SimpleTube
                 finally { Marshal.Release(v); }
             }
             finally { Marshal.Release(d); }
+        }
+
+        // ---------------- DXVA2 (older drivers) ----------------
+        [DllImport("d3d9.dll")] static extern IntPtr Direct3DCreate9(uint sdk);
+        [DllImport("dxva2.dll")] static extern int DXVA2CreateVideoService(IntPtr device, ref Guid iid, out IntPtr service);
+        [DllImport("user32.dll")] static extern IntPtr GetDesktopWindow();
+        [StructLayout(LayoutKind.Sequential)]
+        struct PresentParameters
+        {
+            public uint BackBufferWidth, BackBufferHeight, BackBufferFormat, BackBufferCount, MultiSampleType, MultiSampleQuality, SwapEffect;
+            public IntPtr DeviceWindow;
+            public int Windowed, EnableAutoDepthStencil; public uint AutoDepthStencilFormat, Flags, RefreshRate, PresentationInterval;
+        }
+        [StructLayout(LayoutKind.Sequential)]
+        struct VideoDesc { public uint Width, Height, SampleFormat, Format, InNum, InDen, OutNum, OutDen, Protection, Reserved; }
+        [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int CreateDevice9Fn(IntPtr d3d, uint adapter, int type, IntPtr window, uint flags, ref PresentParameters p, out IntPtr device);
+        [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int GuidsFn(IntPtr s, out uint count, out IntPtr guids);
+        [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int Configs9Fn(IntPtr s, ref Guid g, ref VideoDesc desc, IntPtr reserved, out uint count, out IntPtr configs);
+
+        void DetectDxva2()
+        {
+            IntPtr d3d = Direct3DCreate9(32);
+            if (d3d == IntPtr.Zero) return;
+            try
+            {
+                var pp = new PresentParameters { BackBufferWidth = 16, BackBufferHeight = 16, SwapEffect = 1, DeviceWindow = GetDesktopWindow(), Windowed = 1 };
+                IntPtr dev;
+                Marshal.ThrowExceptionForHR(Method<CreateDevice9Fn>(d3d, 16)(d3d, 0, 1, pp.DeviceWindow, 0x20 | 0x4 | 0x2, ref pp, out dev));      // HAL, software vertices, multithreaded, keep the FPU
+                try
+                {
+                    var iid = new Guid("FC51A551-D5E7-11D9-AF55-00054E43FF02");      // IDirectXVideoDecoderService
+                    IntPtr v;
+                    Marshal.ThrowExceptionForHR(DXVA2CreateVideoService(dev, ref iid, out v));
+                    try
+                    {
+                        uint n; IntPtr list;
+                        Marshal.ThrowExceptionForHR(Method<GuidsFn>(v, 4)(v, out n, out list));
+                        var profiles = new List<Guid>();
+                        for (int i = 0; i < n; i++) profiles.Add((Guid)Marshal.PtrToStructure(list + i * 16, typeof(Guid)));
+                        Marshal.FreeCoTaskMem(list);
+                        OnlyDxva2 = true;
+                        var configs = Method<Configs9Fn>(v, 6);
+                        // H.264 only: these cards are older than VP9. The Intel ClearVideo profile of the first Intel HD Graphics is used by FFmpeg too.
+                        foreach (var g in new[] { "1b81be68-a0c7-11d3-b984-00c04f2e73c5", "1b81be69-a0c7-11d3-b984-00c04f2e73c5", "604f8e68-4951-4c54-88fe-abd25c15b3d6" }.Select(x => new Guid(x)))
+                        {
+                            if (!profiles.Contains(g)) continue;
+                            var guid = g;
+                            foreach (int r in Settings.Resolutions.Where(x => x <= 1080).Reverse())      // decoders of that time end at 1080p
+                            {
+                                var desc = new VideoDesc { Width = (uint)(r * 16 / 9 + 1) & ~1u, Height = (uint)r, Format = 0x3231564E, InNum = 30, InDen = 1, OutNum = 30, OutDen = 1 };      // NV12
+                                uint count; IntPtr c;
+                                if (configs(v, ref guid, ref desc, IntPtr.Zero, out count, out c) >= 0 && count > 0) { Marshal.FreeCoTaskMem(c); if (Max("h264") < r) MaxResolution["h264"] = r; break; }
+                            }
+                        }
+                    }
+                    finally { Marshal.Release(v); }
+                }
+                finally { Marshal.Release(dev); }
+            }
+            finally { Marshal.Release(d3d); }
         }
     }
 }
