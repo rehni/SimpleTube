@@ -239,6 +239,9 @@ namespace SimpleTube
                     else if (co == "benchmark")
                     {
                         // the real test of this computer with YouTube (SIMPLETUBE_MPV can put the player into a small window that does not take the keyboard)
+                        // the question on battery (this computer may run on mains), as a picture
+                        var bat = CreateDialog(T("bench-battery"), T("bench-run"), T("not-now")); bat.ShowActivated = false; bat.WindowStartupLocation = WindowStartupLocation.Manual; bat.Left = -4000; bat.Top = 0;
+                        bat.Show(); bat.UpdateLayout(); Screenshot(bat, (int)bat.ActualWidth, (int)bat.ActualHeight, "window-battery"); bat.Close();
                         var done = new TaskCompletionSource<string>(); Benchmark result = null;
                         benchmarkFinished = (b, text) => { result = b; done.TrySetResult(text); };
                         RunBenchmark(false, "test");
@@ -248,7 +251,7 @@ namespace SimpleTube
                         L("result: " + (done.Task.IsCompleted ? done.Task.Result.Replace("\n", " ") : "-"));
                         var v = Settings.Current; var h = Hardware.Current;
                         Check("test result saved", h.Tested && v.benchResolution > 0, v.benchResolution + "p " + v.benchFps + " fps " + v.benchCodec + " " + v.benchDecoding + "; " + h.Recommended + "; hwdec " + v.Hwdec());
-                        // another card or driver: the test no longer counts (the question is not asked in the test)
+                        // another card: the test no longer counts (the question is not asked in the test)
                         v.benchCard = "another"; Check("test of another card does not count", !h.Tested, h.Recommended);
                     }
                     else if (co == "interests")

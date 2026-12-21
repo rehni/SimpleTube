@@ -56,7 +56,9 @@ Slogan: "A lightweight player for YouTube. Not just for kids."
   Test without a video: test mode `stutter`.
 - Test of this computer (`Benchmark.cs`): the third button at the end of the installer (`--benchmark`, no window before, then Open or Close) and the button under the playback values in the settings.
   mpv plays one of `Benchmark.Videos` (the first; the next ones only when it does not load or lacks the resolution) through its IPC pipe, 12 s per step after a stock of 15 s,
-  from 480p at 30 fps up to the largest screen (`Hardware.LargestScreen`) and 60 fps there. It starts at the driver's estimate, goes up while smooth (< 3 % dropped), down while not, and tries the processor when the card fails.
+  from 480p at 30 fps up to the largest screen (`Hardware.LargestScreen`) and 60 fps there. It starts at the driver's estimate, goes up while smooth (< 3 % dropped and the player under 80 % of the processor), down while not, and tries the processor when the card fails.
+  The user sees only our own dark screen (logo, title, step, progress) drawn over the video, which is still drawn at full size below it, so the card does the work of real playback; the test mode saves it as `benchmark-screen.png`.
+  On battery it first asks to connect the charger (Windows slows the computer down); a test run on battery says so in reports.
   The speed makes each step decode exactly its frames per second (a 24 fps film at 1.25 for 30 fps). The result (`bench*` in `settings.json`) replaces the driver's estimate while the graphics card is the same;
   another card asks for a new test at the start. Reports say when and from where it ran. Test: test mode `benchmark` (with `SIMPLETUBE_MPV='--fs=no --geometry=640x360+20+20 --focus-on=never --ontop=no'` it stays small and leaves the keyboard alone; `SIMPLETUBE_ONLY_DXVA2=1` starts it low).
 - YouTube marks only a part of the videos as made for kids (about 28 % in a Czech sample). Detection is in `Audience` in `Settings.cs`; it reads an undocumented YouTube answer and can break. Then only words in titles decide.

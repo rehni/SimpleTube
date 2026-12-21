@@ -34,13 +34,14 @@ namespace SimpleTube
             "_cMxraX_5RE",      // Sprite Fright (Blender Studio, 2021), 24 fps, wide: H.264 1920×804
         };
         int video;          // the one in use
-        const double MeasureSeconds = 12, StockSeconds = 15, MaxDropped = 0.03;
+        const double MeasureSeconds = 12, StockSeconds = 15, MaxDropped = 0.03,
+            MaxCpu = 0.8;      // the player may use at most 80 % of the processor: the rest is for Windows, an antivirus, the program
 
         public class Step
         {
             public int Resolution, Fps, Height;
             public string Codec, Video, Hwdec, Decoder = "";
-            public bool Passed, Network, NotLoaded, Missing;     // Missing: the video does not offer this resolution
+            public bool Passed, Network, NotLoaded, Missing, Busy;     // Missing: the video does not offer this resolution
             public double Speed = 1;
             public double Dropped, Cpu;
             public Step Copy() { return new Step { Resolution = Resolution, Fps = Fps, Codec = Codec, Video = Video }; }
@@ -49,13 +50,15 @@ namespace SimpleTube
             {
                 return string.Format(CultureInfo.InvariantCulture, "{0}p {1} fps {2} ({3} at speed {11:0.##}), hwdec {4} -> {5}: {6}, dropped {7:P1}, processor {8:P0}, height {9}{10}",
                     Resolution, Fps, Hardware.CodecName(Codec), Video, Hwdec, Decoder == "" ? "?" : Decoder, Passed ? "smooth" : "not smooth", Dropped, Cpu, Height,
-                    NotLoaded ? ", not loaded" : Missing ? ", the video has no such resolution" : Network ? ", the connection was too slow" : "", Speed);
+                    NotLoaded ? ", not loaded" : Missing ? ", the video has no such resolution" : Busy ? ", the processor was too busy" : Network ? ", the connection was too slow" : "", Speed);
             }
         }
         public readonly List<Step> Done = new List<Step>();
         public Step Best;
         public string Failure;       // null, "youtube" (the test video did not load), "network", "cancelled", "error"
-        public Func<Step, int, string> Text;         // the text over the video for a step
+        // our own screen over the video: the video is drawn below it as in real playback (the same work for the card), the user sees only this
+        public string Title = "", Stop = "", Accent = "2F12E0";       // Accent: the accent color as BGR for ASS
+        public int Count;
         Process mpv; StreamReader reader; StreamWriter writer; int request;
         volatile bool cancelled;
 
@@ -91,6 +94,9 @@ namespace SimpleTube
                 {
                     var s = ladder[i];
                     bool ok = Try(s, h.AutoHwdec, i);
+#if TEST
+                    if (Done.Count == 1) Command("screenshot-to-file", Paths.InData("benchmark-screen.png"), "window");
+#endif
                     if (s.NotLoaded) { if (Best == null) Failure = "youtube"; break; }
                     // the card did not manage: perhaps the processor alone does (copying the frames back costs a lot on old cards)
                     if (!ok && !s.Network && !s.Missing && s.ByCard && !cancelled) { var p = s.Copy(); if (Try(p, "no", i)) { s = p; ok = true; } }
@@ -148,7 +154,7 @@ namespace SimpleTube
         {
             s.Hwdec = hwdec; s.Video = Videos[video]; s.Speed = 1; Done.Add(s);
             string k = s.Codec == "h264" ? "[vcodec^=avc1]" : s.Codec == "vp9" ? "[vcodec^=vp]" : "[vcodec^=av01]";
-            Overlay(Text == null ? "" : Text(s, index));
+            Overlay(s, index);
             Command("set_property", "hwdec", hwdec);
             string h = "[height<=" + s.Resolution + "]", sdr = "[dynamic_range=SDR]";
             Command("set_property", "speed", "1");
@@ -178,7 +184,8 @@ namespace SimpleTube
             s.Dropped = played > 0 && fps > 0 ? Math.Min(1, (d1 - d0) / (played * fps)) : 1;
             s.Cpu = (c1 - c0).TotalSeconds / (m.Elapsed.TotalSeconds * Environment.ProcessorCount);
             if (played < 0.8 * MeasureSeconds * s.Speed && s.Dropped < MaxDropped) s.Network = true;
-            s.Passed = !s.Network && s.Dropped < MaxDropped && s.Height >= 0.7 * s.Resolution;
+            s.Busy = s.Cpu >= MaxCpu;
+            s.Passed = !s.Network && !s.Busy && s.Dropped < MaxDropped && s.Height >= 0.7 * s.Resolution;
             return s.Passed;
         }
         double Drops() { return Number("frame-drop-count") + Number("decoder-frame-drop-count"); }
@@ -206,11 +213,34 @@ namespace SimpleTube
             double v; string s = Get(property);
             return s != null && double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out v) ? v : 0;
         }
-        void Overlay(string text)
+        // In the middle of a dark screen: the logo, SimpleTube, the title, the step with a bar of the progress; how to stop at the bottom.
+        // ASS of 720 lines, as wide as the screen's aspect; rounded like the program (the bar is a pill)
+        void Overlay(Step s, int index)
         {
-            text = text.Replace("{", "(").Replace("}", ")").Replace("\n", "\\N");
-            string ass = "{\\an2\\pos(640,680)\\fs26\\bord3\\shad0\\3c&H000000&\\1c&HFFFFFF&\\b1}" + text;
-            Send("{\"name\":\"osd-overlay\",\"id\":1,\"format\":\"ass-events\",\"data\":" + Json(ass) + ",\"res_x\":1280,\"res_y\":720}");
+            double w = Number("osd-width"), h = Number("osd-height");
+            int W = w > 0 && h > 0 ? (int)(720 * w / h) : 1280, c = W / 2;
+            Func<string, string> clean = x => x.Replace("{", "(").Replace("}", ")").Replace("\n", "\\N");
+            Func<double, double, double, double, double, string> pill = (x1, y1, x2, y2, rr) =>
+            {
+                double k = 0.4477 * rr; Func<double, string> f = v => ((int)Math.Round(v)).ToString(CultureInfo.InvariantCulture);
+                return "m " + f(x1 + rr) + " " + f(y1) + " l " + f(x2 - rr) + " " + f(y1) + " b " + f(x2 - k) + " " + f(y1) + " " + f(x2) + " " + f(y1 + k) + " " + f(x2) + " " + f(y1 + rr) +
+                    " l " + f(x2) + " " + f(y2 - rr) + " b " + f(x2) + " " + f(y2 - k) + " " + f(x2 - k) + " " + f(y2) + " " + f(x2 - rr) + " " + f(y2) +
+                    " l " + f(x1 + rr) + " " + f(y2) + " b " + f(x1 + k) + " " + f(y2) + " " + f(x1) + " " + f(y2 - k) + " " + f(x1) + " " + f(y2 - rr) +
+                    " l " + f(x1) + " " + f(y1 + rr) + " b " + f(x1) + " " + f(y1 + k) + " " + f(x1 + k) + " " + f(y1) + " " + f(x1 + rr) + " " + f(y1);
+            };
+            const string shape = "{\\an7\\pos(0,0)\\bord0\\shad0\\p1";
+            var a = new StringBuilder();
+            a.Append(shape + "\\1c&H0F0F0F&}m 0 0 l " + W + " 0 l " + W + " 720 l 0 720{\\p0}\n");
+            a.Append(shape + "\\1c&H2F12E0&}" + pill(c - 44, 170, c + 44, 258, 44) + "{\\p0}\n");
+            a.Append(shape + "\\1c&HFFFFFF&}m " + (c - 13) + " 192 l " + (c + 22) + " 214 l " + (c - 13) + " 236{\\p0}\n");
+            a.Append("{\\an8\\pos(" + c + ",280)\\fs56\\b1\\bord0\\shad0\\1c&HF1F1F1&}SimpleTube\n");
+            a.Append("{\\an8\\pos(" + c + ",352)\\fs34\\bord0\\shad0\\1c&HAAAAAA&}" + clean(Title) + "\n");
+            a.Append("{\\an8\\pos(" + c + ",440)\\fs30\\b1\\bord0\\shad0\\1c&HF1F1F1&}" + s.Resolution + "p, " + s.Fps + " fps\n");
+            int bw = 420, x0 = c - bw / 2, done = Count > 0 ? (int)(bw * (index + 1.0) / Count) : 0;
+            a.Append(shape + "\\1c&H272727&}" + pill(x0, 496, x0 + bw, 508, 6) + "{\\p0}\n");
+            if (done >= 12) a.Append(shape + "\\1c&H" + Accent + "&}" + pill(x0, 496, x0 + done, 508, 6) + "{\\p0}\n");
+            a.Append("{\\an2\\pos(" + c + ",680)\\fs24\\bord0\\shad0\\1c&H808080&}" + clean(Stop));
+            Send("{\"name\":\"osd-overlay\",\"id\":1,\"format\":\"ass-events\",\"data\":" + Json(a.ToString()) + ",\"res_x\":" + W + ",\"res_y\":720}");
         }
     }
 
@@ -224,14 +254,17 @@ namespace SimpleTube
         void RunBenchmark(bool alone, string from)
         {
             if (mpv != null || benchmark != null) return;
+            // on battery Windows slows the computer down, the result would be lower than it can do
+            if (OnBattery() && !Ask(T("bench-battery"), T("bench-run"), T("not-now"))) { if (alone) Exit(); return; }
+            if (OnBattery()) from += ", on battery";
             var b = benchmark = new Benchmark(); var h = Hardware.Current;
             int count = Benchmark.Ladder(h).Count;
-            b.Text = (s, i) => Language.T("bench-step", s.Resolution + "p, " + s.Fps + " fps") + "  (" + (i + 1) + " / " + count + ")\n" + T("bench-stop");
+            b.Title = T("bench-title"); b.Stop = T("bench-stop"); b.Count = count; b.Accent = Theme.AccentBgr;
             string cache = Path.Combine(Paths.Data, "cache"), input = Path.Combine(Paths.TempDir, "benchmark-input.conf");
             File.WriteAllText(input, "ESC quit\nq quit\nSPACE quit\nENTER quit\nMBTN_LEFT quit\nMBTN_RIGHT quit\n");
             int screen = PlaybackScreen();
             var a = new List<string> {
-                "--no-config", "--profile=fast", "--vo=gpu", "--framedrop=vo", "--idle=yes", "--force-window=immediate", "--fs", "--ontop",
+                "--no-config", "--profile=fast", Quote("--osd-font=Segoe UI"), "--vo=gpu", "--framedrop=vo", "--idle=yes", "--force-window=immediate", "--fs", "--ontop",
                 "--mute=yes", "--aid=no", "--sid=no", "--keep-open=yes", "--cache=yes", "--demuxer-max-bytes=150MiB", "--demuxer-readahead-secs=40",
                 Quote("--title=SimpleTube"), "--screen=" + screen, "--fs-screen=" + screen,
                 "--osc=no", "--osd-bar=no", "--osd-playing-msg=", "--input-default-bindings=no", Quote("--input-conf=" + input),
@@ -288,6 +321,12 @@ namespace SimpleTube
 #endif
             if (!alone) { Ask(text, "OK", null); return; }
             if (Ask(text, T("open"), T("close"))) ShowWindow(); else Exit();
+        }
+
+        static bool OnBattery()
+        {
+            try { return System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus == System.Windows.Forms.PowerLineStatus.Offline; }
+            catch { return false; }
         }
 
         // started by the installer: the launcher learns at once that the program works, the window comes only after the test
