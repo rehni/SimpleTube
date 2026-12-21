@@ -116,6 +116,10 @@ Slogan: "A lightweight player for YouTube. Not just for kids."
 - The icon (`src\app.ico`, `docs\icon.png` in README) is the red circle from the header of the window, drawn by `tools\make-icon.ps1`. Run it again after changing the color or the shape.
 - Licenses: `LICENSE` (GPL-3.0) is added to the application by the build; mpv, yt-dlp and deno need their LICENSE file next to the exe in `programs\`.
 - The programs are not signed, so Windows warns about an unknown publisher.
+  Microsoft Defender's cloud blocked a new installer as `Trojan:Win32/Wacatac.B!ml` (machine learning, a false positive for small unsigned downloaders; the local scan finds nothing).
+  So change `src\setup\Setup.cs` and its texts only when needed and together (each change is a new unknown file), raise its own `AssemblyVersion` then,
+  and after a release with a new installer (publish-release prints `SimpleTube-setup.exe: new`) ask the owner to submit that file at https://www.microsoft.com/en-us/wdsi/filesubmission
+  (Software developer, Microsoft Defender Antivirus, "Incorrectly detected", the detection name). The programs carry company and copyright (`AssemblyCompany`, `AssemblyCopyright`).
 - **Only when the owner says to release** (not after every change of the look, things change several times before a release): take new pictures for README (`tools\readme-shots.ps1`, about 4 minutes, English, a fresh catalog, no own history;
   the player separately: `tools\render-player.ps1 -Out docs\screenshots\player.jpg -Volume 70 -Keys DOWN -Length 492 -Position 131 -Title "<video title>" -Background <1280x720 frame>`),
   check them, update README.md, and the description and topics of the repository on GitHub (`gh repo edit rehni/SimpleTube --description ... --add-topic ...`).
