@@ -36,7 +36,7 @@ try {
     $updateAssets = @(& $gh release view updates -R $Repo --json assets --jq '.assets[].name')
     foreach ($c in $update.components) { Check "update file $($c.name)" ($updateAssets -contains $c.url) $c.url }
     # what the installer window offers (src\setup\choices.json with texts)
-    $choices = try { (Invoke-WebRequest "$base/setup-choices.json" -UseBasicParsing).Content | ConvertFrom-Json } catch { $null }
-    Check 'setup-choices.json of the installer' ($choices -and @($choices.choices).Count -gt 0) "$(@($choices.choices).Count) choices"
+    $choices = try { Invoke-WebRequest "$base/setup-choices.json" -OutFile "$work\setup-choices.json" -UseBasicParsing; Get-Content "$work\setup-choices.json" -Raw -Encoding UTF8 | ConvertFrom-Json } catch { $null }
+    Check 'setup-choices.json of the installer' ($choices -and @($choices.choices | Where-Object { $_ }).Count -gt 1) "$(@($choices.choices).Count) choices"
 } finally { Remove-Item $work -Recurse -Force }
 exit $errors
