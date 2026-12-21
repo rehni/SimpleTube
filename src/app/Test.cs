@@ -193,6 +193,19 @@ namespace SimpleTube
                         Check("private video does not offer the sign-in", askSignIn == null, askSignIn ?? "null");
                         notice = ""; play(30); File.AppendAllText(PlaybackLog, "ERROR\thttps://www.youtube.com/watch?v=test2\n"); ImportPlayback();
                         Check("later video not loaded is not told", notice == "", notice);
+                        // the queue for the screen of the next video: titles and pictures in the size the file says (large, small dimmed)
+                        var some = Videos("new").Take(4).ToList();
+                        string jpgTest = Path.Combine(Paths.Thumbnails, some[0].id + ".jpg");
+                        if (!File.Exists(jpgTest))
+                        {
+                            var bmp = BitmapSource.Create(320, 180, 96, 96, PixelFormats.Bgr32, null, Enumerable.Repeat((byte)128, 320 * 180 * 4).ToArray(), 320 * 4);
+                            var enc = new JpegBitmapEncoder(); enc.Frames.Add(BitmapFrame.Create(bmp)); using (var f = File.Create(jpgTest)) enc.Save(f);
+                        }
+                        var rows = File.ReadAllLines(QueueForPlayer(some)).Select(x => x.Split('\t')).ToList();
+                        bool sizes = rows.All(r => r.Length == 6 && (r[3] == "" || (new FileInfo(r[3]).Length == 4L * int.Parse(r[4]) * int.Parse(r[5])
+                            && new FileInfo(r[3].Replace(".bgra", "-small.bgra")).Length == 4L * (int.Parse(r[4]) / 2) * (int.Parse(r[5]) / 2))));
+                        Check("queue for the player", rows.Count == some.Count && rows[0][1] == some[0].title.Trim() && sizes,
+                            rows.Count(r => r.Length > 3 && r[3] != "") + " of " + rows.Count + " with pictures, " + (rows.Count > 0 && rows[0].Length > 5 ? rows[0][4] + "x" + rows[0][5] : ""));
                         history.Remove("test1"); Files.Write(Database.HistoryFile, history);
                     }
                     else if (co == "autostart") await Task.Delay(10000);       // TestAutostart ends it

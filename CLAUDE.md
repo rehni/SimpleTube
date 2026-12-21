@@ -45,6 +45,7 @@ Slogan: "A lightweight player for YouTube. Not just for kids."
 - The controls of the player (`files\player.lua`) can be seen without a window: `tools\render-player.ps1 -Out picture.jpg [-Volume 0] [-Keys 'DOWN']`.
   Use it after changing their look; mpv windows started for tests take the keyboard from the owner.
   The screen shown when the clicked video does not load (the reason from yt-dlp's error, `why_of` in `player.lua`): `-Failed bot -Language cs`.
+  The screen while the next video of the queue loads: `-Next 'title|channel;title|channel;title|channel' -Language cs` (its pictures, `overlay-add` from `QueueForPlayer` in `MainWindow.cs`, are gray rectangles there).
   Several states in one picture: `tools\side-by-side.ps1 -Out compare.png -Crop x,y,w,h -Zoom 3 a.jpg b.jpg …`.
 - The slow test computer has a Pentium 987 (2 cores) and Intel HD graphics: hardware decoding of H.264 only, up to 1080p, no usable OpenGL. 720p and 30 fps is chosen there.
 - Automatic playback values come from the driver of the graphics card (`Hardware.cs`). When more than 10 % of frames of a video watched for a minute are dropped

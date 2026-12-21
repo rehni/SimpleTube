@@ -14,16 +14,35 @@ if fake.duration > 0 then
     local property = mp.get_property      -- the position counts only for a YouTube address
     mp.get_property = function(name, def) if name == 'path' then return 'https://www.youtube.com/watch?v=render' end return property(name, def) end
 end
+-- -Next: the pictures of overlay-add are drawn as gray rectangles; the second file of the playlist is the next video of the queue
+local pictures, frozen, freeze = {}, false, false
+if mp.get_opt('render-next') then
+    local commandv, property, started = mp.commandv, mp.get_property, 0
+    mp.commandv = function(c, ...)
+        local a = { ... }
+        if c == 'overlay-add' then pictures[tonumber(a[1]) + 1] = { tonumber(a[2]), tonumber(a[3]), tonumber(a[7]), tonumber(a[8]) } return end
+        if c == 'overlay-remove' then pictures[tonumber(a[1]) + 1] = nil return end
+        return commandv(c, ...)
+    end
+    mp.register_event('start-file', function() started = started + 1; if started == 2 then freeze = true; mp.add_timeout(0.5, function() mp.command('quit') end) end end)
+    mp.get_property = function(name, def) if name == 'path' then return 'https://www.youtube.com/watch?v=' .. (started < 2 and 'first' or 'next') end return property(name, def) end
+end
 local create = mp.create_osd_overlay
 mp.create_osd_overlay = function(f)
     local o = create(f)
     o.update = function(self)
+        if frozen then return end
         local h = io.open(out, 'w')
         h:write('[Script Info]\nScriptType: v4.00+\nPlayResX: 1366\nPlayResY: 768\n\n[V4+ Styles]\n',
             'Format: Name, Fontname, Fontsize, PrimaryColour, Alignment\nStyle: Default,Arial,20,&H00FFFFFF,7\n\n[Events]\n',
             'Format: Layer, Start, End, Style, Text\n')
         for line in (self.data or ''):gmatch('[^\n]+') do h:write('Dialogue: 0,0:00:00.00,9:00:00.00,Default,', line, '\n') end
+        for _, p in pairs(pictures) do
+            h:write(string.format('Dialogue: 1,0:00:00.00,9:00:00.00,Default,{\\an7\\pos(0,0)\\bord0\\shad0\\1c&H8A7A6A&\\p1}m %d %d l %d %d %d %d %d %d{\\p0}\n',
+                p[1], p[2], p[1] + p[3], p[2], p[1] + p[3], p[2] + p[4], p[1], p[2] + p[4]))
+        end
         h:close()
+        if freeze then frozen = true end      -- the first drawing of the next video is the screen wanted
     end
     return o
 end
@@ -32,6 +51,7 @@ if mp.get_opt('render-failed') then
     mp.register_event('end-file', function() mp.add_timeout(0.5, function() mp.command('quit') end) end)
 end
 mp.register_event('playback-restart', function()
+    if mp.get_opt('render-next') then return end
     mp.add_timeout(0.3, function()
         for k in keys:gmatch('%S+') do mp.commandv('keypress', k) end
         mp.add_timeout(0.3, function() mp.command('quit') end)

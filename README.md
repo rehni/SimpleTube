@@ -208,6 +208,7 @@ English · Čeština · Slovenčina · Deutsch · Français · Español · Portu
 - **Learns what you like**: what is searched often and recently, and searches with similar words, bring more such videos into New. Each mode learns on its own.
 - **Hide a video or a whole channel** with a right click on its picture. Hidden videos can be offered again from **For parents**.
 - **Allow a channel in Kids**: YouTube marks few toy and hobby videos (Lego) as made for kids. Right-click a video of the channel in another mode, and its videos for everyone come to Kids too, without horror or adult words. Taken back the same way in Kids.
+- **What comes next**: while the next video loads, the player shows its picture and title large, the videos after it smaller next to it, and a button to stop instead.
 - **When a video cannot be played**, the player says why (the video is private or gone, no internet) instead of playing another one.
   When YouTube wants a signed-in user (to confirm you are not a robot, or a video for adults), the window explains it and offers to sign in.
 - **YouTube account**, optional, in the menu on the left: sign in once in a small window of Google (the password is typed only there), see who is signed in, sign out from the computer.

@@ -3,6 +3,9 @@
 -- Options (script-opts): player-opening, player-closing = texts while loading and closing, player-noads = note under the loading text, player-log = where to write, player-start = "id:seconds;id:seconds" (where to continue),
 --   player-accent = the accent color of the application as BBGGRR (red when missing),
 --   player-cannot-play, player-back, player-why-<reason> = texts when the clicked video does not load (reasons in why_of),
+--   player-queue = a file with a line "id<tab>title<tab>channel<tab>picture<tab>width<tab>height" for each video of the queue
+--     (a raw BGRA picture in pixels of the screen, a smaller dimmed one in the same name with -small), player-next, player-stop, player-then = texts while the next video loads
+--     (its title large, the videos after it smaller, and a button to stop instead: the user knows what comes and can end it),
 --   player-signin = a file with the YouTube sign-in (cookies) for a video YouTube gives only to a signed-in user (robot check),
 --   player-signin-age=yes also for adults (the window offers the sign-in for them)
 -- Written lines (separated by tabs):
@@ -22,6 +25,20 @@ local accent = (mp.get_opt('player-accent') or ''):match('^%x%x%x%x%x%x$') or '2
 local text_noads = mp.get_opt('player-noads') or ''      -- loading takes a while, the user should know why
 local text_cannot, text_back = mp.get_opt('player-cannot-play') or '', mp.get_opt('player-back') or ''
 local failed_reason = ''           -- shown in state 'failed'
+local text_next, text_stop, text_then = mp.get_opt('player-next') or '', mp.get_opt('player-stop') or '', mp.get_opt('player-then') or ''
+local titles, order = {}, {}       -- id = { title, channel } of the videos of the queue; their ids in the order of the queue
+do
+    local f = mp.get_opt('player-queue') and io.open(mp.get_opt('player-queue'), 'r')
+    if f then
+        for line in f:lines() do
+            local id, t, c, pic, pw, ph = line:match('^([%w_-]+)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t(%d+)\t(%d+)')
+            if id then titles[id] = { t, c, pic ~= '' and pic or nil, tonumber(pw), tonumber(ph) }; order[#order + 1] = id end
+        end
+        f:close()
+    end
+end
+local loading_id                   -- the id of the video that is loading
+local stop_button                  -- where the button to stop is while the next video loads
 local start_at = {}
 for id, s in (mp.get_opt('player-start') or ''):gmatch('([%w_-]+):(%d+)') do start_at[id] = tonumber(s) end
 
@@ -78,6 +95,20 @@ local function text(x, y, an, size, t, extra)
     t = t:gsub('\\', '/'):gsub('{', '('):gsub('}', ')'):gsub('\n', ' ')
     return string.format('{\\an%d\\pos(%.0f,%.0f)\\q2\\bord0\\shad0\\b1\\fs%.0f\\1c&HFFFFFF&%s}%s', an, x, y, size, extra or '', t)
 end
+-- characters, not bytes
+local function length(t) return select(2, t:gsub('[^\128-\191]', '')) end
+-- a long title in at most two lines of about n characters (libass does not wrap positioned text)
+local function wrap(t, n)
+    local lines, line = {}, ''
+    for word in t:gmatch('%S+') do
+        if line ~= '' and length(line) + 1 + length(word) > n then
+            if #lines == 1 then line = line .. ' …'; break end
+            lines[#lines + 1] = line; line = word
+        else line = line == '' and word or line .. ' ' .. word end
+    end
+    lines[#lines + 1] = line
+    return lines
+end
 local function layout()
     local w, h = mp.get_osd_size()
     if not w or w < 10 then return nil end
@@ -87,11 +118,21 @@ local function layout()
         hl = w - 90 * s, hlx = w - 45 * s, hl_top = h - 290 * s, hl_bottom = h - 110 * s, hl_panel = h - 315 * s }
 end
 
+-- pictures over the drawing (mpv overlay-add, ids 0 to 3), removed when another screen is drawn
+local pictures_shown = 0
+local function show_pictures(list)
+    for i, p in ipairs(list) do
+        mp.commandv('overlay-add', tostring(i - 1), string.format('%d', p[1]), string.format('%d', p[2]), p[3], '0', 'bgra', tostring(p[4]), tostring(p[5]), tostring(p[4] * 4))
+    end
+    for i = #list, pictures_shown - 1 do mp.commandv('overlay-remove', tostring(i)) end
+    pictures_shown = #list
+end
 local function draw()
     local w, h, s, bar = layout()
     if not w then return end
     ov.res_x, ov.res_y = w, h
     local e = {}
+    if not (state == 'loading' and loaded_any and text_next ~= '' and titles[loading_id or '']) and pictures_shown > 0 then show_pictures({}) end
     if state == 'failed' then
         e[1] = rect(0, 0, w, h, '000000', '00')
         e[2] = text(w / 2, h / 2 - 60 * s, 5, 44 * s, text_cannot)
@@ -99,6 +140,43 @@ local function draw()
         local why, y = (mp.get_opt('player-why-' .. failed_reason) or ''):gsub('([%.!?。])%s+', '%1\n'), h / 2 + 10 * s
         for line in why:gmatch('[^\n]+') do e[#e + 1] = text(w / 2, y, 8, 30 * s, line, '\\b0\\1c&HDDDDDD&'); y = y + 44 * s end
         e[#e + 1] = text(w / 2, h - 80 * s, 5, 24 * s, text_back, '\\b0\\1c&H999999&')
+    elseif state == 'loading' and loaded_any and text_next ~= '' and titles[loading_id or ''] then
+        -- the next video of the queue loads: its picture large with the accent color around, the videos after it in a row next to it,
+        -- smaller and dimmed, and a button to stop instead
+        local t = titles[loading_id]
+        e[1] = rect(0, 0, w, h, '000000', '00')
+        local after = {}
+        for i, id in ipairs(order) do if id == loading_id then for j = i + 1, math.min(#order, i + 3) do after[#after + 1] = titles[order[j]] end break end end
+        local bw, bh = t[4] or math.floor(480 * s), t[5] or math.floor(270 * s)
+        local sw, sh = math.floor(bw / 2), math.floor(bh / 2)
+        local gap, small_gap = math.floor(48 * s), math.floor(20 * s)
+        local total = bw + (#after > 0 and gap + #after * sw + (#after - 1) * small_gap or 0)
+        local x0, y0 = math.floor((w - total) / 2), math.floor(h / 2 - bh / 2 - 90 * s)
+        local pictures = {}
+        -- the next one
+        e[#e + 1] = text(x0, y0 - 22 * s, 1, 28 * s, text_next, '\\1c&H' .. accent .. '&')
+        e[#e + 1] = rect(x0 - 5 * s, y0 - 5 * s, x0 + bw + 5 * s, y0 + bh + 5 * s, accent, '00')
+        e[#e + 1] = rect(x0, y0, x0 + bw, y0 + bh, '333333', '00')
+        if t[3] then pictures[#pictures + 1] = { x0, y0, t[3], bw, bh } end
+        local y = y0 + bh + 22 * s
+        for _, line in ipairs(wrap(t[1], math.floor(bw / (28 * s * 0.55)))) do e[#e + 1] = text(x0, y, 7, 28 * s, line); y = y + 36 * s end
+        if t[2] ~= '' then e[#e + 1] = text(x0, y + 4 * s, 7, 22 * s, wrap(t[2], math.floor(bw / (22 * s * 0.55)))[1], '\\b0\\1c&HCCCCCC&') end
+        -- the ones after it
+        for i, v in ipairs(after) do
+            local x = x0 + bw + gap + (i - 1) * (sw + small_gap)
+            if i == 1 and text_then ~= '' then e[#e + 1] = text(x, y0 - 22 * s, 1, 24 * s, text_then, '\\b0\\1c&H888888&') end
+            e[#e + 1] = rect(x, y0, x + sw, y0 + sh, '222222', '00')
+            if v[3] then pictures[#pictures + 1] = { x, y0, (v[3]:gsub('%.bgra$', '-small.bgra')), sw, sh } end
+            local yy = y0 + sh + 14 * s
+            for _, line in ipairs(wrap(v[1], math.floor(sw / (19 * s * 0.55)))) do e[#e + 1] = text(x, yy, 7, 19 * s, line, '\\b0\\1c&H999999&'); yy = yy + 25 * s end
+        end
+        show_pictures(pictures)
+        local bx = math.max(220 * s, length(text_stop) * 30 * s * 0.6 + 80 * s)
+        local by = math.max(y + 90 * s, y0 + sh + 120 * s)
+        stop_button = { w / 2 - bx / 2, by - 36 * s, w / 2 + bx / 2, by + 36 * s }
+        e[#e + 1] = rect(stop_button[1], stop_button[2], stop_button[3], stop_button[4], accent, '00')
+        e[#e + 1] = text(w / 2, by, 5, 32 * s, text_stop)
+        if text_noads ~= '' then e[#e + 1] = text(w / 2, h - 40 * s, 5, 22 * s, text_noads, '\\b0\\1c&H777777&') end
     elseif state ~= 'playing' then
         e[1] = rect(0, 0, w, h, '000000', '00')
         e[2] = text(w / 2, h / 2, 5, 48 * s, state == 'quit' and text_closing or text_opening)
@@ -183,14 +261,16 @@ local function follow_mouse(no_save)
     if w then set_volume((bar.hl_bottom - y) / (bar.hl_bottom - bar.hl_top) * 100, no_save) end
     show()
 end
+local quit
 local function click(ev)
     if ev.event == 'up' then
         if dragging then dragging = false; follow_mouse() end
         return
     elseif ev.event ~= 'down' and ev.event ~= 'press' then return end
     if state == 'failed' then quit() return end
-    if state ~= 'playing' then return end
     local x, y = mp.get_mouse_pos()
+    if state == 'loading' and stop_button and x >= stop_button[1] and x <= stop_button[3] and y >= stop_button[2] and y <= stop_button[4] then quit() return end
+    if state ~= 'playing' then return end
     local w, h, s, bar = layout()
     -- the slider is visible only with the other controls; when it is not, this is an ordinary click into the video
     local visible = (mp.get_property_bool('pause') or mp.get_time() <= visible_until) and (volume_open or mp.get_time() <= volume_until)
@@ -206,7 +286,7 @@ local function click(ev)
         show()
     else pause() end
 end
-local function quit()
+quit = function()
     if state == 'quit' then return end
     state = 'quit'
     mp.set_property_bool('pause', true)
@@ -276,6 +356,7 @@ mp.add_periodic_timer(0.5, function() if state == 'playing' then draw() end end)
 -- ---------------- progress of the video ----------------
 mp.register_event('start-file', function()
     cur_id, cur_path, last_error = nil, mp.get_property('path'), ''
+    loading_id, stop_button = (cur_path or ''):match('[?&]v=([%w_-]+)'), nil
     pos, max_pos, duration, watched = 0, 0, 0, 0
     if state ~= 'quit' and state ~= 'failed' then state = 'loading'; draw() end
 end)

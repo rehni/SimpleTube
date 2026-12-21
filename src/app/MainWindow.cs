@@ -480,9 +480,11 @@ namespace SimpleTube
             if (mpv != null) return;
             notice = "";
             // the next three videos of the same page follow, a short page is completed with new ones
-            var queue = videos.Skip(Math.Max(0, tiles.IndexOf(d))).Take(4).Select(v => v.id).ToList();
-            if (queue.Count < 4 && page != "new")
-                queue.AddRange(Videos("new").Where(v => !history.ContainsKey(v.id) && !queue.Contains(v.id)).Take(4 - queue.Count).Select(v => v.id).ToList());
+            var queued = videos.Skip(Math.Max(0, tiles.IndexOf(d))).Take(4).ToList();
+            if (queued.Count < 4 && page != "new")
+                queued.AddRange(Videos("new").Where(v => !history.ContainsKey(v.id) && !queued.Any(q => q.id == v.id)).Take(4 - queued.Count).ToList());
+            var queue = queued.Select(v => v.id).ToList();
+            string queueFile = QueueForPlayer(queued);
             // unfinished videos continue (a few seconds earlier) if the user saw at least a minute of them
             var position = new List<string>();
             foreach (var id in queue) { WatchRecord h; if (history.TryGetValue(id, out h) && h.unfinished == true && h.position > 60) position.Add(id + ":" + (h.position - 5)); }
@@ -510,7 +512,9 @@ namespace SimpleTube
                 Quote("--script-opts-append=player-log=" + PlaybackLog),
                 // the player's own record for reports (Feedback.cs): this playback and the one before
                 Quote("--log-file=" + MpvLog),
-                Quote("--script-opts-append=player-cannot-play=" + T("cannot-play")), Quote("--script-opts-append=player-back=" + T("click-back"))
+                Quote("--script-opts-append=player-cannot-play=" + T("cannot-play")), Quote("--script-opts-append=player-back=" + T("click-back")),
+                Quote("--script-opts-append=player-queue=" + queueFile), Quote("--script-opts-append=player-next=" + T("next-video")),
+                Quote("--script-opts-append=player-stop=" + T("next-stop")), Quote("--script-opts-append=player-then=" + T("next-then"))
             };
             foreach (var r in WhyNotLoaded) a.Add(Quote("--script-opts-append=player-why-" + r + "=" + T("why-" + r)));
             // a video YouTube gives only to a signed-in user is tried once more with the YouTube sign-in (SignIn.cs); for adults only in Unrestricted and Senior
@@ -555,6 +559,58 @@ namespace SimpleTube
 #endif
             if (CatalogAge() > 1) StartRefresh();
             if (askSignIn != null) { string r = askSignIn; askSignIn = null; Win.Dispatcher.BeginInvoke(new Action(() => AskSignIn(r))); }
+        }
+
+        // The queue for the screen while the next video loads (player.lua): a line "id, title, channel, picture, width, height" for each video.
+        // The pictures are raw BGRA for mpv's overlay-add, in pixels of the playback screen: the next video large, the later ones smaller
+        // and dimmed. A video whose picture is not downloaded yet gets none.
+        string QueueForPlayer(List<Video> queued)
+        {
+            string file = Path.Combine(Paths.TempDir, "queue.txt");
+            double scale = 1;
+            try { var size = Hardware.Screens()[PlaybackScreen()].Value; scale = int.Parse(size.Substring(size.IndexOf('×') + 1)) / 768.0; } catch { }
+            Func<string, string> clean = x => (x ?? "").Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' ').Trim();
+            var lines = new List<string>();
+            for (int i = 0; i < queued.Count; i++)
+            {
+                var v = queued[i];
+                string picture = "", jpg = Path.Combine(Paths.Thumbnails, v.id + ".jpg");
+                // the first is the clicked one; any later one can be the next
+                int w = (int)Math.Round(480 * scale), h = (int)Math.Round(270 * scale);
+                try
+                {
+                    if (File.Exists(jpg))
+                    {
+                        for (int k = 0; k < 2; k++)
+                        {
+                            // large (when this one is next) and small, dimmed (when it waits after another)
+                            int pw = k == 0 ? w : w / 2, ph = k == 0 ? h : h / 2;
+                            string raw = Path.Combine(Paths.TempDir, "queue-" + i + (k == 0 ? "" : "-small") + ".bgra");
+                            WriteBgra(jpg, raw, pw, ph, k == 0 ? 1 : 0.55);
+                            if (k == 0) picture = raw;
+                        }
+                    }
+                }
+                catch (Exception e) { picture = ""; Files.Error("picture for the player " + v.id + ": " + e.Message); }
+                lines.Add(string.Join("\t", v.id, clean(v.title), clean(v.channel), picture, w, h));
+            }
+            try { File.WriteAllLines(file, lines); } catch (Exception e) { Files.Error("writing the queue: " + e.Message); }
+            return file;
+        }
+        // a picture filling w×h (cut to its shape), brightness 0 to 1
+        static void WriteBgra(string jpg, string raw, int w, int h, double brightness)
+        {
+            var src = new BitmapImage();
+            src.BeginInit(); src.CacheOption = BitmapCacheOption.OnLoad; src.UriSource = new Uri(jpg); src.EndInit();
+            double k = Math.Max((double)w / src.PixelWidth, (double)h / src.PixelHeight);
+            var scaled = new TransformedBitmap(src, new ScaleTransform(k, k));
+            int cx = Math.Max(0, (scaled.PixelWidth - w) / 2), cy = Math.Max(0, (scaled.PixelHeight - h) / 2);
+            var cut = new CroppedBitmap(scaled, new Int32Rect(cx, cy, Math.Min(w, scaled.PixelWidth - cx), Math.Min(h, scaled.PixelHeight - cy)));
+            var bgra = new FormatConvertedBitmap(cut, PixelFormats.Bgra32, null, 0);
+            var px = new byte[w * h * 4];
+            bgra.CopyPixels(new Int32Rect(0, 0, bgra.PixelWidth, bgra.PixelHeight), px, w * 4, 0);
+            for (int i = 0; i < px.Length; i++) px[i] = (i & 3) == 3 ? (byte)255 : (byte)(px[i] * brightness);
+            File.WriteAllBytes(raw, px);
         }
 
         // why yt-dlp could not get a video (why_of in player.lua), each has the text "why-<reason>"
