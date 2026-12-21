@@ -42,7 +42,7 @@ Slogan: "A lightweight player for YouTube. Not just for kids."
   Keep any new network access in the app or launcher behind the same `#if TEST` switch. Tests build in `%TEMP%\simpletube-test\`.
   `tools\check-tools.ps1` (in the daily scheduled check) says when the installed SimpleTube got a new yt-dlp, mpv or deno (yt-dlp updates itself, so the firewall asks again: tell the owner) and when a newer official release is out for `programs\`.
 - The installer `SimpleTube-setup.exe` (`src\setup\Setup.cs`, under 200 KB) downloads what it installs: the newest version as the parts of the release `updates` (update.json, sha256 checked),
-  an older one as the portable zip of its release (versions from `FirstVersion` = 0.20 on, older ones do not know the hold below). Over an installation it keeps the tools it has in the same or a newer version, so an update is quick.
+  an older one as the portable zip of its release (versions from `FirstVersion` = 0.20 on, older ones do not know the hold below; only those with the first number of the newest, so after 1.0 no 0.x, unless `--all-versions`). Over an installation it keeps the tools it has in the same or a newer version, so an update is quick.
   It is the same file for many versions: `about.txt` inside it holds the repository and the hash of its sources and texts, and `publish-release.ps1` uploads the previous release's file again while that hash is the same, so browsers and SmartScreen learn to trust it.
   Only the texts it uses go into it (`T("...")` in Setup.cs; keys it builds in code are listed in `build.ps1`). The installed `uninstall.exe` is the same file, by its name it removes.
   An older version chosen in it writes `data\updates\hold.txt`: the launcher then does not download the application (the tools still), only the button in the settings finds the newest and asks (`OfferNewest`); the newest version installed removes the hold.
@@ -51,7 +51,7 @@ Slogan: "A lightweight player for YouTube. Not just for kids."
   labels as keys of `languages.txt`. The build turns it into `setup-choices.json` with all languages, published in the release `updates`, so a new choice needs no new installer
   (an older installer skips types it does not know). An installed application keeps its values; silently `--set=kids:2`. Now: who is watching (`kids`);
   another mode than Unrestricted opens Settings > Limits (the mode, the parental lock) at the very first start of the application, once (`limitsShown`, test mode `firststart`).
-  `tools\test-setup.ps1` (hidden, about a minute) builds a test release 0.30 with an older 0.25 and installs from it on the disk (`SIMPLETUBE_SETUP_SOURCE` = file:///…): pictures of the window and the lists, silent installations with each start with Windows choice, `--set` of a choice,
+  `tools\test-setup.ps1` (hidden, about a minute) builds a test release 1.1 with an older 1.0 and 0.25 and installs from it on the disk (`SIMPLETUBE_SETUP_SOURCE` = file:///…): pictures of the window and the lists, silent installations with each start with Windows choice, `--set` of a choice,
   an installation over an installed one, the hold, the removal (exit code = errors).
 - XAML is loaded at run time, so a mistake in it appears only after the start.
 - One test mode in its own folder, hidden, with results and pictures: `tools\test-mode.ps1 -Mode <mode>`, the modes are listed at the top of the script (update check button, restarts for updates, old update status, settings dark and light, empty catalog).

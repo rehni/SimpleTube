@@ -6,7 +6,7 @@
 // so browsers and SmartScreen learn to trust one file instead of a new one with every version.
 // An older version stays (data\updates\hold.txt): the launcher does not update the application by itself, the button in its settings offers the newest.
 // What the window offers and in which order comes from setup-choices.json of the release "updates" (src\setup\choices.json), see Layout below.
-// Silent installation: --silent [--version=0.20] [--no-desktop] [--no-menu] [--autostart[=maximized|minimized|tray]] [--set=kids:2 ...] (--autostart alone = tray;
+// Silent installation: --silent [--version=0.20] [--no-desktop] [--no-menu] [--autostart[=maximized|minimized|tray]] [--set=kids:2 ...] [--all-versions] (--autostart alone = tray;
 // --set writes a value, read as JSON, into settings.json of the application). Silent removal: uninstall.exe --silent
 // After the installation the application updates itself (src\launcher), the installer is not needed again.
 using System;
@@ -524,7 +524,7 @@ static class Setup
     // ---------------- what to install ----------------
     // about.txt (added by build.ps1): the GitHub repository, then the hash of the sources of this installer
     const string FirstVersion = "0.20.0";       // older versions do not know hold.txt and would update themselves at once
-    static List<Choice> choices; static Choice chosen; static List<Part> parts;
+    static List<Choice> choices; static Choice chosen; static List<Part> parts; static bool allVersions;
     static string Repo
     {
         get
@@ -562,7 +562,8 @@ static class Setup
                     var t = Regex.Match(r.TryGetValue("tag_name", out o) ? o as string ?? "" : "", @"^v(\d+)\.(\d+)$");
                     if (!t.Success) continue;
                     var v = new Version(int.Parse(t.Groups[1].Value), int.Parse(t.Groups[2].Value), 0);
-                    if (v < new Version(FirstVersion) || v >= new Version(app.version) || !r.TryGetValue("assets", out o) || !(o is System.Collections.IEnumerable)) continue;
+                    // only the same first number as the newest: after 1.0 the trial versions 0.x are not offered (--all-versions shows them)
+                    if (v < new Version(FirstVersion) || v >= new Version(app.version) || (v.Major != new Version(app.version).Major && !allVersions) || !r.TryGetValue("assets", out o) || !(o is System.Collections.IEnumerable)) continue;
                     foreach (var x in (System.Collections.IEnumerable)o)
                     {
                         var a = x as Dictionary<string, object>; object n, u, z;
@@ -745,7 +746,7 @@ static class Setup
     [STAThread]
     static int Main(string[] arg)
     {
-        ReadTexts();
+        ReadTexts(); allVersions = arg.Contains("--all-versions");
         // the same file is the installer and, by its name in the installed folder, the uninstaller
         bool removing = string.Equals(Path.GetFileName(Assembly.GetExecutingAssembly().Location), "uninstall.exe", StringComparison.OrdinalIgnoreCase)
             || Assembly.GetExecutingAssembly().GetManifestResourceInfo("about.txt") == null, silent = arg.Contains("--silent");
