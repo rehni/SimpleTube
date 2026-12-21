@@ -645,7 +645,7 @@ static class Setup
         catch { }
         return false;
     }
-    static void Report(long done, long total, Action<double> progress) { detail = string.Format(T("setup-mb"), done >> 20, Math.Max(1, total >> 20)); progress(Math.Min(1, (double)done / total)); }
+    static void Report(long done, long total, Action<double> progress) { detail = string.Format(T("setup-percent"), (int)(100 * Math.Min(1, (double)done / Math.Max(1, total))), Math.Max(1, total >> 20)); progress(Math.Min(1, (double)done / total)); }
     static void Extract(string zip, string dir, string prefix)
     {
         string root = Path.GetFullPath(dir).TrimEnd('\\') + "\\";
