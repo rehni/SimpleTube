@@ -235,13 +235,17 @@ Nothing has to be set. On every start SimpleTube asks the **driver of the graphi
 | **Decoding** | The graphics card through Direct3D 11, then DXVA2, and the processor only when both fail. A video never fails because of it. |
 | **No answer from the card** | Very old cards, remote desktop, virtual machines: H.264 at 30 fps, 720p with 4 or more cores, 480p with fewer. |
 
+**Simply test it.** The button **Test this computer** (at the end of the installation and in Settings > Playback) plays a test film from YouTube in rising quality, from the driver's estimate up to what the largest screen shows, and keeps the best that plays smoothly with the processor at most 80 % busy.
+It takes 1 to 3 minutes behind a calm screen with the logo and the progress; Esc or the right mouse button stops it. Ten neutral films (Big Buck Bunny, Blender open movies) wait in turn when YouTube does not play one.
+The result replaces the driver's estimate until another graphics card appears, and then the program asks whether to test again. On battery it first asks to connect the charger.
+
 **It watches itself.** The card tells what it *can* decode, not whether the whole computer keeps up. So the player counts the frames it did not manage to show.
 When more than **a tenth of the frames** of a video watched for at least a minute are lost, the automatic values go **one step down** and the window says so:
 first 30 frames instead of 60, then a lower resolution (from 1080p down with H.264 again), down to 480p.
 Values chosen by hand are never changed; then the window only advises what to choose. **Restore recommended settings** clears what was learned.
 
 Every choice can be changed in **Settings**, tab **Playback**, where each option says what it is good for.
-With two screens it also chooses where videos play: on the screen with the window, or always on one. The tab also names the graphics card with the most it can decode (e.g. *H.264 max 1080p*), and next to **Restore recommended settings** what the button will set (e.g. *H.264 · 720p · 30 fps*).
+With two screens it also chooses where videos play: on the screen with the window, or always on one. The tab also names the processor, the graphics card with the most it can decode (e.g. *H.264 max 1080p*) and the screens, and next to **Restore recommended settings** what the button will set (e.g. *H.264 · 720p · 30 fps*).
 
 <img src="docs/screenshots/settings-playback.jpg" alt="Playback settings: resolution, codec, frame rate and decoding, each with a short explanation" width="860">
 
@@ -251,7 +255,7 @@ Simply pick one of two files:
 
 | | File | |
 |---|---|---|
-| 💿 **Installer** | `SimpleTube-<version>-setup.exe` | Installs for the current user into `%LOCALAPPDATA%\Programs\SimpleTube`, with icons on the desktop and in the Start menu. Can start with Windows: maximized, minimized or next to the clock. Removed in Windows settings like any other program. |
+| 💿 **Installer** | `SimpleTube-<version>-setup.exe` | Installs for the current user into `%LOCALAPPDATA%\Programs\SimpleTube`, with icons on the desktop and in the Start menu. Can start with Windows: maximized, minimized or next to the clock. Tells you when a newer version is already out. Removed in Windows settings like any other program. |
 | 📦 **Portable** | `SimpleTube-<version>-portable.zip` | Just unpack it. Writes nothing outside its folder. |
 
 **[⬇ Get the latest release](https://github.com/rehni/SimpleTube/releases/latest)**. Both contain the same files and update the same way.
