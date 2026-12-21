@@ -3,12 +3,12 @@
     "look-change": {
       "source": "local",
       "tree_hash": "fd62f02f3fa5432c0e33a552cb58bcc5fbc5e627f4b6c64d951eeebe2d282037",
-      "reviewed": "2026-12-19"
+      "reviewed": "2026-12-21"
     },
     "release": {
       "source": "local",
       "tree_hash": "6a2f28ca544e8717caf56f95bddfca3ebdd3cde045578a08458c5938bc35ea91",
-      "reviewed": "2026-12-19"
+      "reviewed": "2026-12-21"
     }
   }
 }
