@@ -38,8 +38,15 @@ mp.create_osd_overlay = function(f)
             'Format: Layer, Start, End, Style, Text\n')
         for line in (self.data or ''):gmatch('[^\n]+') do h:write('Dialogue: 0,0:00:00.00,9:00:00.00,Default,', line, '\n') end
         for _, p in pairs(pictures) do
-            h:write(string.format('Dialogue: 1,0:00:00.00,9:00:00.00,Default,{\\an7\\pos(0,0)\\bord0\\shad0\\1c&H8A7A6A&\\p1}m %d %d l %d %d %d %d %d %d{\\p0}\n',
-                p[1], p[2], p[1] + p[3], p[2], p[1] + p[3], p[2] + p[4], p[1], p[2] + p[4]))
+            -- rounded like the real pictures (WriteBgra in MainWindow.cs): radius 12 at a screen 768 high
+            local _, oh = mp.get_osd_size()
+            local r = 12 * (oh or 768) / 768
+            local k, x1, y1, x2, y2 = r * 0.4477, p[1], p[2], p[1] + p[3], p[2] + p[4]
+            h:write(string.format('Dialogue: 1,0:00:00.00,9:00:00.00,Default,{\\an7\\pos(0,0)\\bord0\\shad0\\1c&H8A7A6A&\\p1}m %.1f %.1f l %.1f %.1f b %.1f %.1f %.1f %.1f %.1f %.1f l %.1f %.1f b %.1f %.1f %.1f %.1f %.1f %.1f l %.1f %.1f b %.1f %.1f %.1f %.1f %.1f %.1f l %.1f %.1f b %.1f %.1f %.1f %.1f %.1f %.1f{\\p0}\n',
+                x1 + r, y1, x2 - r, y1, x2 - k, y1, x2, y1 + k, x2, y1 + r,
+                x2, y2 - r, x2, y2 - k, x2 - k, y2, x2 - r, y2,
+                x1 + r, y2, x1 + k, y2, x1, y2 - k, x1, y2 - r,
+                x1, y1 + r, x1, y1 + k, x1 + k, y1, x1 + r, y1))
         end
         h:close()
         if freeze then frozen = true end      -- the first drawing of the next video is the screen wanted

@@ -74,6 +74,17 @@ local function rect(x1, y1, x2, y2, color, alpha)
     return string.format('{\\an7\\pos(0,0)\\bord0\\shad0\\1c&H%s&\\1a&H%s&\\p1}m %.0f %.0f l %.0f %.0f %.0f %.0f %.0f %.0f{\\p0}',
         color, alpha, x1, y1, x2, y1, x2, y2, x1, y2)
 end
+-- a rectangle with rounded corners of radius r, the same shape as the cards and buttons of the program (CornerRadius in MainWindow.xaml)
+local function rounded(x1, y1, x2, y2, r, color, alpha, extra)
+    r = math.min(r, (x2 - x1) / 2, (y2 - y1) / 2)
+    local k = r * 0.4477
+    return string.format('{\\an7\\pos(0,0)\\bord0\\shad0\\1c&H%s&\\1a&H%s&%s\\p1}m %.1f %.1f l %.1f %.1f b %.1f %.1f %.1f %.1f %.1f %.1f l %.1f %.1f b %.1f %.1f %.1f %.1f %.1f %.1f l %.1f %.1f b %.1f %.1f %.1f %.1f %.1f %.1f l %.1f %.1f b %.1f %.1f %.1f %.1f %.1f %.1f{\\p0}',
+        color, alpha, extra or '',
+        x1 + r, y1, x2 - r, y1, x2 - k, y1, x2, y1 + k, x2, y1 + r,
+        x2, y2 - r, x2, y2 - k, x2 - k, y2, x2 - r, y2,
+        x1 + r, y2, x1 + k, y2, x1, y2 - k, x1, y2 - r,
+        x1, y1 + r, x1, y1 + k, x1 + k, y1, x1 + r, y1)
+end
 -- an arc of a sound wave around (cx, cy): radius r, thickness t, 45 degrees up and down; a cubic curve on both sides of the stroke
 local function wave(cx, cy, r, t, alpha)
     local a = math.rad(45)
@@ -155,8 +166,8 @@ local function draw()
         local pictures = {}
         -- the next one
         e[#e + 1] = text(x0, y0 - 22 * s, 1, 28 * s, text_next, '\\1c&H' .. accent .. '&')
-        e[#e + 1] = rect(x0 - 5 * s, y0 - 5 * s, x0 + bw + 5 * s, y0 + bh + 5 * s, accent, '00')
-        e[#e + 1] = rect(x0, y0, x0 + bw, y0 + bh, '333333', '00')
+        e[#e + 1] = rounded(x0 - 5 * s, y0 - 5 * s, x0 + bw + 5 * s, y0 + bh + 5 * s, 17 * s, accent, '00')
+        e[#e + 1] = rounded(x0, y0, x0 + bw, y0 + bh, 12 * s, '333333', '00')
         if t[3] then pictures[#pictures + 1] = { x0, y0, t[3], bw, bh } end
         local y = y0 + bh + 22 * s
         for _, line in ipairs(wrap(t[1], math.floor(bw / (28 * s * 0.55)))) do e[#e + 1] = text(x0, y, 7, 28 * s, line); y = y + 36 * s end
@@ -165,7 +176,7 @@ local function draw()
         for i, v in ipairs(after) do
             local x = x0 + bw + gap + (i - 1) * (sw + small_gap)
             if i == 1 and text_then ~= '' then e[#e + 1] = text(x, y0 - 22 * s, 1, 24 * s, text_then, '\\b0\\1c&H888888&') end
-            e[#e + 1] = rect(x, y0, x + sw, y0 + sh, '222222', '00')
+            e[#e + 1] = rounded(x, y0, x + sw, y0 + sh, 12 * s, '222222', '00')
             if v[3] then pictures[#pictures + 1] = { x, y0, (v[3]:gsub('%.bgra$', '-small.bgra')), sw, sh } end
             local yy = y0 + sh + 14 * s
             for _, line in ipairs(wrap(v[1], math.floor(sw / (19 * s * 0.55)))) do e[#e + 1] = text(x, yy, 7, 19 * s, line, '\\b0\\1c&H999999&'); yy = yy + 25 * s end
@@ -174,7 +185,7 @@ local function draw()
         local bx = math.max(220 * s, length(text_stop) * 30 * s * 0.6 + 80 * s)
         local by = math.max(y + 90 * s, y0 + sh + 120 * s)
         stop_button = { w / 2 - bx / 2, by - 36 * s, w / 2 + bx / 2, by + 36 * s }
-        e[#e + 1] = rect(stop_button[1], stop_button[2], stop_button[3], stop_button[4], accent, '00')
+        e[#e + 1] = rounded(stop_button[1], stop_button[2], stop_button[3], stop_button[4], 12 * s, accent, '00')
         e[#e + 1] = text(w / 2, by, 5, 32 * s, text_stop)
         if text_noads ~= '' then e[#e + 1] = text(w / 2, h - 40 * s, 5, 22 * s, text_noads, '\\b0\\1c&H777777&') end
     elseif state ~= 'playing' then
@@ -190,19 +201,19 @@ local function draw()
         e[#e + 1] = rect(0, bar.top, w, h, '000000', '50')
         if pause then
             e[#e + 1] = triangle(28 * s, bar.y - 19 * s, 38 * s)
-            e[#e + 1] = rect(w / 2 - 80 * s, h / 2 - 80 * s, w / 2 + 80 * s, h / 2 + 80 * s, '000000', '50')
+            e[#e + 1] = rounded(w / 2 - 80 * s, h / 2 - 80 * s, w / 2 + 80 * s, h / 2 + 80 * s, 24 * s, '000000', '50')
             e[#e + 1] = triangle(w / 2 - 38 * s, h / 2 - 50 * s, 100 * s)
         else
-            e[#e + 1] = rect(28 * s, bar.y - 18 * s, 39 * s, bar.y + 18 * s, 'FFFFFF', '00')
-            e[#e + 1] = rect(48 * s, bar.y - 18 * s, 59 * s, bar.y + 18 * s, 'FFFFFF', '00')
+            e[#e + 1] = rounded(28 * s, bar.y - 18 * s, 39 * s, bar.y + 18 * s, 3 * s, 'FFFFFF', '00')
+            e[#e + 1] = rounded(48 * s, bar.y - 18 * s, 59 * s, bar.y + 18 * s, 3 * s, 'FFFFFF', '00')
         end
         e[#e + 1] = text(bar.x1 - 18 * s, bar.y, 6, 24 * s, time(pos))
         e[#e + 1] = text(bar.x2 + 18 * s, bar.y, 4, 24 * s, time(duration))
         local p = duration > 0 and math.min(1, pos / duration) or 0
         local px = bar.x1 + (bar.x2 - bar.x1) * p
-        e[#e + 1] = rect(bar.x1, bar.y - 7 * s, bar.x2, bar.y + 7 * s, 'FFFFFF', '90')
-        e[#e + 1] = rect(bar.x1, bar.y - 7 * s, px, bar.y + 7 * s, accent, '00')
-        e[#e + 1] = rect(px - 7 * s, bar.y - 17 * s, px + 7 * s, bar.y + 17 * s, 'FFFFFF', '00')
+        e[#e + 1] = rounded(bar.x1, bar.y - 7 * s, bar.x2, bar.y + 7 * s, 7 * s, 'FFFFFF', '90')
+        if px - bar.x1 >= 1 then e[#e + 1] = rounded(bar.x1, bar.y - 7 * s, px, bar.y + 7 * s, 7 * s, accent, '00') end
+        e[#e + 1] = rounded(px - 7 * s, bar.y - 17 * s, px + 7 * s, bar.y + 17 * s, 7 * s, 'FFFFFF', '00')
         -- speaker and the vertical volume slider above it
         -- the speaker with its three waves is centered above the slider
         local rx, ry = bar.hlx - 24 * s, bar.y
@@ -223,10 +234,11 @@ local function draw()
         end
         local hy = bar.hl_bottom - (bar.hl_bottom - bar.hl_top) * math.min(100, hl) / 100
         if volume_open or dragging or mp.get_time() <= volume_until then
-            e[#e + 1] = rect(bar.hl, bar.hl_panel, w, bar.top, '000000', '50')
-            e[#e + 1] = rect(bar.hlx - 7 * s, bar.hl_top, bar.hlx + 7 * s, bar.hl_bottom, 'FFFFFF', '90')
-            e[#e + 1] = rect(bar.hlx - 7 * s, hy, bar.hlx + 7 * s, bar.hl_bottom, accent, '00')
-            e[#e + 1] = rect(bar.hlx - 18 * s, hy - 7 * s, bar.hlx + 18 * s, hy + 7 * s, 'FFFFFF', '00')
+            -- the panel touches the bar below and the edge of the screen: only its upper left corner is rounded
+            e[#e + 1] = rounded(bar.hl, bar.hl_panel, w + 24 * s, bar.top + 24 * s, 12 * s, '000000', '50', string.format('\\clip(0,0,%.0f,%.0f)', w, bar.top))
+            e[#e + 1] = rounded(bar.hlx - 7 * s, bar.hl_top, bar.hlx + 7 * s, bar.hl_bottom, 7 * s, 'FFFFFF', '90')
+            if bar.hl_bottom - hy >= 1 then e[#e + 1] = rounded(bar.hlx - 7 * s, hy, bar.hlx + 7 * s, bar.hl_bottom, 7 * s, accent, '00') end
+            e[#e + 1] = rounded(bar.hlx - 18 * s, hy - 7 * s, bar.hlx + 18 * s, hy + 7 * s, 7 * s, 'FFFFFF', '00')
         end
     end
     ov.data = table.concat(e, '\n')

@@ -586,7 +586,7 @@ namespace SimpleTube
                             // large (when this one is next) and small, dimmed (when it waits after another)
                             int pw = k == 0 ? w : w / 2, ph = k == 0 ? h : h / 2;
                             string raw = Path.Combine(Paths.TempDir, "queue-" + i + (k == 0 ? "" : "-small") + ".bgra");
-                            WriteBgra(jpg, raw, pw, ph, k == 0 ? 1 : 0.55);
+                            WriteBgra(jpg, raw, pw, ph, k == 0 ? 1 : 0.55, 12 * scale);
                             if (k == 0) picture = raw;
                         }
                     }
@@ -597,8 +597,8 @@ namespace SimpleTube
             try { File.WriteAllLines(file, lines); } catch (Exception e) { Files.Error("writing the queue: " + e.Message); }
             return file;
         }
-        // a picture filling w×h (cut to its shape), brightness 0 to 1
-        static void WriteBgra(string jpg, string raw, int w, int h, double brightness)
+        // a picture filling w×h (cut to its shape), brightness 0 to 1, corners rounded like the cards of the program (radius in pixels)
+        static void WriteBgra(string jpg, string raw, int w, int h, double brightness, double radius)
         {
             var src = new BitmapImage();
             src.BeginInit(); src.CacheOption = BitmapCacheOption.OnLoad; src.UriSource = new Uri(jpg); src.EndInit();
@@ -610,6 +610,17 @@ namespace SimpleTube
             var px = new byte[w * h * 4];
             bgra.CopyPixels(new Int32Rect(0, 0, bgra.PixelWidth, bgra.PixelHeight), px, w * 4, 0);
             for (int i = 0; i < px.Length; i++) px[i] = (i & 3) == 3 ? (byte)255 : (byte)(px[i] * brightness);
+            // mpv takes premultiplied alpha: outside the rounded corner everything is 0, on its edge partly
+            int r = (int)Math.Ceiling(radius);
+            for (int y = 0; y < Math.Min(r, h); y++)
+                for (int x = 0; x < Math.Min(r, w); x++)
+                {
+                    double dx = radius - (x + 0.5), dy = radius - (y + 0.5);
+                    double cover = Math.Max(0, Math.Min(1, radius - Math.Sqrt(dx * dx + dy * dy) + 0.5));
+                    if (cover >= 1) continue;
+                    foreach (int p in new[] { y * w + x, y * w + (w - 1 - x), (h - 1 - y) * w + x, (h - 1 - y) * w + (w - 1 - x) })
+                        for (int c = 0; c < 4; c++) px[p * 4 + c] = (byte)(px[p * 4 + c] * cover);
+                }
             File.WriteAllBytes(raw, px);
         }
 

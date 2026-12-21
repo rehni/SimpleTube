@@ -15,6 +15,8 @@ Slogan: "A lightweight player for YouTube. Not just for kids."
   Inside (`files\component.json`, update.json, folders) the version keeps three numbers with the third always 0 (0.13.0), because installed launchers accept only three.
   `Paths.Shown` in the program and `-replace '\.0$'` in build, publish and verify scripts make the shown form (tags `v0.13`, files `SimpleTube-0.13-setup.exe`).
 - Colors: shades of white, black and gray, and one accent color the user chooses in the settings (`Theme.Accents`: red by default, orange, green, blue, pink, graphite).
+  Shapes: every card, picture, button, frame and skeleton has rounded corners, never sharp ones: 12 for cards, their pictures and buttons, 10 for smaller boxes, half the height for bars and sliders (`CornerRadius` in `MainWindow.xaml`).
+  The player does the same, scaled to the screen (`rounded` in `player.lua`, `WriteBgra` in `MainWindow.cs` for the pictures); only bars across the whole screen stay straight.
   Red stays the color of the brand: the icon, the launcher's update window, the crossed-out speaker. No purple.
 - Windows only. No administrator rights. Do not change drivers, Secure Boot, Windows Defender or other system security settings.
 - Download helper programs only from official sources (mpv.io links, GitHub releases of yt-dlp and deno, Microsoft.Web.WebView2 from NuGet in `lib\webview2`).
