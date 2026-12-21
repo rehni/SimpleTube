@@ -29,7 +29,10 @@ function SetupHash($file) {
     ((New-Object IO.StreamReader $s).ReadToEnd() -split "`n")[1].Trim()
 }
 $previous = Join-Path $out 'previous'
+# a release before 0.20 has no such file: gh then writes an error, which must not stop this script
+$ErrorActionPreference = 'Continue'
 & $gh release download --repo $repo --pattern 'SimpleTube-setup.exe' --dir $previous 2>$null
+$ErrorActionPreference = 'Stop'
 if ($LASTEXITCODE -eq 0 -and (Test-Path "$previous\SimpleTube-setup.exe") -and (SetupHash "$previous\SimpleTube-setup.exe") -eq (SetupHash $setup)) {
     Copy-Item "$previous\SimpleTube-setup.exe" $setup -Force
     Write-Output 'SimpleTube-setup.exe: the same as in the previous release'
