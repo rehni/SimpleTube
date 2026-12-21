@@ -334,7 +334,7 @@
       </Border>
     </DockPanel>
     <DockPanel x:Name="SideMenu" Width="170" Grid.Row="1" Background="{DynamicResource c.back}" LastChildFill="False">
-      <RadioButton x:Name="MenuNew" DockPanel.Dock="Top" Style="{StaticResource Menu}" Content="{DynamicResource t.new}" Tag="&#xE734;" IsChecked="True"/>
+      <RadioButton x:Name="MenuNew" DockPanel.Dock="Top" Style="{StaticResource Menu}" Content="{DynamicResource t.new}" Tag="&#xE80F;" IsChecked="True"/>
       <RadioButton x:Name="MenuStarted" DockPanel.Dock="Top" Style="{StaticResource Menu}" Content="{DynamicResource t.started}" Tag="&#xE768;"/>
       <RadioButton x:Name="MenuFavorites" DockPanel.Dock="Top" Style="{StaticResource Menu}" Content="{DynamicResource t.favorites}" Tag="&#xEB52;"/>
       <RadioButton x:Name="MenuWatched" DockPanel.Dock="Top" Style="{StaticResource Menu}" Content="{DynamicResource t.watched}" Tag="&#xE73E;"/>
