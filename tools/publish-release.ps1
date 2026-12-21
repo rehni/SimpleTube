@@ -1,4 +1,4 @@
-<#
+﻿<#
   Builds the version from files\component.json and publishes it on GitHub (repository from component.json):
     - release v<shown> with only SimpleTube-<shown>-setup.exe and SimpleTube-<shown>-portable.zip (shown: 0.13 for 0.13.0)
     - release "updates" (prerelease) with update.json and the zips of the components, replaced each time
@@ -24,7 +24,10 @@ $visible = "$out\SimpleTube-$shown-setup.exe", "$out\SimpleTube-$shown-portable.
 $updates = @("$out\update.json") + (Get-ChildItem -LiteralPath $out -Filter *.zip | Where-Object { $_.Name -notlike 'SimpleTube-*' } | ForEach-Object FullName)
 
 if (-not $Notes) { $Notes = "SimpleTube $shown" }
-& $gh release create "v$shown" @visible --repo $repo --title "SimpleTube $shown" --notes $Notes --latest
+# through a file: Windows PowerShell splits an argument with quotes inside
+$notesFile = Join-Path $env:TEMP 'simpletube-release-notes.txt'
+[IO.File]::WriteAllText($notesFile, $Notes, (New-Object Text.UTF8Encoding $false))
+& $gh release create "v$shown" @visible --repo $repo --title "SimpleTube $shown" --notes-file $notesFile --latest
 if ($LASTEXITCODE) { throw 'release of the version failed' }
 
 # the release "updates": created once, then its files are replaced
