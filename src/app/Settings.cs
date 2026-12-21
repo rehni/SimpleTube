@@ -68,7 +68,8 @@ namespace SimpleTube
             string v = "[height<=" + r + "]", h = v + "[fps<=" + f + "]", k = c == "h264" ? "[vcodec^=avc1]" : c == "vp9" ? "[vcodec^=vp]" : "[vcodec^=av01]";
             return "bv*" + k + h + "+ba/b" + k + h + "/bv*" + h + "+ba/bv*" + v + "+ba/b";
         }
-        public string Hwdec() { return decoding == "d3d11" ? "d3d11va" : decoding == "dxva2" ? "dxva2,dxva2-copy" : decoding == "cpu" ? "no" : "d3d11va,dxva2-copy"; }
+        // automatic: Direct3D 11, for old drivers without it (Hardware.OnlyDxva2) DXVA2 with the frames kept in the card, which spares the processor; copied back as the last way
+        public string Hwdec() { return decoding == "d3d11" ? "d3d11va" : decoding == "dxva2" || (decoding == "auto" && Hardware.Current.OnlyDxva2) ? "dxva2,dxva2-copy" : decoding == "cpu" ? "no" : "d3d11va,dxva2-copy"; }
     }
 
     public static class Language

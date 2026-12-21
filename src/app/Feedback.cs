@@ -134,7 +134,7 @@ namespace SimpleTube
             sb.AppendLine("Memory: " + MemoryText());
             try { sb.AppendLine("Screens: " + string.Join(", ", Hardware.Screens().Select(x => x.Key + " " + x.Value))); } catch { }
             var h = Hardware.Current;
-            sb.AppendLine("Graphics: " + h + "; chosen " + h.Codec + " " + h.Resolution + "p " + h.Fps + " fps");
+            sb.AppendLine("Graphics: " + h + (h.Driver == "" ? "" : ", " + h.Driver) + "; chosen " + h.Codec + " " + h.Resolution + "p " + h.Fps + " fps, hwdec " + Settings.Current.Hwdec());
             sb.AppendLine("Programs: mpv " + Paths.Versions("mpv").FirstOrDefault() + ", yt-dlp " + Paths.Versions("yt-dlp").FirstOrDefault() + ", deno " + Paths.Versions("deno").FirstOrDefault());
             sb.AppendLine();
             Section(sb, "settings.json", Read("settings.json", 50));
@@ -183,7 +183,7 @@ namespace SimpleTube
                 for (int i = 0; i < a.Length; i++)
                 {
                     string l = a[i].ToLowerInvariant();
-                    if (i < 150 || i >= a.Length - 100 || l.Contains("error") || l.Contains("fail") || l.Contains("warn") || l.Contains("crash") || l.Contains("[vo/gpu") || l.Contains("hwdec")) keep.Add(i);
+                    if (i < 150 || i >= a.Length - 100 || l.Contains("error") || l.Contains("fail") || l.Contains("warn") || l.Contains("crash") || l.Contains("[vo/gpu") || l.Contains("hwdec") || l.Contains("hardware decoding") || l.Contains("software decoding")) keep.Add(i);
                 }
                 var sb = new StringBuilder(); int last = -1;
                 foreach (int i in keep.Take(1500)) { if (i != last + 1) sb.AppendLine("…"); sb.AppendLine(a[i].TrimEnd('\r')); last = i; }

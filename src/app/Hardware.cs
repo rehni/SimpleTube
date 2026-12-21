@@ -14,6 +14,7 @@ namespace SimpleTube
         public string Adapter = "";
         public readonly Dictionary<string, int> MaxResolution = new Dictionary<string, int>();      // codec -> highest resolution, missing = not supported
         public int ScreenHeight = 1080, Cores = Environment.ProcessorCount;
+        public string Driver = "";      // version and date of the driver, for reports
         public bool OnlyDxva2;      // an old driver: frames are copied back from the card (dxva2-copy), which costs too much at 1080p
         // chosen values
         public string Codec = "h264";
@@ -27,11 +28,12 @@ namespace SimpleTube
             var h = new Hardware();
             try { h.ScreenHeight = GetSystemMetrics(1); } catch { }
             try { var d = new DisplayDevice(); d.cb = Marshal.SizeOf(d); for (uint i = 0; EnumDisplayDevices(null, i, ref d, 0); i++) if ((d.StateFlags & 4) != 0) { h.Adapter = d.DeviceString.Trim(); break; } } catch { }
+            try { if (h.Adapter != "") h.Driver = DriverOf(h.Adapter); } catch { }
             try { if (Environment.GetEnvironmentVariable("SIMPLETUBE_ONLY_DXVA2") == null) h.DetectDecoders(); } catch (Exception e) { Files.Error("graphics detection: " + e.Message); }
             if (h.MaxResolution.Count == 0)
                 try { h.DetectDxva2(); } catch (Exception e) { Files.Error("graphics detection (DXVA2): " + e.Message); }
             h.Choose();
-            Files.Log("hardware.log", h + "; screen " + h.ScreenHeight + ", cores " + h.Cores + " -> " + h.Codec + " " + h.Resolution + "p " + h.Fps + " fps");
+            Files.Log("hardware.log", h + (h.Driver == "" ? "" : ", " + h.Driver) + "; screen " + h.ScreenHeight + ", cores " + h.Cores + " -> " + h.Codec + " " + h.Resolution + "p " + h.Fps + " fps");
             return h;
         }
 
@@ -158,6 +160,25 @@ namespace SimpleTube
                 finally { Marshal.Release(v); }
             }
             finally { Marshal.Release(d); }
+        }
+
+        // "driver 8.15.10.2900 from 2012-11-26": the display adapters in the registry, the one with the name of the card
+        static string DriverOf(string adapter)
+        {
+            using (var c = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}"))
+                foreach (var n in c == null ? new string[0] : c.GetSubKeyNames())
+                    try
+                    {
+                        using (var k = c.OpenSubKey(n))
+                            if (k != null && (k.GetValue("DriverDesc") as string ?? "").Trim() == adapter)
+                            {
+                                DateTime d; string date = k.GetValue("DriverDate") as string ?? "";
+                                if (DateTime.TryParseExact(date, "M-d-yyyy", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out d)) date = d.ToString("yyyy-MM-dd");
+                                return "driver " + k.GetValue("DriverVersion") + (date == "" ? "" : " from " + date);
+                            }
+                    }
+                    catch { }
+            return "";
         }
 
         // ---------------- DXVA2 (older drivers) ----------------
