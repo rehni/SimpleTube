@@ -5,7 +5,9 @@
 // It changes only when its own code or texts change (build.ps1 puts their hash into about.txt and publish-release.ps1 keeps the previous file then),
 // so browsers and SmartScreen learn to trust one file instead of a new one with every version.
 // An older version stays (data\updates\hold.txt): the launcher does not update the application by itself, the button in its settings offers the newest.
-// Silent installation: --silent [--version=0.20] [--no-desktop] [--no-menu] [--autostart[=maximized|minimized|tray]] (--autostart alone = tray). Silent removal: uninstall.exe --silent
+// What the window offers and in which order comes from setup-choices.json of the release "updates" (src\setup\choices.json), see Layout below.
+// Silent installation: --silent [--version=0.20] [--no-desktop] [--no-menu] [--autostart[=maximized|minimized|tray]] [--set=kids:2 ...] (--autostart alone = tray;
+// --set writes a value, read as JSON, into settings.json of the application). Silent removal: uninstall.exe --silent
 // After the installation the application updates itself (src\launcher), the installer is not needed again.
 using System;
 using System.Collections.Generic;
@@ -87,7 +89,7 @@ static class Setup
     }
     // The application uses the language of the installation; the language of Windows is kept as "follow Windows"
     static void SaveLanguage(string c) { SaveSetting("language", c == windowsCode ? "" : c); }
-    static void SaveSetting(string key, string value)
+    static void SaveSetting(string key, object value)
     {
         var v = ReadSettings();
         v[key] = value;
@@ -97,7 +99,7 @@ static class Setup
     static string T(string key) { return texts[key]; }
 
     // ---------------- installation ----------------
-    static void Install(bool onDesktop, bool inMenu, string startup, string language, Choice choice, Action<double> progress)
+    static void Install(bool onDesktop, bool inMenu, string startup, string language, Dictionary<string, object> values, Choice choice, Action<double> progress)
     {
         StopApp();
         Directory.CreateDirectory(installDir);
@@ -134,6 +136,7 @@ static class Setup
         finally { try { if (Directory.Exists(temp)) Directory.Delete(temp, true); } catch { } }
 
         if (language != null) SaveLanguage(language);
+        foreach (var v in values) SaveSetting(v.Key, v.Value);
         if (onDesktop) CreateLink(DesktopLink);
         if (inMenu) CreateLink(MenuLink);
         // start with Windows: off, or how the window shows itself (Settings.startup of the application)
@@ -259,7 +262,7 @@ static class Setup
     // A choice like a select box: the button shows the chosen item, the items float below it one under another (scrolled when many),
     // over the window, which never grows; a choice closes them
     static readonly Dictionary<string, Popup> lists = new Dictionary<string, Popup>();       // for the pictures of the test build
-    static Button NewSelect(string label, IList<KeyValuePair<string, string>> items, string chosen, Action<string> choose)
+    static Button NewSelect(string name, string label, IList<KeyValuePair<string, string>> items, string chosen, Action<string> choose)
     {
         var b = NewButton(label + ":  " + items.Where(i => i.Key == chosen).Select(i => i.Value).FirstOrDefault() + "  \u25BE", "#3D3D3D", () => { });
         b.HorizontalAlignment = HorizontalAlignment.Left; b.FontSize = 16; b.Padding = new Thickness(20, 9, 20, 10); b.Margin = new Thickness(0, 0, 0, 10);
@@ -276,7 +279,7 @@ static class Setup
             list.Children.Add(row);
         }
         b.Click += (s, e) => { box.FlowDirection = b.FlowDirection; box.MinWidth = b.ActualWidth; popup.IsOpen = true; };
-        lists[label] = popup;
+        lists[name] = popup;
         return b;
     }
     // The scroll bar of the application (MainWindow.xaml) in its dark colors: thin arrows, a rounded handle, red under the mouse; the one of Windows is light gray
@@ -377,36 +380,84 @@ static class Setup
             return;
         }
         body.Children.Add(NewText(T("slogan"), 16, "#AAAAAA"));
-        // language of the installation and of the application
-        body.Children.Add(NewSelect(T("language"), all.Keys.Select(c => Item(c, all[c]["name"])).ToList(), code, c => { SetLanguage(c); Fill(w, false); }));
-        bool before = File.Exists(exe); string run0; using (var k = Registry.CurrentUser.OpenSubKey(RunKey)) run0 = k == null ? null : k.GetValue(Name) as string;
-        // start with Windows as in the settings of the application; an installed one keeps its choice
-        if (startup == null)
+        var settings = ReadSettings(); bool before = File.Exists(exe);
+        // the first value of a choice: as the installed application has it, else the default of the file; kept over a change of the language
+        Func<string, object, object> initial = (key, def) => { if (!picked.ContainsKey(key)) picked[key] = before && settings.ContainsKey(key) ? settings[key] : def; return picked[key]; };
+        var offered = new List<string>();    // settings of the application this window offers
+        foreach (var item in Layout())
         {
-            startup = "off";
-            if (before && run0 != null) { startup = "tray"; object o; if (run0.Contains("--autostart") && ReadSettings().TryGetValue("startup", out o) && (o as string == "maximized" || o as string == "minimized")) startup = (string)o; }
+            string builtin = Str(item, "builtin"), type = Str(item, "type"), setting = Str(item, "setting");
+            if (builtin == "language")
+                // language of the installation and of the application
+                body.Children.Add(NewSelect("language", T("language"), all.Keys.Select(c => Item(c, all[c]["name"])).ToList(), code, c => { SetLanguage(c); Fill(w, false); }));
+            else if (builtin == "autostart")
+            {
+                // start with Windows as in the settings of the application; an installed one keeps its choice
+                if (startup == null)
+                {
+                    string run0; using (var k = Registry.CurrentUser.OpenSubKey(RunKey)) run0 = k == null ? null : k.GetValue(Name) as string;
+                    startup = "off";
+                    if (before && run0 != null) { startup = "tray"; object o; if (run0.Contains("--autostart") && settings.TryGetValue("startup", out o) && (o as string == "maximized" || o as string == "minimized")) startup = (string)o; }
+                }
+                var startPanel = new StackPanel(); body.Children.Add(startPanel);
+                Action drawStart = null;
+                drawStart = () =>
+                {
+                    startPanel.Children.Clear();
+                    startPanel.Children.Add(NewSelect("autostart", T("autostart"), new[] { "maximized", "minimized", "tray", "off" }.Select(x => Item(x, T(x == "off" ? "off" : "start-" + x))).ToList(), startup, x => { startup = x; drawStart(); }));
+                };
+                drawStart();
+            }
+            else if (builtin == "version")
+            {
+                // shown when there is more than one to choose (FindChoices)
+                versionPanel = new StackPanel(); body.Children.Add(versionPanel); ShowVersions();
+            }
+            else if (builtin == "desktop" || builtin == "menu")
+            {
+                // the shortcuts: an installed application keeps the ones it has
+                string key = "#" + builtin;
+                if (!picked.ContainsKey(key)) picked[key] = before ? File.Exists(builtin == "desktop" ? DesktopLink : MenuLink) : !false.Equals(Get(item, "default"));
+                body.Children.Add(NewChoiceCheck(T("setup-" + builtin), key));
+            }
+            else if (builtin != null || setting == null) continue;        // a built-in one of a newer installer, or nothing to write
+            else if (type == "select")
+            {
+                var options = (Get(item, "options") as object[] ?? new object[0]).OfType<Dictionary<string, object>>().Where(x => x.ContainsKey("value")).ToList();
+                if (options.Count == 0) continue;
+                initial(setting, Get(item, "default") ?? options[0]["value"]);
+                if (!options.Any(x => Key(x["value"]) == Key(picked[setting]))) picked[setting] = options[0]["value"];
+                var panel = new StackPanel(); body.Children.Add(panel);
+                string key = setting; var it = item;
+                Action draw = null;
+                draw = () =>
+                {
+                    panel.Children.Clear();
+                    panel.Children.Add(NewSelect(key, Text(Get(it, "label")), options.Select(x => Item(Key(x["value"]), Text(Get(x, "label")))).ToList(), Key(picked[key]),
+                        v => { picked[key] = options.First(x => Key(x["value"]) == v)["value"]; draw(); }));
+                    // what the chosen one means, under the list
+                    string hint = Text(Get(options.First(x => Key(x["value"]) == Key(picked[key])), "hint"));
+                    if (hint != "") { var t = NewText(hint, 14, "#AAAAAA"); t.Margin = new Thickness(0, 0, 0, 12); panel.Children.Add(t); }
+                };
+                draw(); offered.Add(setting);
+            }
+            else if (type == "check")
+            {
+                initial(setting, true.Equals(Get(item, "default")));
+                picked[setting] = true.Equals(picked[setting]);
+                body.Children.Add(NewChoiceCheck(Text(Get(item, "label")), setting)); offered.Add(setting);
+            }
+            // other types are of a newer file, this installer does not know them
         }
-        var startPanel = new StackPanel(); body.Children.Add(startPanel);
-        Action drawStart = null;
-        drawStart = () =>
-        {
-            startPanel.Children.Clear();
-            startPanel.Children.Add(NewSelect(T("autostart"), new[] { "maximized", "minimized", "tray", "off" }.Select(x => Item(x, T(x == "off" ? "off" : "start-" + x))).ToList(), startup, x => { startup = x; drawStart(); }));
-        };
-        drawStart();
-        // the version: shown when there is more than one to choose (FindChoices)
-        versionPanel = new StackPanel(); body.Children.Add(versionPanel); ShowVersions();
-        var c1 = NewCheck(T("setup-desktop"), true); var c2 = NewCheck(T("setup-menu"), true);
-        c1.Margin = new Thickness(0, 8, 0, 14);
-        foreach (var c in new[] { c1, c2 }) body.Children.Add(c);
         body.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0), Children = { NewButton(T("setup-install"), "#E0122F", () =>
         {
-            bool a = c1.IsChecked == true, b = c2.IsChecked == true; string c = startup;
-            string language = code;
+            bool a = true.Equals(picked["#desktop"]), b = true.Equals(picked["#menu"]); string c = startup;
+            string language = code; var values = offered.ToDictionary(x => x, x => picked[x]);
+            begun = true;
             run(T("setup-working"), p =>
             {
                 if (choices == null && !FindChoices()) throw new Exception(T("setup-offline"));
-                Install(a, b, c, language, chosen ?? choices[0], p);
+                Install(a, b, c, language, values, chosen ?? choices[0], p);
             }, () => finish(T("setup-done"), new[] {
                 NewButton(T("open"), "#E0122F", () => { Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = installDir }); w.Close(); }),
                 // the test of this computer alone (Benchmark.cs in the application): the window of the program comes after it, if the user wants
@@ -420,9 +471,54 @@ static class Setup
         versionPanel.Children.Clear();
         if (choices == null || choices.Count < 2) return;
         var c = chosen ?? choices[0];
-        versionPanel.Children.Add(NewSelect(T("setup-version"), choices.Select(x => Item(x.version, x.newest ? string.Format(T("setup-newest"), x.shown) : x.shown)).ToList(), c.version,
+        versionPanel.Children.Add(NewSelect("version", T("setup-version"), choices.Select(x => Item(x.version, x.newest ? string.Format(T("setup-newest"), x.shown) : x.shown)).ToList(), c.version,
             v => { chosen = choices.First(x => x.version == v); ShowVersions(); }));
         if (!c.newest) { var t = NewText(string.Format(T("setup-older"), T("settings") + " > " + T("tab-program") + " > " + T("update-check")), 14, "#AAAAAA"); t.Margin = new Thickness(0, 0, 0, 12); versionPanel.Children.Add(t); }
+    }
+
+    // A check box of a choice, its value in picked
+    static CheckBox NewChoiceCheck(string text, string key)
+    {
+        var c = NewCheck(text, true.Equals(picked[key])); c.Margin = new Thickness(0, 6, 0, 12);
+        c.Click += (s, e) => picked[key] = c.IsChecked == true;
+        return c;
+    }
+
+    // ---------------- the choices of the window (setup-choices.json) ----------------
+    // Shown in the order of the file. Built-in ones ({"builtin": "language"}) are done by this program: language, autostart, version, desktop, menu
+    // (a built-in one missing in the file comes at the end, so it never disappears). The others write their "setting" into settings.json of the application:
+    // "select" (options, each with a value, a label and an optional hint shown when chosen) and "check" (true or false), with a "default".
+    // Texts are {"en": "...", "cs": "..."} (build.ps1 makes them from languages.txt). Types and built-in names this installer does not know are skipped,
+    // so the file can offer more than an older installer understands. Without the file the built-in ones are shown.
+    static readonly string[] Builtin = { "language", "autostart", "version", "desktop", "menu" };
+    static readonly System.Web.Script.Serialization.JavaScriptSerializer Json = new System.Web.Script.Serialization.JavaScriptSerializer();
+    static List<Dictionary<string, object>> layout;                 // null until downloaded
+    static readonly Dictionary<string, object> picked = new Dictionary<string, object>();       // setting (or #desktop, #menu) -> value
+    static bool begun;          // the installation started, the window is not built again
+    static bool FindLayout()
+    {
+        try
+        {
+            var d = (Dictionary<string, object>)Json.DeserializeObject(DownloadText(FilesUrl + "setup-choices.json"));
+            layout = ((object[])d["choices"]).OfType<Dictionary<string, object>>().ToList();
+            return true;
+        }
+        catch { return false; }
+    }
+    static List<Dictionary<string, object>> Layout()
+    {
+        var order = layout == null ? new List<Dictionary<string, object>>() : new List<Dictionary<string, object>>(layout);
+        foreach (var b in Builtin) if (!order.Any(x => Str(x, "builtin") == b)) order.Add(new Dictionary<string, object> { { "builtin", b } });
+        return order;
+    }
+    static object Get(Dictionary<string, object> d, string key) { object o; return d != null && d.TryGetValue(key, out o) ? o : null; }
+    static string Str(Dictionary<string, object> d, string key) { return Get(d, key) as string; }
+    static string Key(object value) { return Json.Serialize(value); }
+    // a text of the file in the language of the window (English when missing)
+    static string Text(object o)
+    {
+        var t = o as Dictionary<string, object>; if (t == null) return o as string ?? "";
+        return (Get(t, code) ?? Get(t, "en")) as string ?? "";
     }
 
     // ---------------- what to install ----------------
@@ -635,7 +731,15 @@ static class Setup
         var v = arg.FirstOrDefault(x => x.StartsWith("--version="));
         var c = v == null ? choices[0] : choices.FirstOrDefault(x => x.shown == v.Substring(10) || x.version == v.Substring(10));
         if (c == null) throw new Exception("no such version: " + v.Substring(10));
-        Install(!arg.Contains("--no-desktop"), !arg.Contains("--no-menu"), SilentStartup(arg), null, c, x => { });
+        // --set=name:value, the value as JSON (2, true, "text"), else as text
+        var values = new Dictionary<string, object>();
+        foreach (var a in arg.Where(x => x.StartsWith("--set=") && x.IndexOf(':') > 6))
+        {
+            string name = a.Substring(6, a.IndexOf(':') - 6), text = a.Substring(a.IndexOf(':') + 1); object value;
+            try { value = Json.DeserializeObject(text); } catch { value = text; }
+            values[name] = value;
+        }
+        Install(!arg.Contains("--no-desktop"), !arg.Contains("--no-menu"), SilentStartup(arg), null, values, c, x => { });
     }
 
     [STAThread]
@@ -651,11 +755,12 @@ static class Setup
             catch (Exception e) { try { File.WriteAllText(Path.Combine(Path.GetTempPath(), "simpletube-setup-error.txt"), e.ToString()); } catch { } return 1; }
         }
 #if TEST
-        // pictures: setup.png, uninstall.png, with --versions also setup-older.png (an older version chosen) and the lists setup-languages.png, setup-versions.png
+        // pictures: setup.png, uninstall.png, with --versions also setup-older.png (an older version chosen) and the lists setup-list-<name>.png (language, version, settings of setup-choices.json)
         if (arg.Contains("--screenshot"))
         {
             bool versions = arg.Contains("--versions");
             if (versions && FindChoices() && choices.Count > 1) chosen = choices[1];
+            if (!removing) FindLayout();
             var t = CreateWindow(removing); t.WindowStartupLocation = WindowStartupLocation.Manual; t.Left = -4000; t.ShowActivated = false; t.Show(); t.UpdateLayout();
             Action<FrameworkElement, int, int, string> save = (v, width, height, name) =>
             {
@@ -665,18 +770,23 @@ static class Setup
             var c = (FrameworkElement)t.Content;
             save(t, (int)c.ActualWidth + 60, (int)c.ActualHeight + 54, removing ? "uninstall.png" : versions ? "setup-older.png" : "setup.png");
             // the lists are drawn without opening them, an open one would appear on the screen of the user
-            foreach (var l in new[] { Item(T("language"), "setup-languages.png"), Item(T("setup-version"), "setup-versions.png") })
+            foreach (var l in lists)
             {
-                Popup p; if (!versions || !lists.TryGetValue(l.Key, out p)) continue;
+                if (!versions || l.Key == "autostart") continue; var p = l.Value;
                 var box = (FrameworkElement)p.Child; box.MinWidth = 300; box.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); box.Arrange(new Rect(box.DesiredSize)); box.UpdateLayout();
-                save(box, (int)box.ActualWidth, (int)box.ActualHeight, l.Value);
+                save(box, (int)box.ActualWidth, (int)box.ActualHeight, "setup-list-" + l.Key + ".png");
             }
             return 0;
         }
 #endif
         var window = CreateWindow(removing);
         // the versions are asked for at once, the user may choose one before installing
-        if (!removing) window.ContentRendered += (s, e) => new Thread(() => { if (FindChoices()) window.Dispatcher.BeginInvoke(new Action(ShowVersions)); }) { IsBackground = true }.Start();
+        // the choices of the window first (small), then the versions
+        if (!removing) window.ContentRendered += (s, e) => new Thread(() =>
+        {
+            if (FindLayout()) window.Dispatcher.BeginInvoke(new Action(() => { if (!begun) Fill(window, false); }));
+            if (FindChoices()) window.Dispatcher.BeginInvoke(new Action(ShowVersions));
+        }) { IsBackground = true }.Start();
         new Application().Run(window);
         return 0;
     }

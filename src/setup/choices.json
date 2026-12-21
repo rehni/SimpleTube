@@ -1,0 +1,19 @@
+{
+  "about": "What the installer window offers, top to bottom in this order. build.ps1 replaces each label and hint (a key of files\\languages.txt) by its texts in all languages and publishes the result as setup-choices.json in the release 'updates', so a change here needs no new installer. Built-in ones are done by the installer: language, autostart, version, desktop, menu (one left out comes at the end). The others write 'setting' into data\\settings.json of the application: type 'select' (options with value, label and an optional hint shown under the list when chosen) or 'check' (true or false), with a 'default'; an installed application keeps its value. The installer skips types and built-in names it does not know.",
+  "choices": [
+    { "builtin": "language" },
+    {
+      "type": "select", "setting": "kids", "label": "kids", "default": 0,
+      "options": [
+        { "value": 0, "label": "mode-all", "hint": "kids-off-info" },
+        { "value": 2, "label": "mode-kids", "hint": "kids-strict-info" },
+        { "value": 1, "label": "mode-young", "hint": "kids-on-info" },
+        { "value": 3, "label": "mode-senior", "hint": "senior-info" }
+      ]
+    },
+    { "builtin": "autostart" },
+    { "builtin": "version" },
+    { "builtin": "desktop", "default": true },
+    { "builtin": "menu", "default": true }
+  ]
+}

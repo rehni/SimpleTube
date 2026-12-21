@@ -87,7 +87,7 @@ try {
         # The installer downloads what it installs, so it is the same for every version: only its own texts go into it,
         # and about.txt holds the repository and the hash of its sources (publish-release.ps1 keeps the published file while the hash is the same)
         $setupSource = [IO.File]::ReadAllText("$src\setup\Setup.cs")
-        $keys = @([regex]::Matches($setupSource, 'T\("([\w-]+)"\)') | ForEach-Object { $_.Groups[1].Value }) + 'name', 'off', 'start-maximized', 'start-minimized', 'start-tray'
+        $keys = @([regex]::Matches($setupSource, 'T\("([\w-]+)"\)') | ForEach-Object { $_.Groups[1].Value }) + 'name', 'off', 'start-maximized', 'start-minimized', 'start-tray', 'setup-desktop', 'setup-menu'
         $texts = [IO.File]::ReadAllLines("$files\languages.txt", $utf8) | Where-Object { $_ -match '^\[' -or ($_ -match '^([\w-]+) = ' -and $keys -contains $Matches[1]) }
         [IO.File]::WriteAllText("$tmp\setup-languages.txt", ($texts -join "`n") + "`n", $utf8)
         $hashed = [Text.Encoding]::UTF8.GetBytes($setupSource + "`n" + [IO.File]::ReadAllText("$tmp\setup-languages.txt") + "`n" + $about.repository + "`n" + [bool]$Test) + [IO.File]::ReadAllBytes("$src\app.ico")
@@ -95,6 +95,25 @@ try {
         [IO.File]::WriteAllText("$tmp\about.txt", "$($about.repository)`n$hash`n", $utf8)
         & "$fw\csc.exe" $common $ref "/resource:$tmp\setup-languages.txt,languages.txt" "/resource:$tmp\about.txt,about.txt" "/out:$(Join-Path $Release 'SimpleTube-setup.exe')" "$src\setup\Setup.cs"
         if ($LASTEXITCODE) { throw 'The installer did not compile' }
+        # the choices the installer offers (src\setup\choices.json), with the texts of all languages; published in the release "updates"
+        $lang = [ordered]@{}; $l = $null
+        foreach ($line in [IO.File]::ReadAllLines("$files\languages.txt", $utf8)) {
+            if ($line -match '^\[(\w+)\]$') { $l = @{}; $lang[$Matches[1]] = $l } elseif ($l -ne $null -and $line -match '^([\w-]+) = (.*)$') { $l[$Matches[1]] = $Matches[2].Replace('\n', "`n") }
+        }
+        function Texts($key) {
+            if (-not $lang['en'].ContainsKey($key)) { throw "src\setup\choices.json: the key '$key' is not in languages.txt" }
+            $t = [ordered]@{}; foreach ($c in $lang.Keys) { $t[$c] = if ($lang[$c].ContainsKey($key)) { $lang[$c][$key] } else { $lang['en'][$key] } }; $t
+        }
+        # every property is kept, label and hint (keys of languages.txt) become the texts of all languages
+        function Expand($item) {
+            $o = [ordered]@{}
+            foreach ($p in $item.PSObject.Properties) {
+                $o[$p.Name] = if ($p.Name -in 'label', 'hint') { Texts $p.Value } elseif ($p.Name -eq 'options') { ,@(foreach ($x in $p.Value) { Expand $x }) } else { $p.Value }
+            }
+            $o
+        }
+        $choices = foreach ($c in ([IO.File]::ReadAllText("$src\setup\choices.json") | ConvertFrom-Json).choices) { Expand $c }
+        [IO.File]::WriteAllText((Join-Path $Release 'setup-choices.json'), (ConvertTo-Json @{ choices = @($choices) } -Depth 6), $utf8)
     }
     "Built version $Version"
 } finally { if ([IO.Directory]::Exists($tmp)) { [IO.Directory]::Delete($tmp, $true) } }
