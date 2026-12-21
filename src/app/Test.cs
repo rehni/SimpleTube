@@ -160,6 +160,12 @@ namespace SimpleTube
                         Element<Button>("BtnRecommended").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                         Check("recommended removes the limits", Settings.Current.autoMaxResolution == 0 && Settings.Current.autoMaxFps == 0 && h.Codec + " " + h.Resolution + "p " + h.Fps == start, h.Codec + " " + h.Resolution + "p " + h.Fps);
                         history.Remove("test1"); Files.Write(Database.HistoryFile, history);
+                        // the clicked video did not load (player.lua closes then): the user is told, a later one that failed says nothing
+                        notice = ""; File.WriteAllText(PlaybackLog, "ERROR\thttps://www.youtube.com/watch?v=test1\nCLOSING\n"); ImportPlayback(); ShowStatus();
+                        Check("clicked video not loaded is told", notice == T("video-not-loaded") && txtStatus.Text == notice, txtStatus.Text);
+                        notice = ""; play(30); File.AppendAllText(PlaybackLog, "ERROR\thttps://www.youtube.com/watch?v=test2\n"); ImportPlayback();
+                        Check("later video not loaded is not told", notice == "", notice);
+                        history.Remove("test1"); Files.Write(Database.HistoryFile, history);
                     }
                     else if (co == "autostart") await Task.Delay(10000);       // TestAutostart ends it
                     else if (co == "kidssearch") await TestKidsSearch();

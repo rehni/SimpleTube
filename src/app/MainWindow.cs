@@ -529,6 +529,7 @@ namespace SimpleTube
         {
             mpv = null;
             try { ImportPlayback(); } catch (Exception e) { Files.Error("writing history: " + e); }
+            ShowStatus();
             Show(page);
             overlay.Visibility = Visibility.Collapsed;
 #if !TEST
@@ -594,7 +595,11 @@ namespace SimpleTube
                 {
                     int.TryParse(c[2], out p.Dropped); double.TryParse(c[3], NumberStyles.Float, CultureInfo.InvariantCulture, out p.Fps); int.TryParse(c[4], out p.Height);
                 }
-                else if (c[0] == "ERROR") { Files.Error("mpv: cannot load video " + (c.Length > 1 ? c[1] : "")); Files.Log("playback.log", "Cannot load " + (c.Length > 1 ? c[1] : "")); }
+                else if (c[0] == "ERROR")
+                {
+                    Files.Error("mpv: cannot load video " + (c.Length > 1 ? c[1] : "")); Files.Log("playback.log", "Cannot load " + (c.Length > 1 ? c[1] : ""));
+                    if (p == null) notice = T("video-not-loaded");      // the clicked video itself (player.lua then closes)
+                }
             }
             SavePlayback(p);
             Files.Write(Database.HistoryFile, history);

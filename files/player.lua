@@ -8,7 +8,7 @@
 --   END       id position maximum duration watched reason
 --   FRAMES    id dropped fps height                        (before POSITION and END: frames the computer did not manage to show)
 --   CLOSING
---   ERROR     address
+--   ERROR     address                                      (a video that did not load; when it is the first one, the player closes instead of playing another video)
 
 local msg = require 'mp.msg'
 local log_file = mp.get_opt('player-log')
@@ -19,6 +19,7 @@ local start_at = {}
 for id, s in (mp.get_opt('player-start') or ''):gmatch('([%w_-]+):(%d+)') do start_at[id] = tonumber(s) end
 
 local cur_id, cur_path
+local loaded_any = false           -- a video of the queue has loaded
 local pos, max_pos, duration, watched = 0, 0, 0, 0
 local state = 'loading'            -- loading / playing / closing
 local visible_until = 0
@@ -278,6 +279,7 @@ local function log_frames()
 end
 mp.register_event('file-loaded', function()
     drops_at_start = drops()
+    loaded_any = true
     cur_id = cur_path and cur_path:match('[?&]v=([%w_-]+)')
     duration = mp.get_property_number('duration', 0) or 0
     if cur_id then log_line('START', cur_id) end
@@ -305,6 +307,8 @@ mp.register_event('end-file', function(ev)
         log_line('END', cur_id, num(pos), num(max_pos), num(duration), num(watched), ev.reason or '?')
     elseif ev.reason == 'error' then
         log_line('ERROR', tostring(cur_path))
+        -- the clicked video did not load: another one would surprise the user, the application says what happened
+        if not loaded_any then quit() end
     end
     cur_id = nil
 end)
