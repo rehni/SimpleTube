@@ -242,11 +242,12 @@ namespace SimpleTube
         public static List<string> Order(Dictionary<string, Video> catalog, Dictionary<string, WatchRecord> history, List<string> previous)
         {
             var known = new HashSet<string>(previous);
-            var channels = new Dictionary<string, double>();
+            var channels = new Dictionary<string, double>(); var watched = new Dictionary<string, int>();
             foreach (var z in history.Values)
             {
                 if (Paths.NoChannel(z.channelId) || !z.ForThisMode) continue;
                 double o; channels.TryGetValue(z.channelId, out o); channels[z.channelId] = o + z.Preference();
+                int n; watched.TryGetValue(z.channelId, out n); if (z.plays > 0) watched[z.channelId] = n + 1;
             }
             var random = new Random(); var words = Interests.Words();
             var scores = new List<KeyValuePair<string, double>>();
@@ -261,7 +262,36 @@ namespace SimpleTube
                 if (Settings.Kids && !Settings.Young) s += (v.audience == "kids" ? 1 : 0) + (LooksForKids(v.title + " " + v.channel) ? 1.5 : 0);
                 scores.Add(new KeyValuePair<string, double>(v.id, s + 2.5 * random.NextDouble()));
             }
-            return previous.Concat(scores.OrderByDescending(x => x.Value).Select(x => x.Key)).ToList();
+            return previous.Concat(Varied(scores, catalog, history, watched)).ToList();
+        }
+        // One channel must not fill the page: each further video of a channel not yet seen loses a step of its score.
+        // The step is big after two watched videos of the channel and small after ten, so a channel liked for long gets more room.
+        static IEnumerable<string> Varied(List<KeyValuePair<string, double>> scores, Dictionary<string, Video> catalog, Dictionary<string, WatchRecord> history, Dictionary<string, int> watched)
+        {
+            var queues = new Dictionary<string, Queue<KeyValuePair<string, double>>>();
+            foreach (var x in scores.OrderByDescending(x => x.Value))
+            {
+                var v = catalog[x.Key];
+                // watched ones are not offered, they do not count; without the id of the channel its name decides
+                string c = history.ContainsKey(v.id) ? "#" + v.id : !Paths.NoChannel(v.channelId) ? v.channelId : "name:" + v.channel;
+                Queue<KeyValuePair<string, double>> q;
+                if (!queues.TryGetValue(c, out q)) queues[c] = q = new Queue<KeyValuePair<string, double>>();
+                q.Enqueue(x);
+            }
+            var placed = new Dictionary<string, int>();
+            while (queues.Count > 0)
+            {
+                string best = null; double top = double.MinValue;
+                foreach (var q in queues)
+                {
+                    int n, w; placed.TryGetValue(q.Key, out n); watched.TryGetValue(q.Key, out w);
+                    double s = q.Value.Peek().Value - n * 2.5 / (1 + w);
+                    if (s > top) { top = s; best = q.Key; }
+                }
+                var b = queues[best]; yield return b.Dequeue().Key;
+                int k; placed.TryGetValue(best, out k); placed[best] = k + 1;
+                if (b.Count == 0) queues.Remove(best);
+            }
         }
     }
 }

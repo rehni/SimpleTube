@@ -11,9 +11,10 @@
 #   tools\test-mode.ps1 -Mode interests -Settings '{"kids":3}'   learning from searches (Interests.cs)
 #   tools\test-mode.ps1 -Mode signin   the YouTube sign-in window; with SIMPLETUBE_WEBVIEW_PROFILE (a WebView2 profile signed in to Google) it signs in by itself
 #   tools\test-mode.ps1 -Mode benchmark -Seconds 600   the real test of this computer with YouTube (Benchmark.cs); SIMPLETUBE_MPV='--fs=no --geometry=640x360+20+20 --focus-on=never --ontop=no' keeps the player small and off the keyboard
+#   tools\test-mode.ps1 -Mode feedback -Data <folder>   with a catalog and history.json of that folder: the report lists the first 60 videos the New page offers
 #   tools\test-mode.ps1 -Mode restart         countdown, restart with the window and the launcher's "updating" window (window-restarting.png)
 # The tools are linked from the installed SimpleTube and the test build connects through curl.exe, so the firewall does not ask (CLAUDE.md).
-param([Parameter(Mandatory)][string]$Mode, [string]$Work = "$env:TEMP\simpletube-test\mode", [string]$Language = 'cs', [string]$Settings = '', [int]$Seconds = 180)
+param([Parameter(Mandatory)][string]$Mode, [string]$Work = "$env:TEMP\simpletube-test\mode", [string]$Language = 'cs', [string]$Settings = '', [int]$Seconds = 180, [string]$Data = '')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 function Stop-Mine { for ($k = 0; $k -lt 10; $k++) { $r = @(Get-Process SimpleTube, PlayerApp -ErrorAction SilentlyContinue | ? { $_.Path -like "$Work\*" }); if (!$r.Count) { return }; $r | Stop-Process -Force; Start-Sleep 1 } }
@@ -32,6 +33,8 @@ if ($Mode -ne 'updatecheck') { Get-ChildItem "$Work\app\*\component.json" | % { 
 New-Item -ItemType Directory "$Work\data" | Out-Null
 if (!$Settings) { $Settings = "{`"language`":`"$Language`"}" }
 [IO.File]::WriteAllText("$Work\data\settings.json", $Settings)
+# -Data <folder>: its files (a catalog, history.json...) go into data\ first; catalogs get the time of now, so no refresh starts
+if ($Data) { Copy-Item "$Data\*" "$Work\data" -Recurse -Force; Get-ChildItem "$Work\data\catalog-*.json" | % { $_.LastWriteTime = Get-Date } }
 if ($Mode -eq 'stalestatus') { New-Item -ItemType Directory "$Work\data\updates" -Force | Out-Null; [IO.File]::WriteAllText("$Work\data\updates\status.txt", 'ready') }
 $env:SIMPLETUBE_TEST = $Mode
 if ($Mode -eq 'autostart') { Start-Process "$Work\SimpleTube.exe" -ArgumentList '--tray', '--autostart' -WindowStyle Hidden | Out-Null }

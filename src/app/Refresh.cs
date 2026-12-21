@@ -119,7 +119,7 @@ namespace SimpleTube
         {
             int exitCode; var list = new List<Video>();
             string v = YtDlp(string.Format("--ignore-config --cache-dir \"{0}\" --encoding utf-8 --js-runtimes \"deno:{1}\" --extractor-args \"youtube:lang={4}\" --flat-playlist --playlist-end {2} --ignore-errors --no-warnings " +
-                "--print \"%(id)s\t%(duration)s\t%(channel)s\t%(channel_id)s\t%(live_status)s\t%(title)s\" \"{3}\"",
+                "--print \"%(id)s\t%(duration)s\t%(channel,playlist_channel)s\t%(channel_id,playlist_channel_id)s\t%(live_status)s\t%(title)s\" \"{3}\"",
                 Path.Combine(Paths.Data, @"cache\yt-dlp"), Paths.Deno, count, address.Replace("\"", ""), language == "zh" ? "zh-CN" : language), out exitCode);
             foreach (var r in v.Split('\n'))
             {
@@ -127,7 +127,7 @@ namespace SimpleTube
                 if (c.Length < 6 || c[0].Length != 11 || live.Contains(c[4])) continue;
                 double length; double.TryParse(c[1], NumberStyles.Float, CultureInfo.InvariantCulture, out length);
                 if (length < 150 || length > 4 * 3600) continue;       // no short clips or endless loops
-                // a video of several channels together has no channel id (NA)
+                // the videos of a channel's page name it only as the playlist's; a video of several channels together has no channel id (NA)
                 list.Add(new Video { id = c[0], title = c[5], channel = c[2], channelId = c[3] == "NA" ? "" : c[3], duration = (int)length, source = source, added = DateTime.Now.ToString("o") });
             }
             if (exitCode != 0 && list.Count == 0) throw new WebException("yt-dlp ended with " + exitCode);
@@ -144,7 +144,11 @@ namespace SimpleTube
                 if (onlyLanguage && !Picker.InLanguage(n)) continue;
                 found++;
                 Video s;
-                if (catalog.TryGetValue(n.id, out s)) { s.title = n.title; if (Weight(source) > Weight(s.source)) s.source = source; }
+                if (catalog.TryGetValue(n.id, out s))
+                {
+                    s.title = n.title; if (Weight(source) > Weight(s.source)) s.source = source;
+                    if (Paths.NoChannel(s.channelId) && !Paths.NoChannel(n.channelId)) { s.channel = n.channel; s.channelId = n.channelId; }     // read before without it
+                }
                 else catalog[n.id] = n;
             }
             Log(string.Format("  {0} videos: {1}", found, address));
