@@ -290,13 +290,15 @@ namespace SimpleTube
             var b = benchmark = new Benchmark(); var h = Hardware.Current;
             b.Title = T("bench-title"); b.Stop = T("bench-stop"); b.Accent = Theme.AccentBgr;
             string cache = Path.Combine(Paths.Data, "cache"), input = Path.Combine(Paths.TempDir, "benchmark-input.conf");
-            File.WriteAllText(input, "ESC quit\nq quit\nSPACE quit\nENTER quit\nMBTN_LEFT quit\nMBTN_RIGHT quit\n");
+            // only Esc and the right mouse button stop it; other keys and clicks do nothing (no built-in bindings, no default ones)
+            File.WriteAllText(input, "ESC quit\nMBTN_RIGHT quit\n");
             int screen = PlaybackScreen();
             var a = new List<string> {
                 "--no-config", "--profile=fast", Quote("--osd-font=Segoe UI"), "--vo=gpu", "--framedrop=vo", "--idle=yes", "--force-window=immediate", "--fs", "--ontop",
                 "--mute=yes", "--aid=no", "--sid=no", "--keep-open=yes", "--cache=yes", "--demuxer-max-bytes=150MiB", "--demuxer-readahead-secs=40",
                 Quote("--title=SimpleTube"), "--screen=" + screen, "--fs-screen=" + screen,
-                "--osc=no", "--osd-bar=no", "--osd-playing-msg=", "--input-default-bindings=no", Quote("--input-conf=" + input),
+                "--osc=no", "--osd-bar=no", "--osd-playing-msg=", "--input-default-bindings=no", "--input-builtin-bindings=no", Quote("--input-conf=" + input),
+                "--cursor-autohide=always", "--window-dragging=no",
                 "--load-console=no", "--load-select=no", "--load-commands=no", "--load-stats-overlay=no", "--load-positioning=no", "--load-context-menu=no",
                 Quote("--gpu-shader-cache-dir=" + Path.Combine(cache, "mpv")),
                 Quote("--script-opts-append=ytdl_hook-ytdl_path=" + Paths.YtDlp),
