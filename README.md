@@ -23,7 +23,7 @@ A lightweight player for YouTube that plays smoothly on very old and slow Window
 
 **[⬇ Download](#download)** &nbsp;·&nbsp; **[🎯 Why it exists](#why-it-exists)** &nbsp;·&nbsp; **[✨ Why SimpleTube](#why-it-is-simply-better)** &nbsp;·&nbsp; **[🖼️ Screenshots](#screenshots)** &nbsp;·&nbsp; **[🛡️ For parents](#for-parents)** &nbsp;·&nbsp; **[⚙️ Automatic](#simply-automatic-how-it-picks-the-picture)** &nbsp;·&nbsp; **[❓ FAQ](#faq)** &nbsp;·&nbsp; **[💡 Missing something?](#-missing-something-simply-ask)** &nbsp;·&nbsp; **[🛠️ For developers](#for-developers)**
 
-<img src="docs/screenshots/home-dark.jpg" alt="SimpleTube: a grid of big video pictures, a menu with New, Continue, Favorites and Watched" width="860">
+<img src="docs/screenshots/home-dark.jpg" alt="SimpleTube: a grid of big video pictures, a search box on top and a menu with Home, History and Favorites" width="860">
 
 <sub>Independent open-source software, not affiliated with YouTube or Google.</sub>
 
@@ -187,7 +187,7 @@ English · Čeština · Slovenčina · Deutsch · Français · Español · Portu
 <td width="50%" align="center"><img src="docs/screenshots/kids-question.jpg" alt="A question: Unrestricted? Videos that are not meant for children will be offered too."><br><sub><b>Clear questions.</b> Nothing important changes without asking.</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/screenshots/search.jpg" alt="Search: a box with the words lego build, an earlier search to click again, and a grid of found videos"><br><sub><b>Search when you want it.</b> Write, click, watch. Earlier searches stay to click again.</sub></td>
+<td width="50%"><img src="docs/screenshots/search.jpg" alt="Search on Home: a box with the words lego build, an earlier search to click again, Back to Home and a grid of found videos"><br><sub><b>Search when you want it.</b> Right on Home: write, click, watch. Earlier searches stay to click again and are suggested while you write.</sub></td>
 <td width="50%" valign="top"><br><sub><b>Always up to date.</b> Updates come by themselves. Impatient? <b>Check for a new version</b> in Settings, tab Program.</sub></td>
 </tr>
 </table>
