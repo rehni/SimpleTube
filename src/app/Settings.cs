@@ -69,7 +69,9 @@ namespace SimpleTube
             return "bv*" + k + h + "+ba/b" + k + h + "/bv*" + h + "+ba/bv*" + v + "+ba/b";
         }
         // automatic: Direct3D 11, for old drivers without it (Hardware.OnlyDxva2) DXVA2 with the frames kept in the card, which spares the processor; copied back as the last way
-        public string Hwdec() { return decoding == "d3d11" ? "d3d11va" : decoding == "dxva2" || (decoding == "auto" && Hardware.Current.OnlyDxva2) ? "dxva2,dxva2-copy" : decoding == "cpu" ? "no" : "d3d11va,dxva2-copy"; }
+        // mpv tries them in this order. DXVA2 is one choice: without copying the frames back when the card and its driver can (dxva2),
+        // otherwise with copying (dxva2-copy); the report says which one played (FRAMES in player.lua)
+        public string Hwdec() { return decoding == "d3d11" ? "d3d11va" : decoding == "dxva2" || (decoding == "auto" && Hardware.Current.OnlyDxva2) ? "dxva2,dxva2-copy" : decoding == "cpu" ? "no" : "d3d11va,dxva2,dxva2-copy"; }
     }
 
     public static class Language

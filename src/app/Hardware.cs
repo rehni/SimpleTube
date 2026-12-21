@@ -1,6 +1,6 @@
 // What this computer can do. Nothing is guessed from the name of the graphics card: its driver itself tells which codecs
 // it can decode and up to which resolution (D3D11 Video). Drivers older than Windows 8 (WDDM 1.1, e.g. the first Intel HD Graphics)
-// have no D3D11 Video; DXVA2 is asked then, which mpv uses for them (dxva2-copy). The "Automatic" settings are chosen from that.
+// have no D3D11 Video; DXVA2 is asked then, which mpv uses for them (dxva2 without copying the frames back when it can, else dxva2-copy). The "Automatic" settings are chosen from that.
 using System;
 using System.Collections.Generic;
 using System.Linq;
