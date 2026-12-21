@@ -5,7 +5,7 @@ Read README.md first: folder structure, updates, building.
 ## Goal
 
 A click-only YouTube player for people who cannot use a computer well, and for children, on slow old Windows computers.
-Slogan: "A lightweight player for YouTube. Not just for kids."
+Slogan: "A lightweight player for YouTube. Not just for kids and seniors."
 
 ## Decisions of the owner
 

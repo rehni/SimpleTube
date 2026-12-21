@@ -8,7 +8,7 @@
 
 **No ads. No sign-in needed. No gaming PC needed. Simply YouTube.**
 
-A lightweight player for YouTube that plays smoothly on very old and slow Windows PCs, the kind that sits in a drawer or at grandma's. Made for children, seniors and everyone in between. **Not just for kids.**
+A lightweight player for YouTube that plays smoothly on very old and slow Windows PCs, the kind that sits in a drawer or at grandma's. Made for children, seniors and everyone in between. **Not just for kids and seniors.**
 
 <b>4 modes:</b>&nbsp; <a href="#for-parents"><img src="docs/modes.png" alt="Unrestricted, Kids, Young, Senior" width="387" align="middle"></a><br>
 <sub>for children, guarded by a parental lock, and for seniors</sub>

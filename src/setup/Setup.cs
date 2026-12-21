@@ -36,7 +36,7 @@ using Microsoft.Win32;
 [assembly: AssemblyCompany("rehni")]
 [assembly: AssemblyCopyright("Copyright © 2026 rehni. GPL-3.0, https://github.com/rehni/SimpleTube")]
 [assembly: AssemblyDescription("Installs SimpleTube for the current user from the GitHub releases of the project")]
-[assembly: AssemblyVersion("1.0.0")]        // own version of the installer, raised when it changes (it is one file for many versions of SimpleTube)
+[assembly: AssemblyVersion("1.0.1")]        // own version of the installer, raised when it changes (it is one file for many versions of SimpleTube)
 
 // update.json of the release "updates", as the launcher reads it (Updates.cs); size only for the progress
 public class Part { public string name, version, url, sha256; public long size; }
@@ -337,8 +337,14 @@ static class Setup
     // Content of the window, built again after a change of the language
     static string startup;      // start with Windows, kept over a change of the language
     static StackPanel versionPanel;
+#if TEST
+    static int fills;           // how many times the window was built, for --window-test
+#endif
     static void Fill(Window w, bool removing)
     {
+#if TEST
+        fills++;
+#endif
         w.FlowDirection = code == "ar" ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         var page = new StackPanel { Margin = new Thickness(30, 26, 30, 28) }; w.Content = page;
         var logo = new Grid { Width = 44, Height = 44, FlowDirection = FlowDirection.LeftToRight, Margin = new Thickness(0, 0, 14, 0) };
@@ -804,7 +810,9 @@ static class Setup
         // the versions are asked for at once, the user may choose one before installing
         // the versions first, then the choices of the window (without setup-choices.json, a broken release, the built-in ones are enough);
         // without a connection again every 5 s, the window then fills itself, once, centered again for its new height
-        if (!removing) window.ContentRendered += (s, e) => new Thread(() =>
+        // only once: WPF raises ContentRendered again after every Fill, which would start this again and again (the window rebuilt itself endlessly, clicks and keys were lost)
+        bool started = false;
+        if (!removing) window.ContentRendered += (s, e) => { if (started) return; started = true; new Thread(() =>
         {
             for (; ; Thread.Sleep(5000))
             {
@@ -817,7 +825,17 @@ static class Setup
                 }));
                 if (found) return;
             }
-        }) { IsBackground = true }.Start();
+        }) { IsBackground = true }.Start(); };
+#if TEST
+        // the real window off the screen for 8 s, then fills.txt says how many times it was built (2: the waiting screen and the choices)
+        if (arg.Contains("--window-test"))
+        {
+            window.WindowStartupLocation = WindowStartupLocation.Manual; window.Left = -4000; window.ShowActivated = false;
+            var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(8) };
+            timer.Tick += (s, e) => { File.WriteAllText(Path.Combine(testDir, "fills.txt"), fills.ToString()); Application.Current.Shutdown(); };
+            timer.Start();
+        }
+#endif
         new Application().Run(window);
         return 0;
     }

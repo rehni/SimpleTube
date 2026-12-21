@@ -47,6 +47,9 @@ Remove-Item $errorFile -ErrorAction SilentlyContinue
 $loading = Join-Path $env:SIMPLETUBE_SETUP 'setup-loading.png'
 Check 'picture while loading' ((Run $setup '--screenshot --loading') -eq 0 -and (Test-Path $loading)) $loading
 Check 'picture' ((Run $setup '--screenshot') -eq 0 -and (Test-Path (Join-Path $env:SIMPLETUBE_SETUP 'setup.png'))) (Join-Path $env:SIMPLETUBE_SETUP 'setup.png')
+$fills = Join-Path $env:SIMPLETUBE_SETUP 'fills.txt'; Remove-Item $fills -ErrorAction SilentlyContinue
+$code = Run $setup '--window-test'; $built = if (Test-Path $fills) { [int](Get-Content $fills) } else { -1 }
+Check 'window built once after loading, not again and again' ($code -eq 0 -and $built -ge 1 -and $built -le 2) "exit $code, built $built times in 8 s"
 $pictures = 'setup-older.png', 'setup-list-language.png', 'setup-list-version.png', 'setup-list-kids.png' | ForEach-Object { Join-Path $env:SIMPLETUBE_SETUP $_ }
 Check 'pictures of the choices' ((Run $setup '--screenshot --versions') -eq 0 -and @($pictures | Where-Object { Test-Path $_ }).Count -eq 4) ($pictures -join ', ')
 # without a connection the window says it waits for it
