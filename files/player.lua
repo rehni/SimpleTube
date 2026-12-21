@@ -1,27 +1,30 @@
 -- Playback in mpv: simple controls and a log for statistics.
 --   left click = pause / resume, click on the timeline = seek, right button, Esc, Backspace, Delete, Q, Stop = quit
 -- Options (script-opts): player-opening, player-closing = texts while loading and closing, player-noads = note under the loading text, player-log = where to write, player-start = "id:seconds;id:seconds" (where to continue),
---   player-accent = the accent color of the application as BBGGRR (red when missing)
+--   player-accent = the accent color of the application as BBGGRR (red when missing),
+--   player-cannot-play, player-back, player-why-<reason> = texts when the clicked video does not load (reasons in why_of)
 -- Written lines (separated by tabs):
 --   START     id
 --   POSITION  id position maximum duration watched        (every 30 s, so that nothing is lost when the computer is switched off)
 --   END       id position maximum duration watched reason
 --   FRAMES    id dropped fps height                        (before POSITION and END: frames the computer did not manage to show)
 --   CLOSING
---   ERROR     address                                      (a video that did not load; when it is the first one, the player closes instead of playing another video)
+--   ERROR     address reason                               (a video that did not load; when it is the first one, the player says why and closes instead of playing another video)
 
 local msg = require 'mp.msg'
 local log_file = mp.get_opt('player-log')
 local text_opening, text_closing = mp.get_opt('player-opening') or '…', mp.get_opt('player-closing') or '…'
 local accent = (mp.get_opt('player-accent') or ''):match('^%x%x%x%x%x%x$') or '2F12E0'
 local text_noads = mp.get_opt('player-noads') or ''      -- loading takes a while, the user should know why
+local text_cannot, text_back = mp.get_opt('player-cannot-play') or '', mp.get_opt('player-back') or ''
+local failed_reason = ''           -- shown in state 'failed'
 local start_at = {}
 for id, s in (mp.get_opt('player-start') or ''):gmatch('([%w_-]+):(%d+)') do start_at[id] = tonumber(s) end
 
 local cur_id, cur_path
 local loaded_any = false           -- a video of the queue has loaded
 local pos, max_pos, duration, watched = 0, 0, 0, 0
-local state = 'loading'            -- loading / playing / closing
+local state = 'loading'            -- loading / playing / failed / quit
 local visible_until = 0
 local volume_open = false          -- the volume slider is shown: mouse over the speaker or the slider
 local volume_until = 0             -- ... or for a while after a change by the wheel or the keys
@@ -85,7 +88,14 @@ local function draw()
     if not w then return end
     ov.res_x, ov.res_y = w, h
     local e = {}
-    if state ~= 'playing' then
+    if state == 'failed' then
+        e[1] = rect(0, 0, w, h, '000000', '00')
+        e[2] = text(w / 2, h / 2 - 60 * s, 5, 44 * s, text_cannot)
+        -- each sentence on its own line (libass does not wrap positioned text)
+        local why, y = (mp.get_opt('player-why-' .. failed_reason) or ''):gsub('([%.!?。])%s+', '%1\n'), h / 2 + 10 * s
+        for line in why:gmatch('[^\n]+') do e[#e + 1] = text(w / 2, y, 8, 30 * s, line, '\\b0\\1c&HDDDDDD&'); y = y + 44 * s end
+        e[#e + 1] = text(w / 2, h - 80 * s, 5, 24 * s, text_back, '\\b0\\1c&H999999&')
+    elseif state ~= 'playing' then
         e[1] = rect(0, 0, w, h, '000000', '00')
         e[2] = text(w / 2, h / 2, 5, 48 * s, state == 'quit' and text_closing or text_opening)
         if state ~= 'quit' and text_noads ~= '' then e[3] = text(w / 2, h / 2 + 70 * s, 5, 28 * s, text_noads, '\\b0\\1c&HAAAAAA&') end
@@ -174,6 +184,7 @@ local function click(ev)
         if dragging then dragging = false; follow_mouse() end
         return
     elseif ev.event ~= 'down' and ev.event ~= 'press' then return end
+    if state == 'failed' then quit() return end
     if state ~= 'playing' then return end
     local x, y = mp.get_mouse_pos()
     local w, h, s, bar = layout()
@@ -260,9 +271,9 @@ mp.add_periodic_timer(0.5, function() if state == 'playing' then draw() end end)
 
 -- ---------------- progress of the video ----------------
 mp.register_event('start-file', function()
-    cur_id, cur_path = nil, mp.get_property('path')
+    cur_id, cur_path, last_error = nil, mp.get_property('path'), ''
     pos, max_pos, duration, watched = 0, 0, 0, 0
-    if state ~= 'quit' then state = 'loading'; draw() end
+    if state ~= 'quit' and state ~= 'failed' then state = 'loading'; draw() end
 end)
 mp.add_hook('on_load', 5, function()
     local id = (mp.get_property('path') or ''):match('[?&]v=([%w_-]+)')
@@ -273,13 +284,17 @@ mp.add_hook('on_load', 5, function()
 end)
 local drops_at_start = 0
 local function drops() return (mp.get_property_number('frame-drop-count', 0) or 0) + (mp.get_property_number('decoder-frame-drop-count', 0) or 0) end
+-- remembered while the video plays: at its end the properties are already gone
+local fps_seen, height_seen = 0, 0
+mp.observe_property('container-fps', 'number', function(_, v) if v and v > 0 then fps_seen = v end end)
+mp.observe_property('height', 'number', function(_, v) if v and v > 0 then height_seen = v end end)
 local function log_frames()
-    local fps = mp.get_property_number('container-fps', 0) or 0
-    log_line('FRAMES', cur_id, num(math.max(0, drops() - drops_at_start)), string.format('%.2f', fps), num(mp.get_property_number('height', 0) or 0))
+    log_line('FRAMES', cur_id, num(math.max(0, drops() - drops_at_start)), string.format('%.2f', fps_seen), num(height_seen))
 end
 mp.register_event('file-loaded', function()
     drops_at_start = drops()
     loaded_any = true
+    fps_seen, height_seen = mp.get_property_number('container-fps', 0) or 0, mp.get_property_number('height', 0) or 0
     cur_id = cur_path and cur_path:match('[?&]v=([%w_-]+)')
     duration = mp.get_property_number('duration', 0) or 0
     if cur_id then log_line('START', cur_id) end
@@ -301,14 +316,39 @@ mp.add_periodic_timer(30, function()
         log_line('POSITION', cur_id, num(pos), num(max_pos), num(duration), num(watched))
     end
 end)
+-- why yt-dlp could not get the video, from its error message (mpv passes it on from the ytdl hook)
+last_error = ''
+mp.enable_messages('error')
+mp.register_event('log-message', function(m)
+    if m.prefix == 'ytdl_hook' and m.text:find('ERROR') then last_error = m.text end
+end)
+function why_of(t)
+    t = (t or ''):lower()
+    local function has(...) for _, k in ipairs({...}) do if t:find(k, 1, true) then return true end end return false end
+    if has('not a bot') then return 'bot'
+    elseif has('private video') then return 'private'
+    elseif has('confirm your age', 'age-restricted', 'inappropriate for some users') then return 'age'
+    elseif has('premieres', 'live event will begin', 'upcoming') then return 'upcoming'
+    elseif has('your country', 'geo restrict', 'geo-restrict') then return 'country'
+    elseif has('unavailable', 'removed', 'terminated', 'does not exist', 'no longer available') then return 'removed'
+    elseif has('unable to download', 'getaddrinfo', 'timed out', 'connection', 'resolve', 'network') then return 'network'
+    end
+    return 'other'
+end
 mp.register_event('end-file', function(ev)
     if cur_id then
         log_frames()
         log_line('END', cur_id, num(pos), num(max_pos), num(duration), num(watched), ev.reason or '?')
     elseif ev.reason == 'error' then
-        log_line('ERROR', tostring(cur_path))
-        -- the clicked video did not load: another one would surprise the user, the application says what happened
-        if not loaded_any then quit() end
+        local reason = why_of(last_error)
+        log_line('ERROR', tostring(cur_path), reason)
+        -- the clicked video did not load: another one would surprise the user. Say why, stop the queue, close after a while or a click.
+        if not loaded_any and state ~= 'quit' then
+            state, failed_reason = 'failed', reason
+            mp.set_property('idle', 'yes'); mp.command('stop')
+            draw()
+            mp.add_timeout(12, quit)
+        end
     end
     cur_id = nil
 end)

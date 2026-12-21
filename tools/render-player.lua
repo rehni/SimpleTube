@@ -27,6 +27,10 @@ mp.create_osd_overlay = function(f)
     end
     return o
 end
+-- the screen of a video that did not load: drawn once, then mpv ends before player.lua closes by itself
+if mp.get_opt('render-failed') then
+    mp.register_event('end-file', function() mp.add_timeout(0.5, function() mp.command('quit') end) end)
+end
 mp.register_event('playback-restart', function()
     mp.add_timeout(0.3, function()
         for k in keys:gmatch('%S+') do mp.commandv('keypress', k) end

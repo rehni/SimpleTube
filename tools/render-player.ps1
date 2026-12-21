@@ -3,8 +3,9 @@
   tools\render-player.ps1 -Out picture.png [-Volume 50] [-Keys 'DOWN UP'] [-Background frame.jpg]
   Keys are mpv key names pressed after the start (DOWN/UP = volume, LEFT/RIGHT = seek).
   Background is a picture shown instead of the test pattern, Title, Length and Position (seconds) are those of the pretended video (for README pictures).
+  -Failed <reason> [-Language cs]: the screen shown when the clicked video does not load (reasons: why_of in player.lua), texts from files\languages.txt.
 #>
-param([Parameter(Mandatory)][string]$Out, [int]$Volume = 50, [string]$Keys = '', [string]$Background = '', [string]$Title = '', [int]$Length = 0, [int]$Position = 0, [string]$Accent = '')
+param([Parameter(Mandatory)][string]$Out, [int]$Volume = 50, [string]$Keys = '', [string]$Background = '', [string]$Title = '', [int]$Length = 0, [int]$Position = 0, [string]$Accent = '', [string]$Failed = '', [string]$Language = 'en')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $mpv = Join-Path $root 'programs\mpv\mpv.exe'
@@ -13,6 +14,18 @@ $ass = [IO.Path]::ChangeExtension($Out, '.ass')
 $opts = "render-out=$ass,render-keys=$Keys,render-length=$Length,render-position=$Position,render-player=$((Join-Path $root 'files\player.lua') -replace '\\','/')"
 if ($Accent) { $opts += ",player-accent=$Accent" }      # BBGGRR, as the application passes it
 $a = '--no-config', '--vo=null', '--ao=null', "--volume=$Volume", "--force-media-title=$Title", "--script=$(Join-Path $PSScriptRoot 'render-player.lua')", "--script-opts=$opts", 'av://lavfi:testsrc2=s=1366x768:d=30'
+if ($Failed)
+{
+    # a file that cannot be opened, with the texts of the application
+    $t = @{}; $in = $false
+    foreach ($l in Get-Content (Join-Path $root 'files\languages.txt') -Encoding UTF8)
+    {
+        if ($l -match '^\[(.+)\]$') { $in = $Matches[1] -eq $Language; continue }
+        if ($in -and $l -match '^([\w-]+) = (.*)$') { $t[$Matches[1]] = $Matches[2] }
+    }
+    $a = $a[0..($a.Count - 2)] + "--script-opts-append=render-failed=yes" + "--script-opts-append=player-cannot-play=$($t['cannot-play'])" + "--script-opts-append=player-back=$($t['click-back'])" +
+        "--script-opts-append=player-why-other=$($t["why-$Failed"])" + 'C:\missing\video.mp4'
+}
 $a = $a | ForEach-Object { '"' + $_ + '"' }
 $p = Start-Process $mpv $a -WindowStyle Hidden -PassThru
 if (-not $p.WaitForExit(30000)) { $p.Kill(); throw 'mpv did not end' }

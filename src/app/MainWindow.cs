@@ -499,8 +499,10 @@ namespace SimpleTube
                 Quote("--input-conf=" + Path.Combine(Paths.AppDir, "input.conf")),
                 Quote("--script-opts-append=player-log=" + PlaybackLog),
                 // the player's own record for reports (Feedback.cs): this playback and the one before
-                Quote("--log-file=" + MpvLog)
+                Quote("--log-file=" + MpvLog),
+                Quote("--script-opts-append=player-cannot-play=" + T("cannot-play")), Quote("--script-opts-append=player-back=" + T("click-back"))
             };
+            foreach (var r in WhyNotLoaded) a.Add(Quote("--script-opts-append=player-why-" + r + "=" + T("why-" + r)));
             try { if (File.Exists(MpvLog)) File.Copy(MpvLog, Paths.InData("mpv-previous.log"), true); } catch { }
             Files.Log("playback.log", "Start: hwdec " + Settings.Current.Hwdec() + ", format " + Settings.Current.Format() + ", screen " + PlaybackScreen() + ", " + string.Join(" ", queue));
             if (position.Count > 0) a.Add("--script-opts-append=player-start=" + string.Join(";", position));
@@ -538,6 +540,8 @@ namespace SimpleTube
             if (CatalogAge() > 1) StartRefresh();
         }
 
+        // why yt-dlp could not get a video (why_of in player.lua), each has the text "why-<reason>"
+        static readonly string[] WhyNotLoaded = { "bot", "private", "age", "upcoming", "country", "removed", "network", "other" };
         class Playback { public string Id, Reason; public int Position, Duration, Watched, Dropped, Height; public double Fps; }
         static string MpvLog { get { return Paths.InData("mpv.log"); } }
         // one line per video for reports (Feedback.cs): what was played and how it went
@@ -598,7 +602,8 @@ namespace SimpleTube
                 else if (c[0] == "ERROR")
                 {
                     Files.Error("mpv: cannot load video " + (c.Length > 1 ? c[1] : "")); Files.Log("playback.log", "Cannot load " + (c.Length > 1 ? c[1] : ""));
-                    if (p == null) notice = T("video-not-loaded");      // the clicked video itself (player.lua then closes)
+                    // the clicked video itself (player.lua showed why and closed): the reason stays in the status line
+                    if (p == null) notice = T("cannot-play") + ": " + T("why-" + (c.Length > 2 && WhyNotLoaded.Contains(c[2]) ? c[2] : "other"));
                 }
             }
             SavePlayback(p);
