@@ -2,7 +2,7 @@
   Tests the installer of a test build, hidden, in %TEMP%\simpletube-test\setup. It downloads from a test release on the disk (file:///), not from GitHub:
     tools\test-setup.ps1
   - the test release is version 1.1 and lists the older 1.0 and 0.25 (releases.json, their portable zips); 0.25 only with --all-versions
-  - pictures: setup.png (the choices of setup-choices.json), setup-offline.png (no connection, "Waiting for the internet connection"), setup-older.png (1.0 chosen, the note under it), the lists setup-list-language.png,
+  - pictures: setup-loading.png (before the versions are known), setup.png (the choices of setup-choices.json), setup-offline.png (no connection, "Waiting for the internet connection"), setup-older.png (1.0 chosen, the note under it), the lists setup-list-language.png,
     setup-list-version.png and setup-list-kids.png (who is watching)
   - silent installations with --autostart=maximized / minimized / tray and without it:
     the Run value SimpleTubeTest (with --tray --autostart) and "startup" in data\settings.json
@@ -44,6 +44,8 @@ $hold = Join-Path $installed 'data\updates\hold.txt'
 $errorFile = Join-Path $env:TEMP 'simpletube-setup-error.txt'
 Remove-Item $errorFile -ErrorAction SilentlyContinue
 
+$loading = Join-Path $env:SIMPLETUBE_SETUP 'setup-loading.png'
+Check 'picture while loading' ((Run $setup '--screenshot --loading') -eq 0 -and (Test-Path $loading)) $loading
 Check 'picture' ((Run $setup '--screenshot') -eq 0 -and (Test-Path (Join-Path $env:SIMPLETUBE_SETUP 'setup.png'))) (Join-Path $env:SIMPLETUBE_SETUP 'setup.png')
 $pictures = 'setup-older.png', 'setup-list-language.png', 'setup-list-version.png', 'setup-list-kids.png' | ForEach-Object { Join-Path $env:SIMPLETUBE_SETUP $_ }
 Check 'pictures of the choices' ((Run $setup '--screenshot --versions') -eq 0 -and @($pictures | Where-Object { Test-Path $_ }).Count -eq 4) ($pictures -join ', ')

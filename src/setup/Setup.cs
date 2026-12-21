@@ -380,8 +380,9 @@ static class Setup
             return;
         }
         body.Children.Add(NewText(T("slogan"), 16, "#AAAAAA"));
-        // no connection yet: the window says so and fills itself when it comes (Main tries again)
-        if (offline) { var t = NewText(T("setup-waiting"), 15, "#E0122F"); t.Margin = new Thickness(0, -8, 0, 14); body.Children.Add(t); }
+        // until the versions and the choices are downloaded only a moving bar, so that the choices do not change under the user's hands;
+        // without a connection the window says so and fills itself when it comes (Main tries again every 5 s)
+        if (!loaded) { Waiting(body); return; }
         var settings = ReadSettings(); bool before = File.Exists(exe);
         // the first value of a choice: as the installed application has it, else the default of the file; kept over a change of the language
         Func<string, object, object> initial = (key, def) => { if (!picked.ContainsKey(key)) picked[key] = before && settings.ContainsKey(key) ? settings[key] : def; return picked[key]; };
@@ -455,7 +456,6 @@ static class Setup
         {
             bool a = true.Equals(picked["#desktop"]), b = true.Equals(picked["#menu"]); string c = startup;
             string language = code; var values = offered.ToDictionary(x => x, x => picked[x]);
-            begun = true;
             run(T("setup-working"), p =>
             {
                 if (choices == null && !FindChoices()) throw new Exception(T("setup-offline"));
@@ -466,6 +466,16 @@ static class Setup
                 NewButton(T("bench-run"), "#3D3D3D", () => { Process.Start(new ProcessStartInfo(exe, "--benchmark") { UseShellExecute = false, WorkingDirectory = installDir }); w.Close(); }),
                 NewButton(T("close"), "#3D3D3D", w.Close) }));
         }) } });
+    }
+    // a bar moving from left to right, with what the installer waits for
+    static void Waiting(StackPanel body)
+    {
+        body.Children.Add(NewText(offline ? T("setup-waiting") : T("setup-loading"), 17, offline ? "#E0122F" : "#F1F1F1"));
+        var bar = new Border { Background = C(offline ? "#5A5A5A" : "#E0122F"), CornerRadius = new CornerRadius(4), Width = 120, HorizontalAlignment = HorizontalAlignment.Left };
+        var move = new TranslateTransform(); bar.RenderTransform = move;
+        body.Children.Add(new Border { Background = C("#272727"), CornerRadius = new CornerRadius(4), Height = 8, Child = bar, ClipToBounds = true, Margin = new Thickness(0, 4, 0, 14) });
+        move.BeginAnimation(TranslateTransform.XProperty, new System.Windows.Media.Animation.DoubleAnimation(-120, 500, new Duration(TimeSpan.FromSeconds(1.6))) { RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever });
+        if (offline) body.Children.Add(NewText(T("setup-waiting-info"), 14, "#AAAAAA"));
     }
     static void ShowVersions()
     {
@@ -496,8 +506,8 @@ static class Setup
     static readonly System.Web.Script.Serialization.JavaScriptSerializer Json = new System.Web.Script.Serialization.JavaScriptSerializer();
     static List<Dictionary<string, object>> layout;                 // null until downloaded
     static readonly Dictionary<string, object> picked = new Dictionary<string, object>();       // setting (or #desktop, #menu) -> value
-    static bool begun;          // the installation started, the window is not built again
     static bool offline;        // the list of versions could not be downloaded yet
+    static bool loaded;         // the versions are known (and the choices, unless the release lacks them): the window shows its choices
     static bool FindLayout()
     {
         try
@@ -767,7 +777,7 @@ static class Setup
         {
             bool versions = arg.Contains("--versions");
             if (versions && FindChoices() && choices.Count > 1) chosen = choices[1];
-            if (!removing) { FindLayout(); if (choices == null && !FindChoices()) offline = true; }
+            if (!removing && !arg.Contains("--loading")) { if (choices == null && !FindChoices()) offline = true; else { FindLayout(); loaded = true; } }
             var t = CreateWindow(removing); t.WindowStartupLocation = WindowStartupLocation.Manual; t.Left = -4000; t.ShowActivated = false; t.Show(); t.UpdateLayout();
             Action<FrameworkElement, int, int, string> save = (v, width, height, name) =>
             {
@@ -775,7 +785,7 @@ static class Setup
                 var en = new System.Windows.Media.Imaging.PngBitmapEncoder(); en.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(m)); using (var f = File.Create(Path.Combine(testDir, name))) en.Save(f);
             };
             var c = (FrameworkElement)t.Content;
-            save(t, (int)c.ActualWidth + 60, (int)c.ActualHeight + 54, removing ? "uninstall.png" : offline ? "setup-offline.png" : versions ? "setup-older.png" : "setup.png");
+            save(t, (int)c.ActualWidth + 60, (int)c.ActualHeight + 54, removing ? "uninstall.png" : offline ? "setup-offline.png" : !loaded ? "setup-loading.png" : versions ? "setup-older.png" : "setup.png");
             // the lists are drawn without opening them, an open one would appear on the screen of the user
             foreach (var l in lists)
             {
@@ -788,15 +798,20 @@ static class Setup
 #endif
         var window = CreateWindow(removing);
         // the versions are asked for at once, the user may choose one before installing
-        // the choices of the window first (small), then the versions; without a connection again every 5 s, the window then fills itself
+        // the versions first, then the choices of the window (without setup-choices.json, a broken release, the built-in ones are enough);
+        // without a connection again every 5 s, the window then fills itself, once, centered again for its new height
         if (!removing) window.ContentRendered += (s, e) => new Thread(() =>
         {
-            for (bool layoutFound = false; ; Thread.Sleep(5000))
+            for (; ; Thread.Sleep(5000))
             {
-                if (!layoutFound && FindLayout()) { layoutFound = true; window.Dispatcher.BeginInvoke(new Action(() => { if (!begun) Fill(window, false); })); }
                 bool found = choices != null || FindChoices();
-                window.Dispatcher.BeginInvoke(new Action(() => { if (offline != !found) { offline = !found; if (!begun) Fill(window, false); } else ShowVersions(); }));
-                if (found) return;       // without setup-choices.json (a broken release) the built-in choices are enough
+                if (found) FindLayout();
+                window.Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (found) { offline = false; loaded = true; Fill(window, false); window.UpdateLayout(); window.Top = Math.Max(0, (SystemParameters.WorkArea.Height - window.ActualHeight) / 2); }
+                    else if (!offline) { offline = true; Fill(window, false); }
+                }));
+                if (found) return;
             }
         }) { IsBackground = true }.Start();
         new Application().Run(window);
