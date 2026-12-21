@@ -23,7 +23,7 @@ namespace SimpleTube
         public int columns = 0;                // pictures in a row, 0 = by the screen width
         public int resolution = 0, fps = 0;                // 0 and "auto" = by what the computer can do (Hardware.cs)
         public string codec = "auto", decoding = "auto";
-        public string signIn = "";             // "firefox" = videos YouTube gives only to a signed-in user try again with its YouTube sign-in (SignIn.cs), "" = never
+        public bool signInAdult = true;          // with the YouTube sign-in also videos for adults (only in Unrestricted and Senior, SignIn.cs)
         public int autoMaxResolution = 0, autoMaxFps = 0;  // lowered automatically when videos stutter (0 = no limit); only "auto" values follow them
         public int format = 1;                             // version of this file, for future conversions
 

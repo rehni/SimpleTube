@@ -113,6 +113,17 @@ namespace SimpleTube
                         Settings.Current.theme = "dark"; Theme.Apply();
                         foreach (var tab in new[] { "Limits", "Playback", "Program" }) { ShowSettingsTab(tab); Win.UpdateLayout(); await Task.Delay(300); Screenshot("window-tab-" + tab.ToLower()); }
                         ShowSettingsTab("Playback"); settingsPage.ScrollToEnd(); Win.UpdateLayout(); await Task.Delay(300); Screenshot("window-tab-playback-end"); settingsPage.ScrollToTop();
+                        // the page YouTube account: not signed in, then signed in (made-up files of the test data), and the question after the player
+                        Element<RadioButton>("MenuAccount").IsChecked = true; Show("account"); Win.UpdateLayout(); await Task.Delay(300); Screenshot("window-account");
+                        Check("account page not signed in", Element<TextBlock>("TxtAccount").Text == T("account-not-signed") && !Element<FrameworkElement>("BtnAccountManage").IsVisible, Element<TextBlock>("TxtAccount").Text);
+                        File.WriteAllText(SignIn.CookiesFile, "# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t0\tLOGIN_INFO\ttest\n");
+                        File.WriteAllLines(Paths.InData("youtube-account.txt"), new[] { "Test User", "@testuser", "2026-12-01T10:00:00" });
+                        ShowAccount(); Win.UpdateLayout(); await Task.Delay(300); Screenshot("window-account-signed");
+                        Check("account page signed in", Element<TextBlock>("TxtAccount").Text == Language.T("account-signed-as", "Test User") && Element<FrameworkElement>("BtnAccountManage").IsVisible, Element<TextBlock>("TxtAccount").Text);
+                        File.Delete(SignIn.CookiesFile); File.Delete(Paths.InData("youtube-account.txt"));
+                        var ask = CreateDialog(T("account-ask-bot"), T("account-open"), T("not-now")); ask.ShowActivated = false; ask.WindowStartupLocation = WindowStartupLocation.Manual; ask.Left = -4000; ask.Top = 0;
+                        ask.Show(); ask.UpdateLayout(); Screenshot(ask, (int)ask.ActualWidth, (int)ask.ActualHeight, "window-account-ask"); ask.Close();
+                        Element<RadioButton>("MenuSettings").IsChecked = true; Show("settingsPage");
                         ShowSettingsTab("Look");
                         // the menu with the most and with five pictures in a row, light
                         Settings.Current.theme = "light"; Theme.Apply();
@@ -177,6 +188,9 @@ namespace SimpleTube
                         // the clicked video did not load (player.lua closes then): the user is told, a later one that failed says nothing
                         notice = ""; File.WriteAllText(PlaybackLog, "ERROR\thttps://www.youtube.com/watch?v=test1\tbot\nCLOSING\n"); ImportPlayback(); ShowStatus();
                         Check("clicked video not loaded is told why", notice == T("cannot-play") + ": " + T("why-bot") && txtStatus.Text == notice, txtStatus.Text);
+                        Check("robot check offers the sign-in", askSignIn == "bot", askSignIn ?? "null");
+                        askSignIn = null; File.WriteAllText(PlaybackLog, "ERROR\thttps://www.youtube.com/watch?v=test1\tprivate\nCLOSING\n"); ImportPlayback();
+                        Check("private video does not offer the sign-in", askSignIn == null, askSignIn ?? "null");
                         notice = ""; play(30); File.AppendAllText(PlaybackLog, "ERROR\thttps://www.youtube.com/watch?v=test2\n"); ImportPlayback();
                         Check("later video not loaded is not told", notice == "", notice);
                         history.Remove("test1"); Files.Write(Database.HistoryFile, history);
@@ -185,6 +199,26 @@ namespace SimpleTube
                     else if (co == "kidssearch") await TestKidsSearch();
                     else if (co == "allowchannel") await TestAllowChannel();
                     else if (co == "feedback") await TestFeedback();
+                    else if (co == "signin")
+                    {
+                        // the sign-in window with a profile already signed in to Google (SIMPLETUBE_WEBVIEW_PROFILE): it goes on to YouTube by itself,
+                        // saves the cookies and the name of the account and closes
+                        string profile = Environment.GetEnvironmentVariable("SIMPLETUBE_WEBVIEW_PROFILE");
+                        if (!string.IsNullOrEmpty(profile))
+                            foreach (var f in Directory.GetFiles(profile, "*", SearchOption.AllDirectories))
+                            {
+                                string to = Path.Combine(SignIn.WindowData, f.Substring(profile.TrimEnd('\\').Length + 1));
+                                Directory.CreateDirectory(Path.GetDirectoryName(to));
+                                try { File.Copy(f, to, true); } catch { }
+                            }
+                        var done = new TaskCompletionSource<bool>();
+                        SignIn.Show(Win, "test", null, x => done.TrySetResult(x));
+                        await Task.WhenAny(done.Task, Task.Delay(90000));
+                        Check("sign-in window saved the sign-in", done.Task.IsCompleted && done.Task.Result && SignIn.SignedIn, "");
+                        var acc = SignIn.Account();
+                        Check("account name found", acc.Length > 0 && acc[0] != "", acc.Length > 1 ? acc[1] : "");
+                        Show("account"); Win.UpdateLayout(); await Task.Delay(300); Screenshot("window-account-real");
+                    }
                     else if (co == "interests")
                     {
                         // at first the earlier searches of the search box count

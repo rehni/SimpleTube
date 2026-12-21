@@ -3,15 +3,17 @@
 -- Options (script-opts): player-opening, player-closing = texts while loading and closing, player-noads = note under the loading text, player-log = where to write, player-start = "id:seconds;id:seconds" (where to continue),
 --   player-accent = the accent color of the application as BBGGRR (red when missing),
 --   player-cannot-play, player-back, player-why-<reason> = texts when the clicked video does not load (reasons in why_of),
---   player-signin = a browser whose YouTube sign-in yt-dlp may use for a video YouTube gives only to a signed-in user (robot check), player-signin-age=yes also for adults
+--   player-signin = a file with the YouTube sign-in (cookies) for a video YouTube gives only to a signed-in user (robot check),
+--   player-signin-age=yes also for adults (the window offers the sign-in for them)
 -- Written lines (separated by tabs):
 --   START     id
 --   POSITION  id position maximum duration watched        (every 30 s, so that nothing is lost when the computer is switched off)
 --   END       id position maximum duration watched reason
 --   FRAMES    id dropped fps height                        (before POSITION and END: frames the computer did not manage to show)
---   SIGNIN    address reason                               (tried again with the sign-in of the browser)
+--   SIGNIN    address reason                               (tried again with the YouTube sign-in)
 --   CLOSING
---   ERROR     address reason                               (a video that did not load; when it is the first one, the player says why and closes instead of playing another video)
+--   ERROR     address reason                               (a video that did not load; when it is the first one, the player says why and closes instead of playing another video,
+--                                                          or closes at once when the sign-in would help: the window of SimpleTube explains that)
 
 local msg = require 'mp.msg'
 local log_file = mp.get_opt('player-log')
@@ -322,6 +324,16 @@ end)
 last_error = ''
 signin, signin_age = mp.get_opt('player-signin'), mp.get_opt('player-signin-age') == 'yes'
 signin_tried, signin_used = {}, false
+-- mpv would end right after the last video failed, before it can be tried again with the sign-in: with a sign-in it stays,
+-- and closes once nothing plays for a moment
+if signin then
+    mp.set_property('idle', 'yes')
+    mp.observe_property('idle-active', 'bool', function(_, idle)
+        if idle and state ~= 'failed' and state ~= 'quit' then
+            mp.add_timeout(0.5, function() if mp.get_property_bool('idle-active') and state ~= 'failed' and state ~= 'quit' then quit() end end)
+        end
+    end)
+end
 mp.enable_messages('error')
 mp.register_event('log-message', function(m)
     if m.prefix == 'ytdl_hook' and m.text:find('ERROR') then last_error = m.text end
@@ -330,7 +342,7 @@ function why_of(t)
     t = (t or ''):lower()
     local function has(...) for _, k in ipairs({...}) do if t:find(k, 1, true) then return true end end return false end
     if has('not a bot') then return 'bot'
-    elseif has('cookies database', 'failed to load cookies', 'could not copy', 'cookies from browser') then return 'signin'
+    elseif has('cookies database', 'failed to load cookies', 'cookies file', 'cookie file') then return 'signin'
     elseif has('private video') then return 'private'
     elseif has('confirm your age', 'age-restricted', 'inappropriate for some users') then return 'age'
     elseif has('premieres', 'live event will begin', 'upcoming') then return 'upcoming'
@@ -346,11 +358,12 @@ mp.register_event('end-file', function(ev)
         log_line('END', cur_id, num(pos), num(max_pos), num(duration), num(watched), ev.reason or '?')
     elseif ev.reason == 'error' then
         local reason = why_of(last_error)
-        -- YouTube wants a signed-in user: the same video once more with the sign-in of the browser, and so every next one
-        if signin and cur_path and not signin_tried[cur_path] and (reason == 'bot' or (reason == 'age' and signin_age)) then
+        local wants_signin = reason == 'bot' or reason == 'signin' or (reason == 'age' and signin_age)
+        -- YouTube wants a signed-in user: the same video once more with the YouTube sign-in, and so every next one
+        if signin and cur_path and not signin_tried[cur_path] and wants_signin and reason ~= 'signin' then
             signin_tried[cur_path] = true
             log_line('SIGNIN', cur_path, reason)
-            if not signin_used then mp.commandv('change-list', 'ytdl-raw-options', 'append', 'cookies-from-browser=' .. signin); signin_used = true end
+            if not signin_used then mp.commandv('change-list', 'ytdl-raw-options', 'append', 'cookies=' .. signin); signin_used = true end
             for i = 0, (mp.get_property_number('playlist-count', 0) or 0) - 1 do
                 if mp.get_property_number('playlist/' .. i .. '/id') == ev.playlist_entry_id then
                     mp.commandv('playlist-play-index', tostring(i)); cur_id = nil; return
@@ -358,8 +371,11 @@ mp.register_event('end-file', function(ev)
             end
         end
         log_line('ERROR', tostring(cur_path), reason)
-        -- the clicked video did not load: another one would surprise the user. Say why, stop the queue, close after a while or a click.
-        if not loaded_any and state ~= 'quit' then
+        -- the clicked video did not load: another one would surprise the user. When the sign-in would help, close at once:
+        -- the window of SimpleTube explains it and offers the sign-in. Otherwise say why, stop the queue, close after a while or a click.
+        if not loaded_any and state ~= 'quit' and wants_signin then
+            quit()
+        elseif not loaded_any and state ~= 'quit' then
             state, failed_reason = 'failed', reason
             mp.set_property('idle', 'yes'); mp.command('stop')
             draw()

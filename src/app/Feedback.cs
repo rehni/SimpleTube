@@ -136,6 +136,8 @@ namespace SimpleTube
             var h = Hardware.Current;
             sb.AppendLine("Graphics: " + h + (h.Driver == "" ? "" : ", " + h.Driver) + "; chosen " + h.Codec + " " + h.Resolution + "p " + h.Fps + " fps, hwdec " + Settings.Current.Hwdec());
             sb.AppendLine("Programs: mpv " + Paths.Versions("mpv").FirstOrDefault() + ", yt-dlp " + Paths.Versions("yt-dlp").FirstOrDefault() + ", deno " + Paths.Versions("deno").FirstOrDefault());
+            // only whether there is a sign-in, never the account or its cookies
+            sb.AppendLine("YouTube sign-in: " + (SignIn.SignedIn ? "yes" : "no") + ", WebView2 " + (SignIn.RuntimeInstalled ? "installed" : "missing"));
             sb.AppendLine();
             Section(sb, "settings.json", Read("settings.json", 50));
             Section(sb, "playback.log (each video: how long, how it ended, dropped frames; the player's end code)", Read("playback.log", 300));

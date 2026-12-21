@@ -6,7 +6,7 @@
 
 ### Simple look. Simple use. Simple setup. Simply runs on a potato.
 
-**No ads. No sign-in. No gaming PC needed. Simply YouTube.**
+**No ads. No sign-in needed. No gaming PC needed. Simply YouTube.**
 
 A lightweight player for YouTube that plays smoothly on very old and slow Windows PCs, the kind that sits in a drawer or at grandma's. Made for children, seniors and everyone in between. **Not just for kids.**
 
@@ -41,8 +41,8 @@ No ads before the video, none in the middle of it, no banners. SimpleTube takes 
 </td>
 <td width="50%" valign="top">
 
-### 🔑 Simply no sign-in
-No Google account, no password, no e-mail. Install it and the first videos are there. Nothing to set up for a child or a grandparent, and no account to keep safe.
+### 🔑 Simply no sign-in needed
+No Google account, no password, no e-mail. Install it and the first videos are there. Nothing to set up for a child or a grandparent. Only if YouTube itself asks, you can sign in once.
 
 </td>
 </tr>
@@ -208,8 +208,10 @@ English · Čeština · Slovenčina · Deutsch · Français · Español · Portu
 - **Learns what you like**: what is searched often and recently, and searches with similar words, bring more such videos into New. Each mode learns on its own.
 - **Hide a video or a whole channel** with a right click on its picture. Hidden videos can be offered again from **For parents**.
 - **Allow a channel in Kids**: YouTube marks few toy and hobby videos (Lego) as made for kids. Right-click a video of the channel in another mode, and its videos for everyone come to Kids too, without horror or adult words. Taken back the same way in Kids.
-- **When a video cannot be played**, the player says why (YouTube asks to confirm you are not a robot, the video is private or gone, no internet) instead of playing another one.
-- **YouTube sign-in from Firefox**, optional (Settings > Playback): only a video YouTube gives just to a signed-in user is tried once more with it; videos for adults never in the Kids and Young modes.
+- **When a video cannot be played**, the player says why (the video is private or gone, no internet) instead of playing another one.
+  When YouTube wants a signed-in user (to confirm you are not a robot, or a video for adults), the window explains it and offers to sign in.
+- **YouTube account**, optional, in the menu on the left: sign in once in a small window of Google (the password is typed only there), see who is signed in, sign out from the computer.
+  Only a video YouTube gives just to a signed-in user is tried once more with it; videos for adults never in the Kids and Young modes.
 - **Report a problem** from Settings > Program: what you write goes to the developer with information about the computer, how the last videos played (dropped frames, errors of the player) and what each mode offers. No account needed, you can see everything before it is sent.
 - **For parents** shows what was played, what was watched to the end and how much time was spent.
 - **Parental lock**: with a PIN of 4 digits, Settings, For parents and hiding videos are only for those who know it, so a child cannot change the mode or the playback.
@@ -286,7 +288,8 @@ From YouTube. SimpleTube looks them up with [yt-dlp](https://github.com/yt-dlp/y
 <details>
 <summary><b>Do I need a Google account?</b></summary>
 
-No. There is no sign-in at all, and it never asks for an e-mail or a password.
+No. Videos play without any account, and SimpleTube never asks for an e-mail.
+Sometimes YouTube itself asks a computer to confirm it is not a robot, or shows a video only to signed-in adults. Then SimpleTube offers to sign in once in a small window of Google; the password is typed only there.
 </details>
 
 <details>

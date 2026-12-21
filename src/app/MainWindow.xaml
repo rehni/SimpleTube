@@ -11,10 +11,10 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="RadioButton">
-            <Border x:Name="b" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="14" Margin="8,4" Padding="3,11">
+            <Border x:Name="b" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="14" Margin="8,3" Padding="3,8">
               <StackPanel>
-                <TextBlock x:Name="i" Text="{TemplateBinding Tag}" FontFamily="Segoe MDL2 Assets" FontSize="34" Foreground="{DynamicResource c.dim}" HorizontalAlignment="Center"/>
-                <Viewbox StretchDirection="DownOnly" Height="24" Margin="0,6,0,0"><TextBlock x:Name="t" Text="{TemplateBinding Content}" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource c.dim}"/></Viewbox>
+                <TextBlock x:Name="i" Text="{TemplateBinding Tag}" FontFamily="Segoe MDL2 Assets" FontSize="31" Foreground="{DynamicResource c.dim}" HorizontalAlignment="Center"/>
+                <Viewbox StretchDirection="DownOnly" Height="24" Margin="0,5,0,0"><TextBlock x:Name="t" Text="{TemplateBinding Content}" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource c.dim}"/></Viewbox>
               </StackPanel>
             </Border>
             <ControlTemplate.Triggers>
@@ -340,6 +340,7 @@
       <RadioButton x:Name="MenuFavorites" DockPanel.Dock="Top" Style="{StaticResource Menu}" Content="{DynamicResource t.favorites}" Tag="&#xEB52;"/>
       <RadioButton x:Name="MenuWatched" DockPanel.Dock="Top" Style="{StaticResource Menu}" Content="{DynamicResource t.watched}" Tag="&#xE73E;"/>
       <RadioButton x:Name="MenuSettings" DockPanel.Dock="Bottom" Style="{StaticResource Menu}" Content="{DynamicResource t.settings}" Tag="&#xE713;"/>
+      <RadioButton x:Name="MenuAccount" DockPanel.Dock="Bottom" Style="{StaticResource Menu}" Content="{DynamicResource t.account}" Tag="&#xE77B;"/>
       <RadioButton x:Name="MenuOverview" DockPanel.Dock="Bottom" Style="{StaticResource Menu}" Content="{DynamicResource t.overview}" Tag="&#xE9D2;"/>
     </DockPanel>
     <ScrollViewer x:Name="Scroller" Grid.Row="1" Grid.Column="1" VerticalScrollBarVisibility="Visible" PanningMode="VerticalOnly">
@@ -441,14 +442,6 @@
           <Button x:Name="BtnRecommended" Style="{StaticResource ActionButton}" Content="{DynamicResource t.recommended}"/>
           <TextBlock x:Name="TxtRecommended" FontSize="15" Foreground="{DynamicResource c.dim}" VerticalAlignment="Center" Margin="16,0,18,0" TextWrapping="Wrap"/>
         </StackPanel>
-        <!-- the YouTube sign-in of Firefox, only for videos YouTube does not give without it (SignIn.cs) -->
-        <TextBlock Text="{DynamicResource t.account}" Style="{StaticResource Heading}"/>
-        <TextBlock Text="{DynamicResource t.account-info}" Style="{StaticResource Note}"/>
-        <WrapPanel x:Name="OptSignIn"/>
-        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-          <Button x:Name="BtnSignIn" Style="{StaticResource ActionButton}"/>
-          <TextBlock x:Name="TxtSignIn" FontSize="15" Foreground="{DynamicResource c.dim}" VerticalAlignment="Center" Margin="16,0,18,0" TextWrapping="Wrap"/>
-        </StackPanel>
         </StackPanel>
         <StackPanel x:Name="TabProgram" Visibility="Collapsed">
         <StackPanel x:Name="AutostartPanel" Visibility="Collapsed">
@@ -483,6 +476,28 @@
         <Button x:Name="BtnUnhide" Style="{StaticResource ActionButton}" Content="{DynamicResource t.unhide}" HorizontalAlignment="Left" Margin="0,0,0,16"/>
         <ContentControl x:Name="TableHeader" ContentTemplate="{StaticResource StatsRow}" HorizontalContentAlignment="Stretch" FontWeight="Bold" Focusable="False" Margin="0,0,18,0"/>
         <ItemsControl x:Name="Table" ItemTemplate="{StaticResource StatsRow}" Margin="0,0,18,0"/>
+      </StackPanel>
+    </ScrollViewer>
+    <!-- the YouTube sign-in, only for videos YouTube does not give without it (SignIn.cs) -->
+    <ScrollViewer x:Name="AccountPage" Grid.Row="1" Grid.Column="1" VerticalScrollBarVisibility="Visible" PanningMode="VerticalOnly" Visibility="Collapsed">
+      <StackPanel Margin="18,8,0,30" MaxWidth="900" HorizontalAlignment="Left">
+        <TextBlock Text="{DynamicResource t.account}" Style="{StaticResource Heading}"/>
+        <TextBlock x:Name="TxtAccount" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource c.text}" TextWrapping="Wrap" Margin="0,0,18,4"/>
+        <TextBlock x:Name="TxtAccountMore" Style="{StaticResource Note}"/>
+        <WrapPanel Margin="0,8,0,0">
+          <Button x:Name="BtnSignIn" Style="{StaticResource ActionButton}" Margin="0,0,12,8"/>
+          <Button x:Name="BtnAccountManage" Style="{StaticResource ActionButton}" Content="{DynamicResource t.account-manage}" Margin="0,0,12,8" Background="{DynamicResource c.hover}" Foreground="{DynamicResource c.text}"/>
+        </WrapPanel>
+        <TextBlock x:Name="TxtSignIn" FontSize="15" Foreground="{DynamicResource c.dim}" TextWrapping="Wrap" Margin="0,0,18,0" Visibility="Collapsed"/>
+        <TextBlock Text="{DynamicResource t.account-why}" Style="{StaticResource Heading}"/>
+        <TextBlock Text="{DynamicResource t.account-info}" Style="{StaticResource Note}"/>
+        <StackPanel x:Name="AccountAdultPanel">
+          <TextBlock Text="{DynamicResource t.account-adult}" Style="{StaticResource Heading}"/>
+          <TextBlock Text="{DynamicResource t.account-adult-info}" Style="{StaticResource Note}"/>
+          <WrapPanel x:Name="OptSignInAdult"/>
+        </StackPanel>
+        <TextBlock Text="{DynamicResource t.account-privacy}" Style="{StaticResource Heading}"/>
+        <TextBlock Text="{DynamicResource t.account-privacy-info}" Style="{StaticResource Note}"/>
       </StackPanel>
     </ScrollViewer>
     <Border x:Name="Overlay" Grid.RowSpan="2" Grid.ColumnSpan="2" Background="#000000" Visibility="Collapsed">

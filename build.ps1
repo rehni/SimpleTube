@@ -48,11 +48,16 @@ try {
     & "$fw\csc.exe" $common "/out:$app\launcher.exe" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll "$src\launcher\Launcher.cs" "$src\launcher\Updates.cs"
     if ($LASTEXITCODE) { throw 'The launcher did not compile' }
     $ref = "$fw\WPF\PresentationFramework.dll", "$fw\WPF\PresentationCore.dll", "$fw\WPF\WindowsBase.dll", 'System.Xaml.dll', 'System.Web.Extensions.dll', 'System.IO.Compression.dll', 'System.IO.Compression.FileSystem.dll', 'System.Windows.Forms.dll', 'System.Drawing.dll' | ForEach-Object { "/r:$_" }
+    # the sign-in window (SignIn.cs): Microsoft Edge WebView2 from NuGet, kept in lib\webview2
+    $webview = Join-Path $PSScriptRoot 'lib\webview2'
+    $ref += "/r:$webview\Microsoft.Web.WebView2.Core.dll", "/r:$webview\Microsoft.Web.WebView2.Wpf.dll"
     $cs = Get-ChildItem -LiteralPath "$src\app" -Filter *.cs | ForEach-Object FullName
     & "$fw\csc.exe" $common $ref "/out:$app\PlayerApp.exe" "/resource:$src\app\MainWindow.xaml,MainWindow.xaml" "/resource:$src\app.ico,app.ico" $cs "$tmp\Version.cs"
     if ($LASTEXITCODE) { throw 'The application did not compile' }
     Get-ChildItem -LiteralPath $files -File | Copy-Item -Destination $app
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'LICENSE') -Destination $app      # GPL-3.0 of the project
+    Get-ChildItem -LiteralPath $webview -Filter *.dll | Copy-Item -Destination $app
+    Copy-Item -LiteralPath "$webview\LICENSE" -Destination "$app\LICENSE-WebView2"
     [IO.File]::WriteAllText("$app\component.json", ($about | ConvertTo-Json), $utf8)
     [IO.File]::WriteAllText("$app\PlayerApp.exe.config", '<?xml version="1.0"?><configuration><startup><supportedRuntime version="v4.0" sku=".NETFramework,Version=v4.8"/></startup></configuration>', $utf8)
     function New-Package($Package) {

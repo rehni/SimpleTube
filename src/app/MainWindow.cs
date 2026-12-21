@@ -19,6 +19,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
@@ -64,7 +65,7 @@ namespace SimpleTube
     {
         const int BatchSize = 15;
         public readonly Window Win;
-        readonly ScrollViewer scroller, settingsPage, overviewPage;
+        readonly ScrollViewer scroller, settingsPage, overviewPage, accountPage;
         readonly ItemsControl panel, preview, table;
         readonly TextBlock footer, txtStatus, txtOverlay, txtSize, txtSummary, txtVersion, txtKids, txtAdapter;
         readonly Border overlay;
@@ -94,7 +95,7 @@ namespace SimpleTube
             var assembly = Assembly.GetExecutingAssembly();
             using (var s = assembly.GetManifestResourceStream("MainWindow.xaml")) Win = (Window)XamlReader.Load(s);
             using (var s = assembly.GetManifestResourceStream("app.ico")) Win.Icon = BitmapFrame.Create(s, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
-            scroller = Element<ScrollViewer>("Scroller"); settingsPage = Element<ScrollViewer>("SettingsPage"); overviewPage = Element<ScrollViewer>("OverviewPage");
+            scroller = Element<ScrollViewer>("Scroller"); settingsPage = Element<ScrollViewer>("SettingsPage"); overviewPage = Element<ScrollViewer>("OverviewPage"); accountPage = Element<ScrollViewer>("AccountPage");
             panel = Element<ItemsControl>("Panel"); preview = Element<ItemsControl>("Preview"); table = Element<ItemsControl>("Table");
             footer = Element<TextBlock>("Footer"); txtStatus = Element<TextBlock>("TxtStatus"); txtOverlay = Element<TextBlock>("TxtOverlay");
             txtSize = Element<TextBlock>("TxtSize"); txtSummary = Element<TextBlock>("TxtSummary"); txtVersion = Element<TextBlock>("TxtVersion"); txtKids = Element<TextBlock>("TxtKids"); txtAdapter = Element<TextBlock>("TxtAdapter");
@@ -108,19 +109,20 @@ namespace SimpleTube
             ApplyTexts();
 
             for (int i = 0; i < 2; i++) new Thread(LoadImages) { IsBackground = true, Priority = ThreadPriority.BelowNormal, Name = "images" }.Start();
+            SignIn.InstallRuntimeLater();
 
             scroller.ScrollChanged += (s, e) => LoadMoreIfNeeded();
             sizeSlider.ValueChanged += (s, e) => { if (!updatingRange) { ApplySize(); SaveSize(); } };
             Win.SizeChanged += (s, e) => ComputeRange();
             panel.MouseLeftButtonUp += (s, e) => { var d = TileUnderMouse(e.OriginalSource); if (d != null) Play(d); };
-            var menus = new Dictionary<string, string> { { "MenuNew", "new" }, { "MenuSearch", "find" }, { "MenuStarted", "started" }, { "MenuFavorites", "favorites" }, { "MenuWatched", "watched" }, { "MenuOverview", "overview" }, { "MenuSettings", "settingsPage" } };
+            var menus = new Dictionary<string, string> { { "MenuNew", "new" }, { "MenuSearch", "find" }, { "MenuStarted", "started" }, { "MenuFavorites", "favorites" }, { "MenuWatched", "watched" }, { "MenuOverview", "overview" }, { "MenuAccount", "account" }, { "MenuSettings", "settingsPage" } };
             foreach (var m in menus)
             {
                 string destination = m.Value;
                 Element<RadioButton>(m.Key).Click += (s, e) =>
                 {
                     // the pages for parents may be behind the parental lock (ParentalLock.cs)
-                    if ((destination == "overview" || destination == "settingsPage") && !Unlock()) { Element<RadioButton>(menus.First(x => x.Value == page).Key).IsChecked = true; return; }
+                    if ((destination == "overview" || destination == "settingsPage" || destination == "account") && !Unlock()) { Element<RadioButton>(menus.First(x => x.Value == page).Key).IsChecked = true; return; }
                     Show(destination);
                 };
             }
@@ -136,9 +138,8 @@ namespace SimpleTube
                 string name = tab;
                 Element<RadioButton>("TabBtn" + name).Checked += (s, e) => ShowSettingsTab(name);
             }
-            Element<Button>("BtnSignIn").Click += (s, e) => SignIn.Open();
-            // back from Firefox: whether the sign-in is there now
-            Win.Activated += (s, e) => { if (settingsPage.IsVisible && Element<FrameworkElement>("TabPlayback").IsVisible) ShowSignIn(); };
+            Element<Button>("BtnSignIn").Click += (s, e) => SignInClicked();
+            Element<Button>("BtnAccountManage").Click += (s, e) => ManageClicked();
             Element<Button>("BtnRecommended").Click += (s, e) =>
             {
                 var d = new Settings(); var v = Settings.Current;
@@ -250,12 +251,14 @@ namespace SimpleTube
             foreach (var d in tiles) d.Cancelled = true;
             tiles.Clear();
             bool isSettings = which == "settingsPage";
-            bool isOverview = which == "overview";
-            scroller.Visibility = isSettings || isOverview ? Visibility.Collapsed : Visibility.Visible;
+            bool isOverview = which == "overview", isAccount = which == "account";
+            scroller.Visibility = isSettings || isOverview || isAccount ? Visibility.Collapsed : Visibility.Visible;
             overviewPage.Visibility = isOverview ? Visibility.Visible : Visibility.Collapsed;
+            accountPage.Visibility = isAccount ? Visibility.Visible : Visibility.Collapsed;
             settingsPage.Visibility = isSettings ? Visibility.Visible : Visibility.Collapsed;
             if (isSettings) { videos = new List<Video>(); settingsPage.ScrollToTop(); ShowSettings(); return; }
             if (isOverview) { videos = new List<Video>(); overviewPage.ScrollToTop(); ShowOverview(); return; }
+            if (isAccount) { videos = new List<Video>(); accountPage.ScrollToTop(); ShowAccount(); return; }
             unlocked = false;
             Element<FrameworkElement>("SearchBar").Visibility = which == "find" ? Visibility.Visible : Visibility.Collapsed;
             if (which == "find") ShowSearchPage();
@@ -399,7 +402,7 @@ namespace SimpleTube
         // Add more tiles before the end can be seen. When new videos run out, look for more on YouTube.
         void LoadMoreIfNeeded()
         {
-            if (page == "settingsPage" || page == "overview" || adding || scroller.VerticalOffset < scroller.ScrollableHeight - 1.5 * scroller.ViewportHeight) return;
+            if (page == "settingsPage" || page == "overview" || page == "account" || adding || scroller.VerticalOffset < scroller.ScrollableHeight - 1.5 * scroller.ViewportHeight) return;
             if (tiles.Count < videos.Count) AddTiles(tiles.Count + BatchSize);
             else if (page == "new" && refresh == null && (DateTime.Now - lastRefresh).TotalMinutes >= 2) { StartRefresh(); Footer(); }
         }
@@ -510,8 +513,9 @@ namespace SimpleTube
                 Quote("--script-opts-append=player-cannot-play=" + T("cannot-play")), Quote("--script-opts-append=player-back=" + T("click-back"))
             };
             foreach (var r in WhyNotLoaded) a.Add(Quote("--script-opts-append=player-why-" + r + "=" + T("why-" + r)));
-            // a video YouTube gives only to a signed-in user is tried once more with the sign-in of Firefox; for adults only in Unrestricted and Senior
-            if (Settings.Current.signIn == "firefox") { a.Add("--script-opts-append=player-signin=firefox"); if (!Settings.Kids) a.Add("--script-opts-append=player-signin-age=yes"); }
+            // a video YouTube gives only to a signed-in user is tried once more with the YouTube sign-in (SignIn.cs); for adults only in Unrestricted and Senior
+            if (SignIn.SignedIn) a.Add(Quote("--script-opts-append=player-signin=" + SignIn.CookiesFile));
+            if (!Settings.Kids && Settings.Current.signInAdult) a.Add("--script-opts-append=player-signin-age=yes");
             try { if (File.Exists(MpvLog)) File.Copy(MpvLog, Paths.InData("mpv-previous.log"), true); } catch { }
             Files.Log("playback.log", "Start: hwdec " + Settings.Current.Hwdec() + ", format " + Settings.Current.Format() + ", screen " + PlaybackScreen() + ", " + string.Join(" ", queue));
             if (position.Count > 0) a.Add("--script-opts-append=player-start=" + string.Join(";", position));
@@ -536,9 +540,12 @@ namespace SimpleTube
             }
             catch (Exception e) { mpv = null; overlay.Visibility = Visibility.Collapsed; Files.Error("mpv did not start: " + e.Message); }
         }
+        string askSignIn;
+        // the same choice as in player.lua: the robot check, a sign-in YouTube no longer accepts, a video for adults where they may play
+        static bool WantsSignIn(string reason) { return reason == "bot" || reason == "signin" || (reason == "age" && !Settings.Kids && Settings.Current.signInAdult); }
         void PlaybackEnded()
         {
-            mpv = null;
+            mpv = null; askSignIn = null;
             try { ImportPlayback(); } catch (Exception e) { Files.Error("writing history: " + e); }
             ShowStatus();
             Show(page);
@@ -547,6 +554,7 @@ namespace SimpleTube
             Win.WindowState = WindowState.Maximized; Win.Activate();
 #endif
             if (CatalogAge() > 1) StartRefresh();
+            if (askSignIn != null) { string r = askSignIn; askSignIn = null; Win.Dispatcher.BeginInvoke(new Action(() => AskSignIn(r))); }
         }
 
         // why yt-dlp could not get a video (why_of in player.lua), each has the text "why-<reason>"
@@ -608,12 +616,14 @@ namespace SimpleTube
                 {
                     int.TryParse(c[2], out p.Dropped); double.TryParse(c[3], NumberStyles.Float, CultureInfo.InvariantCulture, out p.Fps); int.TryParse(c[4], out p.Height);
                 }
-                else if (c[0] == "SIGNIN" && c.Length > 2) Files.Log("playback.log", "Tried again with the YouTube sign-in of the browser (" + c[2] + "): " + c[1]);
+                else if (c[0] == "SIGNIN" && c.Length > 2) Files.Log("playback.log", "Tried again with the YouTube sign-in (" + c[2] + "): " + c[1]);
                 else if (c[0] == "ERROR")
                 {
                     Files.Error("mpv: cannot load video " + (c.Length > 1 ? c[1] : "")); Files.Log("playback.log", "Cannot load " + (c.Length > 1 ? c[1] : ""));
-                    // the clicked video itself (player.lua showed why and closed): the reason stays in the status line
-                    if (p == null) notice = T("cannot-play") + ": " + T("why-" + (c.Length > 2 && WhyNotLoaded.Contains(c[2]) ? c[2] : "other"));
+                    // the clicked video itself: the reason stays in the status line. When the sign-in would help, player.lua closed at once
+                    // and the window explains it (AskSignIn); other reasons the player showed itself.
+                    string reason = c.Length > 2 && WhyNotLoaded.Contains(c[2]) ? c[2] : "other";
+                    if (p == null) { notice = T("cannot-play") + ": " + T("why-" + reason); if (WantsSignIn(reason)) askSignIn = reason; }
                 }
             }
             SavePlayback(p);
@@ -749,18 +759,60 @@ namespace SimpleTube
                 Options("OptScreen", screens.Any(x => x.Key == v.screen) ? v.screen : "", x => { v.screen = x; Settings.Save(); },
                     new[] { M("", Auto(Language.T("screen-n", now + 1))) }.Concat(screens.Select((x, i) => M(x.Key, Language.T("screen-n", i + 1) + "  ·  " + x.Value))).ToArray());
             }
-            Options("OptSignIn", v.signIn, x => { v.signIn = x; Settings.Save(); ShowSignIn(); }, M("", T("off")), M("firefox", "Firefox"));
-            ShowSignIn();
             Element<TextBlock>("TxtRecommended").Text = h.Recommended + (v.autoMaxResolution > 0 || v.autoMaxFps > 0 ? "\n" + T("stutter-limit") : "");
             ShowAutostart();
         }
-        // The button opens the sign-in page in Firefox, or the page to get Firefox; the text says what is still needed
-        void ShowSignIn()
+        // The page YouTube account: who is signed in on this computer, signing in and out, the settings of the Google account,
+        // whether videos for adults may use the sign-in. Signing in first installs WebView2 when it is missing (SignIn.cs).
+        bool installingWebView;
+        void ShowAccount()
         {
-            bool firefox = SignIn.Firefox != null;
+            bool signed = SignIn.SignedIn;
+            var acc = SignIn.Account();
+            string name = acc.Length > 0 ? acc[0] : "", handle = acc.Length > 1 ? acc[1] : "";
+            DateTime since;
+            Element<TextBlock>("TxtAccount").Text = !signed ? T("account-not-signed") : name != "" ? Language.T("account-signed-as", name) : T("account-signed");
+            Element<TextBlock>("TxtAccountMore").Text = !signed ? T("account-not-signed-info")
+                : (handle != "" ? handle + "\n" : "") + (acc.Length > 2 && DateTime.TryParse(acc[2], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out since) ? Language.T("account-since", since.ToString("D", Language.Culture)) : "");
             var b = Element<Button>("BtnSignIn");
-            b.Content = T(firefox ? "account-open" : "account-get");
-            Element<TextBlock>("TxtSignIn").Text = !firefox ? T("account-no-firefox") : SignIn.FirefoxSignedIn ? T("account-signed") : T("account-not-signed");
+            b.Content = T(signed ? "account-signout" : "account-open"); b.IsEnabled = !installingWebView;
+            var manage = Element<Button>("BtnAccountManage");
+            manage.Visibility = signed ? Visibility.Visible : Visibility.Collapsed; manage.IsEnabled = !installingWebView;
+            SignInNote(installingWebView ? T("account-installing") : "");
+            // videos for adults never in Kids and Young
+            Element<FrameworkElement>("AccountAdultPanel").Visibility = Settings.Kids ? Visibility.Collapsed : Visibility.Visible;
+            Options("OptSignInAdult", Settings.Current.signInAdult, x => { Settings.Current.signInAdult = x; Settings.Save(); ShowAccount(); }, M(true, T("on")), M(false, T("off")));
+        }
+        void SignInNote(string text) { var t = Element<TextBlock>("TxtSignIn"); t.Text = text; t.Visibility = text == "" ? Visibility.Collapsed : Visibility.Visible; }
+        async Task<bool> WebViewReady()
+        {
+            if (SignIn.RuntimeInstalled) return true;
+            installingWebView = true; ShowAccount();
+            bool ok = await Task.Run(() => SignIn.InstallRuntime());
+            installingWebView = false; ShowAccount();
+            if (!ok) SignInNote(T("account-install-failed"));
+            return ok;
+        }
+        async void SignInClicked()
+        {
+            if (SignIn.SignedIn) { if (Ask(T("account-signout-ask"), T("account-signout"), T("back"))) { SignIn.SignOut(); ShowAccount(); } return; }
+            if (await WebViewReady()) SignIn.Show(Win, T("account-open"), null, saved => ShowAccount());
+        }
+        async void ManageClicked()
+        {
+            if (await WebViewReady()) SignIn.Show(Win, T("account-manage"), "https://myaccount.google.com/", saved => ShowAccount());
+        }
+        // After the player closed because YouTube wanted a signed-in user for the clicked video: why, and the way to avoid it next time
+        void AskSignIn(string reason)
+        {
+            bool again = SignIn.SignedIn;
+            string text = again ? T("account-ask-again") : reason == "age" ? T("account-ask-age") : T("account-ask-bot");
+            if (!Ask(text, T(again ? "account-again" : "account-open"), T("not-now"))) return;
+            if (!Unlock()) return;
+            if (again) SignIn.SignOut();
+            Element<RadioButton>("MenuAccount").IsChecked = true;
+            Show("account");
+            SignInClicked();
         }
         // Circles in the accent colors, without texts
         void ShowAccents()

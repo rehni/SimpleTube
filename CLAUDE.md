@@ -17,7 +17,7 @@ Slogan: "A lightweight player for YouTube. Not just for kids."
 - Colors: shades of white, black and gray, and one accent color the user chooses in the settings (`Theme.Accents`: red by default, orange, green, blue, pink, graphite).
   Red stays the color of the brand: the icon, the launcher's update window, the crossed-out speaker. No purple.
 - Windows only. No administrator rights. Do not change drivers, Secure Boot, Windows Defender or other system security settings.
-- Download helper programs only from official sources (mpv.io links, GitHub releases of yt-dlp and deno).
+- Download helper programs only from official sources (mpv.io links, GitHub releases of yt-dlp and deno, Microsoft.Web.WebView2 from NuGet in `lib\webview2`).
 - Every part must be easy to update, and the updater must be able to replace the whole program by one in another technology.
 - The installer is for the current user only. Program Files would break automatic updates.
 - Published on GitHub as `rehni/SimpleTube` (public, updates come from its releases). License GPL-3.0.
@@ -60,6 +60,17 @@ Slogan: "A lightweight player for YouTube. Not just for kids."
   `tools\check-youtube.ps1` checks the detection, the yt-dlp search and that YouTube still offers H.264 at 720p+ for old graphics cards (exit code = errors); the daily scheduled issues check runs it.
 - Search page (`Search.cs`): always in Unrestricted and Senior, in Young only with `youngSearch`, in Kids only with `kidsSearch` (a parent turns them on). Results are checked by `Audience.Suitable` like the catalog.
   The parental lock (`ParentalLock.cs`) keeps a salted hash of the PIN in `data\parental-lock.txt`; deleting that file removes the lock.
+
+## YouTube sign-in
+
+- Optional, page YouTube account in the left menu (`SignIn.cs`). The user signs in to Google in a window of Microsoft Edge WebView2 (the libraries in `lib\webview2`, copied by the build;
+  the runtime is part of Windows, when missing the app installs it in the background a few minutes after the start with Microsoft's bootstrapper, without administrator rights).
+  WebView2 does not need Edge and never falls back to Internet Explorer.
+- Its YouTube cookies go to `data\youtube-signin.txt` (cookie file of yt-dlp), the name of the account to `data\youtube-account.txt`, the window's profile to `data\cache\webview`.
+  They never go into reports (`Feedback.cs` says only yes or no). Signing out deletes all three.
+- `player.lua` tries a video once more with `cookies=` only when YouTube wants a signed-in user (robot check, a sign-in it no longer accepts, a video for adults when `signInAdult` and not Kids or Young).
+  When that is the clicked video and it still fails, the player closes at once and the window explains it and offers the sign-in (`AskSignIn`).
+- Test: `tools\test-mode.ps1 -Mode signin` with `SIMPLETUBE_WEBVIEW_PROFILE` = a WebView2 profile already signed in to Google (it signs in by itself, finds the name).
 
 ## Reports from users
 
