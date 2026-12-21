@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -224,6 +225,7 @@ namespace SimpleTube
                     }
                     else if (co == "autostart") await Task.Delay(10000);       // TestAutostart ends it
                     else if (co == "kidssearch") await TestKidsSearch();
+                    else if (co == "search") await TestSearch();
                     else if (co == "allowchannel") await TestAllowChannel();
                     else if (co == "feedback") await TestFeedback();
                     else if (co == "signin")
@@ -369,30 +371,86 @@ namespace SimpleTube
             var v2 = new Settings(); L("format: " + v2.Format() + " | " + v2.Hwdec()); v2.codec = "vp9"; v2.resolution = 1080; v2.fps = 60; v2.decoding = "cpu"; L("format: " + v2.Format() + " | " + v2.Hwdec());
         }
 
-        // The search page in the Young mode: results only of what the mode allows
+        // the search box is at the top of the New page when the mode allows it
+        bool SearchBarShown()
+        {
+            Element<RadioButton>("MenuNew").IsChecked = true; Show("new"); Win.UpdateLayout();
+            return Element<FrameworkElement>("SearchBar").Visibility == Visibility.Visible;
+        }
+
+        // The search in the Young mode: results only of what the mode allows
         async Task TestSearch()
         {
             Settings.Current.kids = 1; Settings.Current.youngSearch = true; ApplyTexts(); ApplySize();
-            Check("search in the menu", Element<RadioButton>("MenuSearch").IsVisible, "");
-            Element<RadioButton>("MenuSearch").IsChecked = true; findBox.Text = "lego build"; Find(findBox.Text);
+            Check("search box on the New page", SearchBarShown(), "");
+            findBox.Text = "lego build"; Find(findBox.Text);
             var sw = Stopwatch.StartNew();
             while (findStatus == T("find-searching") && sw.Elapsed.TotalSeconds < 90) await Task.Delay(100);
             L("search: " + found.Count + " videos after " + (int)sw.Elapsed.TotalSeconds + " s; " + string.Join(" / ", found.Take(6).Select(v => v.title)));
             Check("search results", found.Count > 0 && found.All(v => Audience.Suitable(v.audience, v.title, v.channel, v.channelId, v.duration)), findStatus);
             while ((adding || tiles.Take(10).Any(d => d.Image == null)) && sw.Elapsed.TotalSeconds < 120) await Task.Delay(100);
             Screenshot("window-search");
-            Settings.Current.kids = 2; ApplyTexts(); Check("no search in Kids", !Element<RadioButton>("MenuSearch").IsVisible, "");
-            Settings.Current.kids = 1; ApplyTexts(); ApplySize(); Element<RadioButton>("MenuOverview").IsChecked = true; Show("overview");
+            Check("results with Back", page == "find" && Element<UIElement>("BtnFindBack").IsVisible && Element<RadioButton>("MenuNew").IsChecked == true, page);
+
+            // suggestions: earlier searches of this mode only, without blocked words
+            SearchLog.Add("lego city");
+            var log = SearchLog.Read(); log.Insert(0, new SearchEntry { query = "lego horror", time = "", mode = 1 }); log.Insert(0, new SearchEntry { query = "lego technic", time = "", mode = 0 });
+            Files.Write(Paths.InData("search-log.json"), log);
+            Win.Activate(); findBox.Focus(); Keyboard.Focus(findBox); findBox.Text = ""; findBox.Text = "leg"; Win.UpdateLayout(); await Task.Delay(300);
+            Check("suggestions", suggestions.Contains("lego build") && suggestions.Contains("lego city") && suggestPopup.IsOpen, string.Join(", ", suggestions) + "; focused " + findBox.IsKeyboardFocused);
+            Check("no suggestions of another mode or with blocked words", !suggestions.Contains("lego technic") && !suggestions.Contains("lego horror"), string.Join(", ", suggestions));
+            Screenshot("window-suggest");
+            Check("clear button", Element<UIElement>("BtnFindClear").IsVisible, "");
+            Element<Button>("BtnFindClear").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); Win.UpdateLayout();
+            Check("cleared", findBox.Text == "" && !Element<UIElement>("BtnFindClear").IsVisible && !suggestPopup.IsOpen, findBox.Text);
+            EndSearch(); Win.UpdateLayout();
+            Check("back to the offer", page == "new" && !Element<UIElement>("BtnFindBack").IsVisible && found.Count == 0, page);
+
+            Settings.Current.kids = 2; ApplyTexts(); Check("no search in Kids", !SearchBarShown(), "");
+            Settings.Current.kids = 1; ApplyTexts(); ApplySize();
+            TestOverviewTabs();
+            Element<RadioButton>("MenuOverview").IsChecked = true; Show("overview");
+        }
+
+        // The tabs of the Overview: searches (deleting one), hidden (offering one again), words (own ones in every mode, built-in ones turned off)
+        void TestOverviewTabs()
+        {
+            Element<RadioButton>("MenuOverview").IsChecked = true; Show("overview");
+            Element<RadioButton>("OvBtnSearches").IsChecked = true; Win.UpdateLayout();
+            int rows = Element<StackPanel>("SearchList").Children.Count;
+            Check("overview searches", rows >= 3 && Element<UIElement>("OvSearches").IsVisible && !Element<UIElement>("OvWatched").IsVisible, rows + " rows");
+            Screenshot("window-overview-searches");
+            ForgetSearch("lego city", 1); ShowOverview();
+            Check("search deleted", !SearchLog.Read().Any(e => e.query == "lego city") && !Recent().Contains("lego city") && Element<StackPanel>("SearchList").Children.Count == rows - 1, "");
+
+            var v = catalog.Values.FirstOrDefault(); bool hid = v != null && !hidden.Videos.Contains(v.id);
+            if (hid) { hidden.Videos.Add(v.id); hidden.Names[v.id] = v.title + "  ·  " + v.channel; hidden.Save(); }
+            Element<RadioButton>("OvBtnHidden").IsChecked = true; Win.UpdateLayout();
+            Check("overview hidden", Element<StackPanel>("HiddenVideos").Children.Count == Math.Max(1, hidden.Videos.Count) && Element<UIElement>("OvHidden").IsVisible, hidden.Videos.Count + " hidden");
+            Screenshot("window-overview-hidden");
+            if (hid) { hidden.Videos.Remove(v.id); hidden.Save(); Check("offered again", HiddenItems.Read().Allows(v.id, "") && !HiddenItems.Read().Names.ContainsKey(v.id), ""); }
+
+            Element<RadioButton>("OvBtnWords").IsChecked = true; Win.UpdateLayout();
+            Check("overview words", Element<WrapPanel>("BuiltinWords").Children.Count > 10 && Element<UIElement>("OvWords").IsVisible, Element<WrapPanel>("BuiltinWords").Children.Count + " built-in");
+            BlockedWords.AddOwn("Lego"); int kids = Settings.Current.kids; Settings.Current.kids = 0;
+            Check("own word in every mode", !Audience.Suitable("general", "Big LEGO set", "", "", 600) && Audience.Suitable("general", "Big set", "", "", 600), "");
+            Settings.Current.kids = kids; ShowOverview(); Screenshot("window-overview-words");
+            BlockedWords.RemoveOwn("Lego");
+            Check("own word removed", Audience.Suitable("general", "Big LEGO set", "", "", 600) || Settings.Kids, "");
+            BlockedWords.SetOff("horror", true);
+            Check("built-in word off", !Picker.Blocked("horror film") && Picker.Blocked("scary film"), "");
+            BlockedWords.SetOff("horror", false);
+            Check("built-in word on", Picker.Blocked("horror film"), "");
+            Element<RadioButton>("OvBtnWatched").IsChecked = true;
         }
 
         // The search page in the Kids mode: hidden until a parent turns it on, then only videos made for kids and full-length fairy tales
         async Task TestKidsSearch()
         {
             Settings.Current.kids = 2; Settings.Current.kidsSearch = false; ApplyTexts(); ApplySize();
-            Check("no search in Kids while off", !Element<RadioButton>("MenuSearch").IsVisible, "");
+            Check("no search in Kids while off", !SearchBarShown(), "");
             Settings.Current.kidsSearch = true; ShowSearchMenu(); ApplySize(); Win.UpdateLayout();
-            Check("search in Kids when on", Element<RadioButton>("MenuSearch").IsVisible, "");
-            Element<RadioButton>("MenuSearch").IsChecked = true;
+            Check("search in Kids when on", SearchBarShown(), "");
             var queries = (Environment.GetEnvironmentVariable("SIMPLETUBE_QUERIES") ?? "pohádka;lego;dinosauři;hasičské auto;horor;vražda").Split(';');
             int n = 0;
             foreach (var q in queries)
@@ -424,7 +482,7 @@ namespace SimpleTube
         {
             string q = Environment.GetEnvironmentVariable("SIMPLETUBE_QUERIES") ?? "lego";
             Settings.Current.kids = 2; Settings.Current.kidsSearch = true; ShowSearchMenu(); ApplyTexts(); ApplySize(); Win.UpdateLayout();
-            Element<RadioButton>("MenuSearch").IsChecked = true;
+            SearchBarShown();
             var before = await KidsSearchFor(q);
             L("search '" + q + "' before: " + before.Count + " videos");
             var all = await Task.Run(() => Refresher.SearchNow(q, SearchResults));

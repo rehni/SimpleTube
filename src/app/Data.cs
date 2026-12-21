@@ -162,12 +162,14 @@ namespace SimpleTube
         }
     }
 
-    public class HiddenFile { public List<string> videos = new List<string>(); public List<string> channels = new List<string>(); }
+    // names: id -> title of the video or name of the channel, for the Overview (hidden before 0.21 have none)
+    public class HiddenFile { public List<string> videos = new List<string>(); public List<string> channels = new List<string>(); public Dictionary<string, string> names = new Dictionary<string, string>(); }
 
     public class HiddenItems
     {
         public readonly HashSet<string> Videos = new HashSet<string>();
         public readonly HashSet<string> Channels = new HashSet<string>();
+        public readonly Dictionary<string, string> Names = new Dictionary<string, string>();
         static string FilePath { get { return Paths.InData("hidden.json"); } }
         public static HiddenItems Read()
         {
@@ -175,10 +177,76 @@ namespace SimpleTube
             if (z == null) return s;
             foreach (var x in z.videos ?? new List<string>()) if (!string.IsNullOrEmpty(x)) s.Videos.Add(x);
             foreach (var x in z.channels ?? new List<string>()) if (!string.IsNullOrEmpty(x)) s.Channels.Add(x);
+            foreach (var x in z.names ?? new Dictionary<string, string>()) if (s.Videos.Contains(x.Key) || s.Channels.Contains(x.Key)) s.Names[x.Key] = x.Value;
             return s;
         }
-        public void Save() { Files.Write(FilePath, new HiddenFile { videos = Videos.ToList(), channels = Channels.ToList() }); }
+        public void Save()
+        {
+            foreach (var k in Names.Keys.Where(k => !Videos.Contains(k) && !Channels.Contains(k)).ToList()) Names.Remove(k);
+            Files.Write(FilePath, new HiddenFile { videos = Videos.ToList(), channels = Channels.ToList(), names = Names });
+        }
         public bool Allows(string id, string channel) { return !Videos.Contains(id) && (Paths.NoChannel(channel) || !Channels.Contains(channel)); }
+    }
+
+    // Words a parent manages in the Overview (data\blocked-words.json):
+    //   own: videos with them in the title or the channel name are never offered, in any mode (also inside longer words)
+    //   off: words of the built-in young-block lists (languages.txt) that no longer block in Kids and Young
+    public class BlockedFile { public List<string> own = new List<string>(); public List<string> off = new List<string>(); }
+
+    public static class BlockedWords
+    {
+        static BlockedFile data; static Regex own;
+        static string FilePath { get { return Paths.InData("blocked-words.json"); } }
+        static BlockedFile Data
+        {
+            get
+            {
+                if (data != null) return data;
+                data = Files.Read<BlockedFile>(FilePath) ?? new BlockedFile();
+                if (data.own == null) data.own = new List<string>();
+                if (data.off == null) data.off = new List<string>();
+                return data;
+            }
+        }
+        public static List<string> Own { get { return Data.own.ToList(); } }
+        public static List<string> Off { get { return Data.off.ToList(); } }
+        public static bool Matches(string text)
+        {
+            if (Data.own.Count == 0) return false;
+            if (own == null) own = new Regex(string.Join("|", Data.own.Select(Regex.Escape)), RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            return own.IsMatch(text ?? "");
+        }
+        public static bool AddOwn(string word)
+        {
+            word = Regex.Replace((word ?? "").Trim(), @"\s+", " ");
+            if (word.Length < 2 || Data.own.Any(w => string.Equals(w, word, StringComparison.CurrentCultureIgnoreCase))) return false;
+            Data.own.Add(word); Save(); return true;
+        }
+        public static void RemoveOwn(string word) { Data.own.Remove(word); Save(); }
+        public static void SetOff(string word, bool off)
+        {
+            Data.off.Remove(word); if (off) Data.off.Add(word);
+            Save(); Picker.ReadBlockedWords();
+        }
+        static void Save() { own = null; Files.Write(FilePath, Data); }
+
+        // the alternatives of a pattern of languages.txt: "a|b(c|d)|e" -> a, b(c|d), e
+        public static List<string> Split(string pattern)
+        {
+            var r = new List<string>(); int depth = 0, start = 0;
+            for (int i = 0; i < pattern.Length; i++)
+            {
+                char c = pattern[i];
+                if (c == '\\') { i++; continue; }
+                if (c == '(' || c == '[') depth++;
+                else if ((c == ')' || c == ']') && depth > 0) depth--;
+                else if (c == '|' && depth == 0) { r.Add(pattern.Substring(start, i - start)); start = i + 1; }
+            }
+            r.Add(pattern.Substring(start));
+            return r.Where(x => x.Length > 0).ToList();
+        }
+        // how an alternative is shown: \bguns?\b -> guns?, 18\+ -> 18+
+        public static string Shown(string alternative) { return Regex.Replace(Regex.Replace(alternative.Replace("\\b", ""), @"\\(.)", "$1"), @"(?<=\p{L})\?", ""); }
     }
 
     // Channels a parent allowed in the Kids mode (right-click on a video in another mode): their videos for everyone
@@ -231,8 +299,16 @@ namespace SimpleTube
             return r.IsMatch(v.title + " " + v.channel);
         }
         // Recognizes by words that a video is for children (YouTube marks only some of them, see Settings.cs). Words of all languages are used.
-        static Regex Words(string key) { return new Regex(string.Join("|", Language.All.Values.Where(j => j.ContainsKey(key)).Select(j => "(" + j[key] + ")")), M); }
-        static readonly Regex kidsWords = Words("kids-words"), littleWords = Words("little-words"), blockWords = Words("young-block"), fairyWords = Words("fairy-words");
+        // Words a parent turned off in the Overview (BlockedWords.Off) are left out.
+        static Regex Words(string key)
+        {
+            var off = key == "young-block" ? new HashSet<string>(BlockedWords.Off) : new HashSet<string>();
+            var parts = Language.All.Values.Where(j => j.ContainsKey(key)).Select(j => string.Join("|", BlockedWords.Split(j[key]).Where(w => !off.Contains(w)))).Where(p => p.Length > 0).ToList();
+            return new Regex(parts.Count == 0 ? "(?!)" : string.Join("|", parts.Select(p => "(" + p + ")")), M);
+        }
+        static readonly Regex kidsWords = Words("kids-words"), littleWords = Words("little-words"), fairyWords = Words("fairy-words");
+        static Regex blockWords = Words("young-block");
+        public static void ReadBlockedWords() { blockWords = Words("young-block"); }
         public static bool LooksForKids(string t) { return kidsWords.IsMatch(t); }
         public static bool FairyTale(string t) { return fairyWords.IsMatch(t); }
         // Young: videos for the smallest children, and words of topics not suitable for them (horror, violence, pranks...)

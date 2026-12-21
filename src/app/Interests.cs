@@ -25,6 +25,17 @@ namespace SimpleTube
         static readonly object sync = new object();
         static string FilePath { get { return Paths.InData("interests" + Settings.ModeSuffix + ".json"); } }
 
+        // a parent deleted the search in the Overview (only the file of that mode, which may not be the current one)
+        public static void Remove(string query, int mode)
+        {
+            string q = Normalize(query), file = Paths.InData("interests" + Settings.SuffixOf(mode) + ".json");
+            lock (sync)
+            {
+                var list = Files.Read<List<Interest>>(file);
+                if (list != null && list.RemoveAll(x => x.query == q) > 0) Files.Write(file, list);
+            }
+        }
+
         static string Normalize(string q) { return Regex.Replace((q ?? "").Trim().ToLowerInvariant(), @"\s+", " "); }
         // words of 3 and more letters (in any script), cut to 4 letters so that forms of one word meet (vlak, vlaky, vlakem);
         // numbers and short words say little
@@ -67,6 +78,13 @@ namespace SimpleTube
                 i.count++; i.last = now.ToString("o", CultureInfo.InvariantCulture);
                 Files.Write(FilePath, list.OrderByDescending(x => Weight(x, now)).Take(Kept).ToList());
             }
+        }
+
+        // the searches of this mode, strongest first (suggestions in the search box)
+        public static List<string> Queries()
+        {
+            var now = DateTime.Now;
+            lock (sync) return Read().OrderByDescending(i => Weight(i, now)).Select(i => i.query).ToList();
         }
 
         // Word -> weight from all searches

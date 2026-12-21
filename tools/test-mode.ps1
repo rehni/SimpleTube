@@ -5,6 +5,7 @@
 #   tools\test-mode.ps1 -Mode stalestatus     an update status from before the start does not ask again
 #   tools\test-mode.ps1 -Mode settingslook    pictures of the settings, dark and light, every accent color (window-accent-*.png) and the tabs (window-tab-*.png)
 #   tools\test-mode.ps1 -Mode autostart -Settings '{"startup":"minimized"}'   started by Windows: maximized, minimized or tray as in the settings
+#   tools\test-mode.ps1 -Mode search -Settings '{"language":"cs"}'   the search box on the New page, suggestions, clearing, Back, the tabs of the Overview (window-suggest.png, window-overview-*.png)
 #   tools\test-mode.ps1 -Mode kidssearch -Settings '{"language":"cs","kids":2}'   the search box in Kids (queries in SIMPLETUBE_QUERIES, separated by ;)
 #   tools\test-mode.ps1 -Mode allowchannel -Settings '{"language":"cs","kids":2}'   a channel allowed by a parent in Kids appears in the search (query in SIMPLETUBE_QUERIES, default lego)
 #   tools\test-mode.ps1 -Mode feedback   the report for the developer (data\report.txt); sent only with SIMPLETUBE_FEEDBACK_URL

@@ -67,7 +67,8 @@ namespace SimpleTube
         public static bool Young { get { return Current.kids == 1; } }
         public static bool Senior { get { return Current.kids == 3; } }
         // part of the names of the files that each mode has for itself
-        public static string ModeSuffix { get { return Current.kids == 1 ? "-young" : Current.kids == 2 ? "-kids" : Current.kids == 3 ? "-senior" : ""; } }
+        public static string ModeSuffix { get { return SuffixOf(Current.kids); } }
+        public static string SuffixOf(int kids) { return kids == 1 ? "-young" : kids == 2 ? "-kids" : kids == 3 ? "-senior" : ""; }
         // Each language and mode has its own catalog of videos
         public static string CatalogFile { get { return Paths.InData("catalog-" + Language.Code + ModeSuffix + ".json"); } }
 
@@ -193,8 +194,9 @@ namespace SimpleTube
         const int FairyTaleSeconds = 45 * 60;
         public static bool Suitable(string audience, string title, string channel, string channelId, int duration)
         {
-            if (!Settings.Kids) return true;
             string t = title + " " + channel;
+            if (BlockedWords.Matches(t)) return false;      // own words of a parent, in every mode
+            if (!Settings.Kids) return true;
             if (!Settings.Young)
                 return audience == "kids" || (string.IsNullOrEmpty(audience) && Unavailable && Picker.LooksForKids(t))
                     || (audience == "general" && duration >= FairyTaleSeconds && Picker.FairyTale(title) && !Picker.Blocked(t))

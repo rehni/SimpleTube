@@ -335,7 +335,6 @@
     </DockPanel>
     <DockPanel x:Name="SideMenu" Width="170" Grid.Row="1" Background="{DynamicResource c.back}" LastChildFill="False">
       <RadioButton x:Name="MenuNew" DockPanel.Dock="Top" Style="{StaticResource Menu}" Content="{DynamicResource t.new}" Tag="&#xE734;" IsChecked="True"/>
-      <RadioButton x:Name="MenuSearch" DockPanel.Dock="Top" Style="{StaticResource Menu}" Content="{DynamicResource t.find}" Tag="&#xE721;" Visibility="Collapsed"/>
       <RadioButton x:Name="MenuStarted" DockPanel.Dock="Top" Style="{StaticResource Menu}" Content="{DynamicResource t.started}" Tag="&#xE768;"/>
       <RadioButton x:Name="MenuFavorites" DockPanel.Dock="Top" Style="{StaticResource Menu}" Content="{DynamicResource t.favorites}" Tag="&#xEB52;"/>
       <RadioButton x:Name="MenuWatched" DockPanel.Dock="Top" Style="{StaticResource Menu}" Content="{DynamicResource t.watched}" Tag="&#xE73E;"/>
@@ -345,22 +344,42 @@
     </DockPanel>
     <ScrollViewer x:Name="Scroller" Grid.Row="1" Grid.Column="1" VerticalScrollBarVisibility="Visible" PanningMode="VerticalOnly">
       <StackPanel x:Name="PageContent" Margin="18,8,0,20" HorizontalAlignment="Stretch">
-        <!-- the search page (Search.cs): a box, a button and earlier searches to click again -->
-        <StackPanel x:Name="SearchBar" Visibility="Collapsed" Margin="0,4,18,18">
-          <TextBlock Text="{DynamicResource t.find-prompt}" Style="{StaticResource Heading}" Margin="0,0,0,12"/>
-          <StackPanel Orientation="Horizontal">
-            <Border Width="560" CornerRadius="12" Background="{DynamicResource c.card}" BorderBrush="{DynamicResource c.accent}" BorderThickness="2">
-              <TextBox x:Name="FindBox" FontSize="22" Padding="12,9" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource c.text}"
-                       CaretBrush="{DynamicResource c.text}" SelectionBrush="{DynamicResource c.accent}" VerticalContentAlignment="Center" MaxLength="100"/>
+        <!-- the search on the New page (Search.cs): a box, a button, back to the offer from the results, and earlier searches to click again -->
+        <StackPanel x:Name="SearchBar" Visibility="Collapsed" Margin="0,6,18,14">
+          <WrapPanel>
+            <Border Width="560" Height="52" CornerRadius="12" Background="{DynamicResource c.card}" BorderBrush="{DynamicResource c.accent}" BorderThickness="2">
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <TextBlock x:Name="FindHint" Text="{DynamicResource t.find-prompt}" FontSize="20" Foreground="{DynamicResource c.dim}" VerticalAlignment="Center" Margin="16,0,12,2" IsHitTestVisible="False" TextTrimming="CharacterEllipsis"/>
+                <TextBox x:Name="FindBox" FontSize="22" Padding="12,9" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource c.text}"
+                         CaretBrush="{DynamicResource c.text}" SelectionBrush="{DynamicResource c.accent}" VerticalContentAlignment="Center" MaxLength="100"/>
+                <!-- empties the box with one click -->
+                <Button x:Name="BtnFindClear" Grid.Column="1" Style="{StaticResource ActionButton}" Tag="16" Width="32" Height="32" Padding="0" Margin="0,0,9,0"
+                        Background="{DynamicResource c.hover}" Foreground="{DynamicResource c.text}" Visibility="Collapsed" ToolTip="{DynamicResource t.find-clear}">
+                  <TextBlock Text="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="13"/>
+                </Button>
+                <!-- earlier searches of this mode that begin like the text written (Search.cs, Suggest) -->
+                <Popup x:Name="FindSuggest" Grid.ColumnSpan="2" PlacementTarget="{Binding ElementName=FindBox}" Placement="Bottom" VerticalOffset="6" HorizontalOffset="-2" AllowsTransparency="True" StaysOpen="False" Focusable="False">
+                  <Border Width="560" Background="{DynamicResource c.card}" BorderBrush="{DynamicResource c.line}" BorderThickness="1" CornerRadius="12" Padding="6">
+                    <StackPanel x:Name="FindSuggestList"/>
+                  </Border>
+                </Popup>
+              </Grid>
             </Border>
-            <Button x:Name="BtnFind" Style="{StaticResource ActionButton}" Margin="12,0,0,0" Padding="24,0">
+            <Button x:Name="BtnFind" Style="{StaticResource ActionButton}" Margin="12,0,0,0" Padding="24,0" Height="52">
               <StackPanel Orientation="Horizontal">
                 <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="20" VerticalAlignment="Center" Margin="0,2,10,0"/>
                 <TextBlock Text="{DynamicResource t.find}" FontSize="20" VerticalAlignment="Center"/>
               </StackPanel>
             </Button>
-          </StackPanel>
-          <WrapPanel x:Name="FindRecent" Margin="0,16,0,0"/>
+            <Button x:Name="BtnFindBack" Style="{StaticResource ActionButton}" Margin="12,0,0,0" Padding="20,0" Height="52" Background="{DynamicResource c.hover}" Foreground="{DynamicResource c.text}" Visibility="Collapsed">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Text="&#xE72B;" FontFamily="Segoe MDL2 Assets" FontSize="18" VerticalAlignment="Center" Margin="0,2,10,0"/>
+                <TextBlock Text="{DynamicResource t.find-back}" FontSize="18" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
+          </WrapPanel>
+          <WrapPanel x:Name="FindRecent" Margin="0,12,0,0"/>
         </StackPanel>
         <ItemsControl x:Name="Panel">
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -475,12 +494,49 @@
       </StackPanel>
     </ScrollViewer>
     <ScrollViewer x:Name="OverviewPage" Grid.Row="1" Grid.Column="1" VerticalScrollBarVisibility="Visible" PanningMode="VerticalOnly" Visibility="Collapsed">
-      <StackPanel Margin="18,14,0,30">
-        <TextBlock x:Name="TxtSummary" FontSize="15" Foreground="{DynamicResource c.text}" TextWrapping="Wrap" Margin="0,0,18,6"/>
-        <TextBlock Text="{DynamicResource t.hide-info}" FontSize="15" Foreground="{DynamicResource c.text}" TextWrapping="Wrap" Margin="0,0,18,12"/>
-        <Button x:Name="BtnUnhide" Style="{StaticResource ActionButton}" Content="{DynamicResource t.unhide}" HorizontalAlignment="Left" Margin="0,0,0,16"/>
-        <ContentControl x:Name="TableHeader" ContentTemplate="{StaticResource StatsRow}" HorizontalContentAlignment="Stretch" FontWeight="Bold" Focusable="False" Margin="0,0,18,0"/>
-        <ItemsControl x:Name="Table" ItemTemplate="{StaticResource StatsRow}" Margin="0,0,18,0"/>
+      <StackPanel Margin="18,8,0,30">
+        <!-- tabs of the overview (Overview.cs), like those of the settings -->
+        <Border BorderBrush="{DynamicResource c.line}" BorderThickness="0,0,0,1" Margin="0,0,18,14">
+          <WrapPanel>
+            <RadioButton x:Name="OvBtnWatched" Style="{StaticResource Tab}" GroupName="OverviewTabs" Tag="&#xE81C;" Content="{DynamicResource t.watched}" IsChecked="True"/>
+            <RadioButton x:Name="OvBtnSearches" Style="{StaticResource Tab}" GroupName="OverviewTabs" Tag="&#xE721;" Content="{DynamicResource t.ov-searches}"/>
+            <RadioButton x:Name="OvBtnHidden" Style="{StaticResource Tab}" GroupName="OverviewTabs" Tag="&#xED1A;" Content="{DynamicResource t.ov-hidden}"/>
+            <RadioButton x:Name="OvBtnWords" Style="{StaticResource Tab}" GroupName="OverviewTabs" Tag="&#xE733;" Content="{DynamicResource t.ov-words}"/>
+          </WrapPanel>
+        </Border>
+        <StackPanel x:Name="OvWatched">
+          <TextBlock x:Name="TxtSummary" FontSize="15" Foreground="{DynamicResource c.text}" TextWrapping="Wrap" Margin="0,0,18,14"/>
+          <ContentControl x:Name="TableHeader" ContentTemplate="{StaticResource StatsRow}" HorizontalContentAlignment="Stretch" FontWeight="Bold" Focusable="False" Margin="0,0,18,0"/>
+          <ItemsControl x:Name="Table" ItemTemplate="{StaticResource StatsRow}" Margin="0,0,18,0"/>
+        </StackPanel>
+        <StackPanel x:Name="OvSearches" Visibility="Collapsed">
+          <TextBlock Text="{DynamicResource t.ov-search-info}" Style="{StaticResource Note}" Margin="0,0,18,12"/>
+          <StackPanel x:Name="SearchList" Margin="0,0,18,0"/>
+        </StackPanel>
+        <StackPanel x:Name="OvHidden" Visibility="Collapsed">
+          <TextBlock Text="{DynamicResource t.hide-info}" Style="{StaticResource Note}" Margin="0,0,18,4"/>
+          <TextBlock Text="{DynamicResource t.ov-hidden-videos}" Style="{StaticResource Heading}"/>
+          <StackPanel x:Name="HiddenVideos" Margin="0,0,18,0"/>
+          <TextBlock Text="{DynamicResource t.ov-hidden-channels}" Style="{StaticResource Heading}"/>
+          <StackPanel x:Name="HiddenChannels" Margin="0,0,18,0"/>
+          <Button x:Name="BtnUnhide" Style="{StaticResource ActionButton}" Content="{DynamicResource t.unhide}" HorizontalAlignment="Left" Margin="0,22,0,0"/>
+        </StackPanel>
+        <StackPanel x:Name="OvWords" Visibility="Collapsed" MaxWidth="1100" HorizontalAlignment="Left">
+          <TextBlock Text="{DynamicResource t.ov-words-own}" Style="{StaticResource Heading}" Margin="0,0,0,8"/>
+          <TextBlock Text="{DynamicResource t.ov-words-info}" Style="{StaticResource Note}" Margin="0,0,18,10"/>
+          <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+            <Border Background="{DynamicResource c.card}" BorderBrush="{DynamicResource c.line}" BorderThickness="1" CornerRadius="10" Width="360" Height="46">
+              <TextBox x:Name="WordBox" FontSize="18" Padding="10,6" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource c.text}"
+                       CaretBrush="{DynamicResource c.text}" SelectionBrush="{DynamicResource c.accent}" VerticalContentAlignment="Center" MaxLength="60"/>
+            </Border>
+            <Button x:Name="BtnWordAdd" Style="{StaticResource ActionButton}" Content="{DynamicResource t.ov-word-add}" Margin="10,0,0,0" Height="46"/>
+          </StackPanel>
+          <WrapPanel x:Name="OwnWords"/>
+          <TextBlock x:Name="TxtNoWords" Text="{DynamicResource t.ov-words-none}" Style="{StaticResource Note}"/>
+          <TextBlock Text="{DynamicResource t.ov-words-builtin}" Style="{StaticResource Heading}"/>
+          <TextBlock Text="{DynamicResource t.ov-words-builtin-info}" Style="{StaticResource Note}" Margin="0,0,18,10"/>
+          <WrapPanel x:Name="BuiltinWords"/>
+        </StackPanel>
       </StackPanel>
     </ScrollViewer>
     <!-- the YouTube sign-in, only for videos YouTube does not give without it (SignIn.cs) -->

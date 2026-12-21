@@ -1,10 +1,10 @@
 // Main window. Pages in the left menu:
 //   new         first the last unfinished video, then suggestions the user has not seen yet (ordered by Picker.Order)
-//   find        search (Search.cs), only in Unrestricted and Senior and, when a parent allows it, in Young
+//   find        results of the search box at the top of new (Search.cs), when the mode allows searching; Back returns to new
 //   started     by the time they were left, they continue where they ended
 //   favorites   played more than once, by the number of plays
 //   watched     finished at least once, by the last completion
-//   overview    statistics and hidden videos (in the kids mode called "for parents")
+//   overview    watched, searches, hidden videos and channels, blocked words (Overview.cs; in the kids mode called "for parents")
 //   settings    mode by age, parental lock, size of the interface, language, look, playback
 // All texts are in languages.txt, in the window under the names "t.<key>".
 // Colors are in Theme.cs. The standard Windows controls highlight in blue, so they have their own look.
@@ -106,6 +106,7 @@ namespace SimpleTube
             panel.ItemTemplateSelector = new TileSelector { Tile = (DataTemplate)Win.FindResource("Tile"), Skeleton = (DataTemplate)Win.FindResource("Skeleton") };
             panel.ItemsSource = new CompositeCollection { new CollectionContainer { Collection = tiles }, new CollectionContainer { Collection = skeletons } };
             PrepareSearch();
+            PrepareOverview();
             ApplyTexts();
 
             for (int i = 0; i < 2; i++) new Thread(LoadImages) { IsBackground = true, Priority = ThreadPriority.BelowNormal, Name = "images" }.Start();
@@ -115,14 +116,14 @@ namespace SimpleTube
             sizeSlider.ValueChanged += (s, e) => { if (!updatingRange) { ApplySize(); SaveSize(); } };
             Win.SizeChanged += (s, e) => ComputeRange();
             panel.MouseLeftButtonUp += (s, e) => { var d = TileUnderMouse(e.OriginalSource); if (d != null) Play(d); };
-            var menus = new Dictionary<string, string> { { "MenuNew", "new" }, { "MenuSearch", "find" }, { "MenuStarted", "started" }, { "MenuFavorites", "favorites" }, { "MenuWatched", "watched" }, { "MenuOverview", "overview" }, { "MenuAccount", "account" }, { "MenuSettings", "settingsPage" } };
+            var menus = new Dictionary<string, string> { { "MenuNew", "new" }, { "MenuStarted", "started" }, { "MenuFavorites", "favorites" }, { "MenuWatched", "watched" }, { "MenuOverview", "overview" }, { "MenuAccount", "account" }, { "MenuSettings", "settingsPage" } };
             foreach (var m in menus)
             {
                 string destination = m.Value;
                 Element<RadioButton>(m.Key).Click += (s, e) =>
                 {
                     // the pages for parents may be behind the parental lock (ParentalLock.cs)
-                    if ((destination == "overview" || destination == "settingsPage" || destination == "account") && !Unlock()) { Element<RadioButton>(menus.First(x => x.Value == page).Key).IsChecked = true; return; }
+                    if ((destination == "overview" || destination == "settingsPage" || destination == "account") && !Unlock()) { Element<RadioButton>(menus.First(x => x.Value == (page == "find" ? "new" : page)).Key).IsChecked = true; return; }
                     Show(destination);
                 };
             }
@@ -273,8 +274,7 @@ namespace SimpleTube
             if (isOverview) { videos = new List<Video>(); overviewPage.ScrollToTop(); ShowOverview(); return; }
             if (isAccount) { videos = new List<Video>(); accountPage.ScrollToTop(); ShowAccount(); return; }
             unlocked = false;
-            Element<FrameworkElement>("SearchBar").Visibility = which == "find" ? Visibility.Visible : Visibility.Collapsed;
-            if (which == "find") ShowSearchPage();
+            ShowSearchBar();
             videos = Videos(which);
             scroller.ScrollToTop();
             Footer();
@@ -989,19 +989,6 @@ namespace SimpleTube
         {
             preview.ItemsSource = Enumerable.Range(0, n).Select(i => new Skeleton()).ToList();
         }
-        void ShowOverview()
-        {
-            int seconds = history.Values.Sum(z => z.watchedSec);
-            txtSummary.Text = string.Join("     ", T("col-played") + ": " + history.Values.Sum(z => z.plays), T("col-finished") + ": " + history.Values.Sum(z => z.completes),
-                T("total-time") + ": " + Duration(seconds), T("hidden") + ": " + (hidden.Videos.Count + hidden.Channels.Count));
-            // the last 200 are enough, a longer table would take long to draw on a slow computer
-            table.ItemsSource = history.Values.OrderByDescending(z => z.Played).Take(200).Select(z => new TableRow
-            {
-                Title = z.title, Channel = z.channel, Plays = z.plays.ToString(), Completed = z.completes.ToString(), Minutes = Math.Round(z.watchedSec / 60.0).ToString(),
-                LastPlayed = z.Played.ToString("g", Language.Culture)
-            }).ToList();
-        }
-
         void CreateHideMenu()
         {
             Tile selected = null;
@@ -1011,12 +998,12 @@ namespace SimpleTube
             video.Click += (s, e) =>
             {
                 if (!Unlock() || !Ask(Language.T("hide-video", selected.Title), T("hide"), T("back"))) return;
-                hidden.Videos.Add(selected.Id); hidden.Save(); Show(page);
+                hidden.Videos.Add(selected.Id); hidden.Names[selected.Id] = selected.Title + (string.IsNullOrEmpty(selected.Channel) ? "" : "  ·  " + selected.Channel); hidden.Save(); Show(page);
             };
             channel.Click += (s, e) =>
             {
                 if (selected.ChannelId == "" || !Unlock() || !Ask(Language.T("hide-channel", selected.Channel), T("hide"), T("back"))) return;
-                hidden.Channels.Add(selected.ChannelId); hidden.Save(); Show(page);
+                hidden.Channels.Add(selected.ChannelId); hidden.Names[selected.ChannelId] = selected.Channel; hidden.Save(); Show(page);
             };
             // a parent allows a channel in the Kids mode from another mode, and takes it back in the Kids mode (AllowedChannels)
             var allow = new MenuItem { Style = style };
