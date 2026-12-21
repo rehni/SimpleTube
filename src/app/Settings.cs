@@ -167,15 +167,17 @@ namespace SimpleTube
         //   Kids   only videos marked as made for kids
         //   Young  what YouTube's restricted mode allows, without videos for the smallest (little-words) and without young-block words
         // When the mark cannot be recognized, only words decide, and Young becomes stricter, not looser.
+        // channels a parent allowed (AllowedChannels) in the Kids mode
         // full-length fairy tales in the Kids mode: YouTube rarely marks films as made for kids, but the restricted mode allows them
         const int FairyTaleSeconds = 45 * 60;
-        public static bool Suitable(string audience, string title, string channel, int duration)
+        public static bool Suitable(string audience, string title, string channel, string channelId, int duration)
         {
             if (!Settings.Kids) return true;
             string t = title + " " + channel;
             if (!Settings.Young)
                 return audience == "kids" || (string.IsNullOrEmpty(audience) && Unavailable && Picker.LooksForKids(t))
-                    || (audience == "general" && duration >= FairyTaleSeconds && Picker.FairyTale(title) && !Picker.Blocked(t));
+                    || (audience == "general" && duration >= FairyTaleSeconds && Picker.FairyTale(title) && !Picker.Blocked(t))
+                    || (audience == "general" && AllowedChannels.Contains(channelId) && !Picker.Blocked(t));      // channels a parent allowed
             if (Picker.ForLittleOnes(t) || Picker.Blocked(t)) return false;
             if (string.IsNullOrEmpty(audience)) return Unavailable && Picker.LooksForKids(t);
             return audience == "kids" || audience == "general";

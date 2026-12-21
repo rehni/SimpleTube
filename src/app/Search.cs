@@ -80,7 +80,7 @@ namespace SimpleTube
                     if (run != findRun) return;
                     var kidsChannels = KidsChannels(list);
                     found = (list ?? new List<Video>()).Where(v => hidden.Allows(v.id, v.channelId)
-                        && (Audience.Suitable(v.audience, v.title, v.channel, v.duration) || FromKidsChannel(v, kidsChannels))).ToList();
+                        && (Audience.Suitable(v.audience, v.title, v.channel, v.channelId, v.duration) || FromKidsChannel(v, kidsChannels))).ToList();
                     findStatus = list == null ? T("offline") : found.Count == 0 ? T("find-none") : "";
                     if (page == "find") Show("find");
                 }));
@@ -92,16 +92,16 @@ namespace SimpleTube
         {
             var c = new HashSet<string>();
             if (!Settings.Kids || Settings.Young) return c;
-            foreach (var v in catalog.Values) if (v.audience == "kids" && !string.IsNullOrEmpty(v.channelId)) c.Add(v.channelId);
-            foreach (var z in history.Values) if (z.audience == "kids" && z.ForThisMode && !string.IsNullOrEmpty(z.channelId)) c.Add(z.channelId);
-            foreach (var v in results ?? new List<Video>()) if (v.audience == "kids" && !string.IsNullOrEmpty(v.channelId)) c.Add(v.channelId);
+            foreach (var v in catalog.Values) if (v.audience == "kids" && !Paths.NoChannel(v.channelId)) c.Add(v.channelId);
+            foreach (var z in history.Values) if (z.audience == "kids" && z.ForThisMode && !Paths.NoChannel(z.channelId)) c.Add(z.channelId);
+            foreach (var v in results ?? new List<Video>()) if (v.audience == "kids" && !Paths.NoChannel(v.channelId)) c.Add(v.channelId);
             return c;
         }
 
         // a video for everyone (YouTube's restricted mode allows it) from such a channel, without young-block words
         static bool FromKidsChannel(Video v, HashSet<string> kidsChannels)
         {
-            return v.audience == "general" && !string.IsNullOrEmpty(v.channelId) && kidsChannels.Contains(v.channelId) && !Picker.Blocked(v.title + " " + v.channel);
+            return v.audience == "general" && !Paths.NoChannel(v.channelId) && kidsChannels.Contains(v.channelId) && !Picker.Blocked(v.title + " " + v.channel);
         }
 
         // a played result is not in the catalog, the history takes its title from here

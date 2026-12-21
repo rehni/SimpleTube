@@ -55,6 +55,8 @@ namespace SimpleTube
         public static string Program(string component) { return Path.Combine(DirOf(component), Versions(component).FirstOrDefault() ?? "0", component + ".exe"); }
 
         public static string InData(string name) { return Path.Combine(Data, name); }
+        // older catalogs and history keep NA for videos of several channels together
+        public static bool NoChannel(string id) { return string.IsNullOrEmpty(id) || id == "NA"; }
 
         public static void Prepare()
         {
@@ -176,7 +178,20 @@ namespace SimpleTube
             return s;
         }
         public void Save() { Files.Write(FilePath, new HiddenFile { videos = Videos.ToList(), channels = Channels.ToList() }); }
-        public bool Allows(string id, string channel) { return !Videos.Contains(id) && !Channels.Contains(channel ?? ""); }
+        public bool Allows(string id, string channel) { return !Videos.Contains(id) && (Paths.NoChannel(channel) || !Channels.Contains(channel)); }
+    }
+
+    // Channels a parent allowed in the Kids mode (right-click on a video in another mode): their videos for everyone
+    // (YouTube's restricted mode allows them) are offered there too, without young-block words. Many toy channels (Lego) are not marked as made for kids.
+    public static class AllowedChannels
+    {
+        static Dictionary<string, string> channels;      // id: name
+        static string FilePath { get { return Paths.InData("kids-channels.json"); } }
+        static Dictionary<string, string> All { get { return channels ?? (channels = Files.Read<Dictionary<string, string>>(FilePath) ?? new Dictionary<string, string>()); } }
+        public static bool Contains(string id) { return !Paths.NoChannel(id) && All.ContainsKey(id); }
+        public static List<string> Ids { get { return All.Keys.ToList(); } }
+        public static void Add(string id, string name) { All[id] = name ?? ""; Files.Write(FilePath, All); }
+        public static void Remove(string id) { All.Remove(id); Files.Write(FilePath, All); }
     }
 
     public static class Database
@@ -230,7 +245,7 @@ namespace SimpleTube
             var channels = new Dictionary<string, double>();
             foreach (var z in history.Values)
             {
-                if (string.IsNullOrEmpty(z.channelId) || !z.ForThisMode) continue;
+                if (Paths.NoChannel(z.channelId) || !z.ForThisMode) continue;
                 double o; channels.TryGetValue(z.channelId, out o); channels[z.channelId] = o + z.Preference();
             }
             var random = new Random(); var words = Interests.Words();
@@ -240,7 +255,7 @@ namespace SimpleTube
                 if (known.Contains(v.id)) continue;
                 double s = v.source == "similar" || v.source == "learned" ? 3 : v.source == "source" || v.source == "fairy" ? 2 : 1, o;
                 s += Interests.Boost(v.title, words);
-                if (!string.IsNullOrEmpty(v.channelId) && channels.TryGetValue(v.channelId, out o)) s += Math.Min(3, o);
+                if (!Paths.NoChannel(v.channelId) && channels.TryGetValue(v.channelId, out o)) s += Math.Min(3, o);
                 if (InLanguage(v)) s += 2;
                 if (Settings.Kids && !Settings.Young) s += (v.audience == "kids" ? 1 : 0) + (LooksForKids(v.title + " " + v.channel) ? 1.5 : 0);
                 scores.Add(new KeyValuePair<string, double>(v.id, s + 2.5 * random.NextDouble()));

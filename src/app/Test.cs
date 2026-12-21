@@ -163,6 +163,7 @@ namespace SimpleTube
                     }
                     else if (co == "autostart") await Task.Delay(10000);       // TestAutostart ends it
                     else if (co == "kidssearch") await TestKidsSearch();
+                    else if (co == "allowchannel") await TestAllowChannel();
                     else if (co == "interests")
                     {
                         // at first the earlier searches of the search box count
@@ -277,7 +278,7 @@ namespace SimpleTube
             var sw = Stopwatch.StartNew();
             while (findStatus == T("find-searching") && sw.Elapsed.TotalSeconds < 90) await Task.Delay(100);
             L("search: " + found.Count + " videos after " + (int)sw.Elapsed.TotalSeconds + " s; " + string.Join(" / ", found.Take(6).Select(v => v.title)));
-            Check("search results", found.Count > 0 && found.All(v => Audience.Suitable(v.audience, v.title, v.channel, v.duration)), findStatus);
+            Check("search results", found.Count > 0 && found.All(v => Audience.Suitable(v.audience, v.title, v.channel, v.channelId, v.duration)), findStatus);
             while ((adding || tiles.Take(10).Any(d => d.Image == null)) && sw.Elapsed.TotalSeconds < 120) await Task.Delay(100);
             Screenshot("window-search");
             Settings.Current.kids = 2; ApplyTexts(); Check("no search in Kids", !Element<RadioButton>("MenuSearch").IsVisible, "");
@@ -308,6 +309,42 @@ namespace SimpleTube
                 while ((adding || tiles.Take(10).Any(d => d.Image == null)) && sw.Elapsed.TotalSeconds < 150) await Task.Delay(100);
                 Screenshot("window-kidssearch-" + (++n));
             }
+        }
+
+        // A parent allows a channel in the Kids mode: its videos for everyone appear in the search, without young-block words; taking it back removes them
+        async Task<List<Video>> KidsSearchFor(string q)
+        {
+            findBox.Text = q; Find(q);
+            var sw = Stopwatch.StartNew();
+            await Task.Delay(300);
+            while (findStatus == T("find-searching") && sw.Elapsed.TotalSeconds < 120) await Task.Delay(100);
+            return found.ToList();
+        }
+        async Task TestAllowChannel()
+        {
+            string q = Environment.GetEnvironmentVariable("SIMPLETUBE_QUERIES") ?? "lego";
+            Settings.Current.kids = 2; Settings.Current.kidsSearch = true; ShowSearchMenu(); ApplyTexts(); ApplySize(); Win.UpdateLayout();
+            Element<RadioButton>("MenuSearch").IsChecked = true;
+            var before = await KidsSearchFor(q);
+            L("search '" + q + "' before: " + before.Count + " videos");
+            var all = await Task.Run(() => Refresher.SearchNow(q, SearchResults));
+            var channel = all.Where(v => v.audience == "general" && !Paths.NoChannel(v.channelId) && !before.Any(b => b.channelId == v.channelId))
+                .GroupBy(v => v.channelId).OrderByDescending(g => g.Count()).FirstOrDefault();
+            Check("a channel to allow", channel != null, "");
+            if (channel == null) return;
+            var c = channel.First();
+            L("allowing " + c.channel + " (" + channel.Count() + " videos for everyone in the results)");
+            AllowedChannels.Add(c.channelId, c.channel);
+            var after = await KidsSearchFor(q);
+            L("search '" + q + "' after: " + after.Count + " videos");
+            foreach (var v in after) L("    " + (v.audience ?? "?") + " " + v.duration / 60 + " min | " + v.channel + " | " + v.title);
+            Check("allowed channel found", after.Any(v => v.channelId == c.channelId), after.Count(v => v.channelId == c.channelId) + " of it");
+            Check("allowed channel without blocked words", after.Where(v => v.channelId == c.channelId).All(v => v.audience != "restricted" && !Picker.Blocked(v.title + " " + v.channel)), "");
+            while ((adding || tiles.Take(10).Any(d => d.Image == null))) await Task.Delay(100);
+            Screenshot("window-allowchannel");
+            AllowedChannels.Remove(c.channelId);
+            var back = await KidsSearchFor(q);
+            Check("taken back", !back.Any(v => v.channelId == c.channelId), back.Count + " videos");
         }
 
         async Task TestAll()

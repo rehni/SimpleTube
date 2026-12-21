@@ -63,7 +63,7 @@ namespace SimpleTube
             }
             catch (Exception e) { Log("  saving: " + e.Message); }
         }
-        static bool Suitable(Video v) { return Audience.Suitable(v.audience, v.title, v.channel, v.duration); }
+        static bool Suitable(Video v) { return Audience.Suitable(v.audience, v.title, v.channel, v.channelId, v.duration); }
 
         // Find out the audience of videos where it is not known yet
         void DetectAudience(bool includeHistory)
@@ -127,7 +127,8 @@ namespace SimpleTube
                 if (c.Length < 6 || c[0].Length != 11 || live.Contains(c[4])) continue;
                 double length; double.TryParse(c[1], NumberStyles.Float, CultureInfo.InvariantCulture, out length);
                 if (length < 150 || length > 4 * 3600) continue;       // no short clips or endless loops
-                list.Add(new Video { id = c[0], title = c[5], channel = c[2], channelId = c[3], duration = (int)length, source = source, added = DateTime.Now.ToString("o") });
+                // a video of several channels together has no channel id (NA)
+                list.Add(new Video { id = c[0], title = c[5], channel = c[2], channelId = c[3] == "NA" ? "" : c[3], duration = (int)length, source = source, added = DateTime.Now.ToString("o") });
             }
             if (exitCode != 0 && list.Count == 0) throw new WebException("yt-dlp ended with " + exitCode);
             return list;
@@ -207,6 +208,8 @@ namespace SimpleTube
                 foreach (var q in queries) Search(q, "search");
                 // full-length fairy tales for children (Audience.Suitable lets them into the Kids mode)
                 if (Settings.Kids) foreach (var q in Language.T("fairy-tales").Split(';').Select(q => q.Trim()).Where(q => q.Length > 0)) Search(q, "fairy");
+                // channels a parent allowed in the Kids mode
+                if (Settings.Kids && !Settings.Young) foreach (var k in AllowedChannels.Ids) Find("https://www.youtube.com/channel/" + k + "/videos", 30, "source", false);
                 // what the user often searches for (Interests.cs)
                 foreach (var q in Interests.Top(4)) { Log("learned: " + q); Search(q, "learned"); }
                 foreach (var r0 in File.ReadAllLines(Path.Combine(Paths.AppDir, "sources.txt"), Files.Utf8))
@@ -227,8 +230,8 @@ namespace SimpleTube
 
                 // similar videos: channels and shows of the favorites
                 foreach (var v in audiences) history[v.Key].audience = v.Value;
-                var favorites = history.Values.Where(z => z.plays > 0 && z.ForThisMode && Audience.Suitable(z.audience, z.title, z.channel, z.duration)).OrderByDescending(z => z.Preference()).Take(6).ToList();
-                foreach (var k in favorites.Select(z => z.channelId).Where(x => !string.IsNullOrEmpty(x)).Distinct().Take(3))
+                var favorites = history.Values.Where(z => z.plays > 0 && z.ForThisMode && Audience.Suitable(z.audience, z.title, z.channel, z.channelId, z.duration)).OrderByDescending(z => z.Preference()).Take(6).ToList();
+                foreach (var k in favorites.Select(z => z.channelId).Where(x => !Paths.NoChannel(x)).Distinct().Take(3))
                     Find("https://www.youtube.com/channel/" + k + "/videos", 30, "similar", false);
                 var shows = favorites.Select(z => ShowName(z.title)).Where(x => x != null).Distinct().Take(3).ToList();
                 foreach (var p in shows) Search(p, "similar");

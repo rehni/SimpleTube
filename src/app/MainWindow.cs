@@ -218,7 +218,7 @@ namespace SimpleTube
         // ---------------- pages ----------------
         IEnumerable<Video> FromHistory(Func<WatchRecord, bool> condition, Func<WatchRecord, DateTime> time, bool byCount)
         {
-            return history.Where(e => condition(e.Value) && hidden.Allows(e.Key, e.Value.channelId) && Audience.Suitable(e.Value.audience, e.Value.title, e.Value.channel, e.Value.duration))
+            return history.Where(e => condition(e.Value) && hidden.Allows(e.Key, e.Value.channelId) && Audience.Suitable(e.Value.audience, e.Value.title, e.Value.channel, e.Value.channelId, e.Value.duration))
                 .OrderByDescending(e => byCount ? e.Value.plays : 0).ThenByDescending(e => time(e.Value))
                 .Select(e => new Video { id = e.Key, title = e.Value.title, channel = e.Value.channel, channelId = e.Value.channelId, duration = e.Value.duration, audience = e.Value.audience });
         }
@@ -235,7 +235,7 @@ namespace SimpleTube
             foreach (var id in newOrder)
             {
                 Video x;
-                if (!history.ContainsKey(id) && catalog.TryGetValue(id, out x) && hidden.Allows(id, x.channelId) && Audience.Suitable(x.audience, x.title, x.channel, x.duration)) v.Add(x);
+                if (!history.ContainsKey(id) && catalog.TryGetValue(id, out x) && hidden.Allows(id, x.channelId) && Audience.Suitable(x.audience, x.title, x.channel, x.channelId, x.duration)) v.Add(x);
             }
             return v;
         }
@@ -403,7 +403,7 @@ namespace SimpleTube
         }
         Tile NewTile(Video v)
         {
-            var d = new Tile { Id = v.id, Title = v.title ?? "", Info = v.channel ?? "", Length = Duration(v.duration), Channel = v.channel ?? "", ChannelId = v.channelId ?? "" };
+            var d = new Tile { Id = v.id, Title = v.title ?? "", Info = v.channel ?? "", Length = Duration(v.duration), Channel = v.channel ?? "", ChannelId = Paths.NoChannel(v.channelId) ? "" : v.channelId };
             WatchRecord h;
             if (history.TryGetValue(v.id, out h))
             {
@@ -804,7 +804,20 @@ namespace SimpleTube
                 if (selected.ChannelId == "" || !Unlock() || !Ask(Language.T("hide-channel", selected.Channel), T("hide"), T("back"))) return;
                 hidden.Channels.Add(selected.ChannelId); hidden.Save(); Show(page);
             };
-            panel.ContextMenu = new ContextMenu { FontSize = 17, Style = (Style)Win.FindResource("PopupMenu"), Items = { video, channel } };
+            // a parent allows a channel in the Kids mode from another mode, and takes it back in the Kids mode (AllowedChannels)
+            var allow = new MenuItem { Style = style };
+            allow.Click += (s, e) =>
+            {
+                bool allowed = AllowedChannels.Contains(selected.ChannelId);
+                string text = Language.T(allowed ? "disallow-channel" : "allow-channel", selected.Channel);
+                if (selected.ChannelId == "" || !Unlock() || !Ask(text + (allowed ? "" : "\n\n" + T("allow-channel-info")), T(allowed ? "disallow" : "allow"), T("back"))) return;
+                if (allowed) { AllowedChannels.Remove(selected.ChannelId); Show(page); return; }
+                AllowedChannels.Add(selected.ChannelId, selected.Channel);
+                // the catalog of the Kids mode is refreshed when that mode is chosen next time, then it gets the videos of the channel
+                string kidsCatalog = Paths.InData("catalog-" + Language.Code + "-kids.json");
+                try { if (File.Exists(kidsCatalog)) File.SetLastWriteTime(kidsCatalog, DateTime.Now.AddDays(-1)); } catch (Exception x) { Files.Error("kids catalog: " + x.Message); }
+            };
+            panel.ContextMenu = new ContextMenu { FontSize = 17, Style = (Style)Win.FindResource("PopupMenu"), Items = { video, channel, allow } };
             panel.ContextMenuOpening += (s, e) =>
             {
                 selected = TileUnderMouse(e.OriginalSource);
@@ -812,6 +825,9 @@ namespace SimpleTube
                 // a TextBlock, so that an underscore in the title is not an access key
                 video.Header = new TextBlock { Text = Language.T("hide-video", selected.Title), MaxWidth = 700, TextTrimming = TextTrimming.CharacterEllipsis };
                 channel.Header = new TextBlock { Text = Language.T("hide-channel", selected.Channel), MaxWidth = 700, TextTrimming = TextTrimming.CharacterEllipsis };
+                bool kids = Settings.Kids && !Settings.Young, allowed = AllowedChannels.Contains(selected.ChannelId);
+                allow.Visibility = selected.ChannelId != "" && (kids ? allowed : !allowed) ? Visibility.Visible : Visibility.Collapsed;
+                allow.Header = new TextBlock { Text = Language.T(allowed ? "disallow-channel" : "allow-channel", selected.Channel), MaxWidth = 700, TextTrimming = TextTrimming.CharacterEllipsis };
             };
         }
 

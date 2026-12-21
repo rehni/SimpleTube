@@ -204,9 +204,10 @@ English · Čeština · Slovenčina · Deutsch · Français · Español · Portu
     Videos in the chosen language come first, English ones too: older children know a bit of English or read subtitles.
   - **Senior**: everything, with topics older people like first: exercise and health, old songs and brass bands, history, nature and travel documentaries,
     cooking, gardening, trains, old films. Search is on, no parental lock is offered.
-- **Search**: a box to write what to watch, with earlier searches to click again. Always in Unrestricted and Senior; in Young and Kids only when a parent turns it on, and the results pass the same checks (in Kids only videos made for kids, other videos of the same channels and fairy tales).
+- **Search**: a box to write what to watch, with earlier searches to click again. Always in Unrestricted and Senior; in Young and Kids only when a parent turns it on, and the results pass the same checks (in Kids only videos made for kids, other videos of the same channels, allowed channels and fairy tales).
 - **Learns what you like**: what is searched often and recently, and searches with similar words, bring more such videos into New. Each mode learns on its own.
 - **Hide a video or a whole channel** with a right click on its picture. Hidden videos can be offered again from **For parents**.
+- **Allow a channel in Kids**: YouTube marks few toy and hobby videos (Lego) as made for kids. Right-click a video of the channel in another mode, and its videos for everyone come to Kids too, without horror or adult words. Taken back the same way in Kids.
 - **For parents** shows what was played, what was watched to the end and how much time was spent.
 - **Parental lock**: with a PIN of 4 digits, Settings, For parents and hiding videos are only for those who know it, so a child cannot change the mode or the playback.
   The PIN is typed on big buttons on the screen. After 5 wrong attempts it waits a minute. A forgotten PIN? Delete the file `data\parental-lock.txt` shown in Settings.
