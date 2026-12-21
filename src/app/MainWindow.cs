@@ -1,10 +1,9 @@
 // Main window. Pages in the left menu:
 //   new         first the last unfinished video, then suggestions the user has not seen yet (ordered by Picker.Order)
 //   find        results of the search box at the top of new (Search.cs), when the mode allows searching; Back returns to new
-//   started     by the time they were left, they continue where they ended
+//   history     everything played, the last first; unfinished ones show how far (and continue there), finished ones a check mark
 //   favorites   played more than once, by the number of plays
-//   watched     finished at least once, by the last completion
-//   overview    watched, searches, hidden videos and channels, blocked words (Overview.cs; in the kids mode called "for parents")
+//   overview    history, searches, hidden videos and channels, blocked words (Overview.cs; in the kids mode called "for parents")
 //   settings    mode by age, parental lock, size of the interface, language, look, playback
 // All texts are in languages.txt, in the window under the names "t.<key>".
 // Colors are in Theme.cs. The standard Windows controls highlight in blue, so they have their own look.
@@ -41,6 +40,7 @@ namespace SimpleTube
         public string Info { get; set; }
         public string Length { get; set; }
         public double Progress { get; set; }
+        public Visibility DoneShown { get; set; }
         public string Channel { get; set; }
         public string ChannelId { get; set; }
         internal volatile bool Cancelled;       // no longer on the screen, do not load the picture
@@ -58,7 +58,7 @@ namespace SimpleTube
     public class TableRow
     {
         public string Title { get; set; } public string Channel { get; set; } public string Plays { get; set; }
-        public string Completed { get; set; } public string Minutes { get; set; } public string LastPlayed { get; set; }
+        public string Completed { get; set; } public string Minutes { get; set; } public string Ended { get; set; } public string LastPlayed { get; set; }
     }
 
     public partial class MainWindow
@@ -116,7 +116,7 @@ namespace SimpleTube
             sizeSlider.ValueChanged += (s, e) => { if (!updatingRange) { ApplySize(); SaveSize(); } };
             Win.SizeChanged += (s, e) => ComputeRange();
             panel.MouseLeftButtonUp += (s, e) => { var d = TileUnderMouse(e.OriginalSource); if (d != null) Play(d); };
-            var menus = new Dictionary<string, string> { { "MenuNew", "new" }, { "MenuStarted", "started" }, { "MenuFavorites", "favorites" }, { "MenuWatched", "watched" }, { "MenuOverview", "overview" }, { "MenuAccount", "account" }, { "MenuSettings", "settingsPage" } };
+            var menus = new Dictionary<string, string> { { "MenuNew", "new" }, { "MenuHistory", "history" }, { "MenuFavorites", "favorites" }, { "MenuOverview", "overview" }, { "MenuAccount", "account" }, { "MenuSettings", "settingsPage" } };
             foreach (var m in menus)
             {
                 string destination = m.Value;
@@ -199,7 +199,7 @@ namespace SimpleTube
             Element<Border>("KidsBadge").Visibility = mode == 0 ? Visibility.Hidden : Visibility.Visible;
             ShowSearchMenu();
             Win.FlowDirection = Language.RightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
-            Element<ContentControl>("TableHeader").Content = new TableRow { Title = T("col-video"), Channel = T("col-channel"), Plays = T("col-played"), Completed = T("col-finished"), Minutes = T("col-minutes"), LastPlayed = T("col-last") };
+            Element<ContentControl>("TableHeader").Content = new TableRow { Title = T("col-video"), Channel = T("col-channel"), Plays = T("col-played"), Completed = T("col-finished"), Minutes = T("col-minutes"), Ended = T("col-ended"), LastPlayed = T("col-last") };
         }
         // After a change of the language or the kids mode: other texts and another catalog
         void ModeChanged()
@@ -244,12 +244,11 @@ namespace SimpleTube
         {
             switch (which)
             {
-                case "started": return FromHistory(z => z.unfinished == true, z => z.Played, false).ToList();
+                case "history": return FromHistory(z => true, z => z.Played, false).ToList();
                 case "favorites": return FromHistory(z => z.plays >= 2, z => z.Played, true).ToList();
-                case "watched": return FromHistory(z => z.completes >= 1, z => z.Completed, false).ToList();
                 case "find": return found.ToList();
             }
-            var v = Videos("started").Take(1).ToList();
+            var v = FromHistory(z => z.unfinished == true, z => z.Played, false).Take(1).ToList();
             foreach (var id in newOrder)
             {
                 Video x;
@@ -444,12 +443,13 @@ namespace SimpleTube
         }
         Tile NewTile(Video v)
         {
-            var d = new Tile { Id = v.id, Title = v.title ?? "", Info = v.channel ?? "", Length = Duration(v.duration), Channel = v.channel ?? "", ChannelId = Paths.NoChannel(v.channelId) ? "" : v.channelId };
+            var d = new Tile { DoneShown = Visibility.Collapsed, Id = v.id, Title = v.title ?? "", Info = v.channel ?? "", Length = Duration(v.duration), Channel = v.channel ?? "", ChannelId = Paths.NoChannel(v.channelId) ? "" : v.channelId };
             WatchRecord h;
             if (history.TryGetValue(v.id, out h))
             {
                 d.Info = Language.T("played", h.plays) + (d.Channel == "" ? "" : "  ·  " + d.Channel);
                 if (h.unfinished == true && h.duration > 0) d.Progress = 212.0 * Math.Min(1.0, (double)h.position / h.duration);
+                else if (h.completes > 0) { d.Progress = 212; d.DoneShown = Visibility.Visible; }
             }
             imageQueue.Add(d);
             return d;

@@ -199,14 +199,15 @@
       <Border BorderBrush="{DynamicResource c.control}" BorderThickness="0,0,0,1" Padding="0,6">
         <Grid>
           <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*"/><ColumnDefinition Width="180"/><ColumnDefinition Width="100"/><ColumnDefinition Width="110"/><ColumnDefinition Width="80"/><ColumnDefinition Width="150"/>
+            <ColumnDefinition Width="*"/><ColumnDefinition Width="180"/><ColumnDefinition Width="100"/><ColumnDefinition Width="110"/><ColumnDefinition Width="80"/><ColumnDefinition Width="100"/><ColumnDefinition Width="150"/>
           </Grid.ColumnDefinitions>
           <TextBlock Text="{Binding Title}" FontSize="14" Foreground="{DynamicResource c.text}" TextTrimming="CharacterEllipsis" Margin="0,0,14,0"/>
           <TextBlock Grid.Column="1" Text="{Binding Channel}" FontSize="14" Foreground="{DynamicResource c.dim}" TextTrimming="CharacterEllipsis" Margin="0,0,14,0"/>
           <TextBlock Grid.Column="2" Text="{Binding Plays}" FontSize="14" Foreground="{DynamicResource c.text}"/>
           <TextBlock Grid.Column="3" Text="{Binding Completed}" FontSize="14" Foreground="{DynamicResource c.text}"/>
           <TextBlock Grid.Column="4" Text="{Binding Minutes}" FontSize="14" Foreground="{DynamicResource c.text}"/>
-          <TextBlock Grid.Column="5" Text="{Binding LastPlayed}" FontSize="14" Foreground="{DynamicResource c.dim}"/>
+          <TextBlock Grid.Column="5" Text="{Binding Ended}" FontSize="14" Foreground="{DynamicResource c.text}"/>
+          <TextBlock Grid.Column="6" Text="{Binding LastPlayed}" FontSize="14" Foreground="{DynamicResource c.dim}"/>
         </Grid>
       </Border>
     </DataTemplate>
@@ -244,9 +245,18 @@
           <Border Width="212" Height="119" CornerRadius="11,11,0,0" Background="{DynamicResource c.control}">
             <Border CornerRadius="11,11,0,0">
               <Border.Background><ImageBrush ImageSource="{Binding Image}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="LowQuality"/></Border.Background>
-              <Border Background="#CC000000" CornerRadius="5" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="6" Padding="6,1,6,2">
-                <TextBlock Text="{Binding Length}" FontSize="12" FontWeight="SemiBold" Foreground="White"/>
-              </Border>
+              <Grid>
+                <Border Background="#CC000000" CornerRadius="5" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="6" Padding="6,1,6,2">
+                  <TextBlock Text="{Binding Length}" FontSize="12" FontWeight="SemiBold" Foreground="White"/>
+                </Border>
+                <!-- watched to the end the last time (History) -->
+                <Border Background="#CC000000" CornerRadius="5" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="6" Padding="6,2,7,2" Visibility="{Binding DoneShown}">
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" FontSize="11" Foreground="White" VerticalAlignment="Center" Margin="0,1,5,0"/>
+                    <TextBlock Text="{DynamicResource t.done}" FontSize="12" FontWeight="SemiBold" Foreground="White"/>
+                  </StackPanel>
+                </Border>
+              </Grid>
             </Border>
           </Border>
           <Border Height="5" Width="{Binding Progress}" Background="{DynamicResource c.accent}" HorizontalAlignment="Left"/>
@@ -335,9 +345,8 @@
     </DockPanel>
     <DockPanel x:Name="SideMenu" Width="170" Grid.Row="1" Background="{DynamicResource c.back}" LastChildFill="False">
       <RadioButton x:Name="MenuNew" DockPanel.Dock="Top" Style="{StaticResource Menu}" Content="{DynamicResource t.new}" Tag="&#xE80F;" IsChecked="True"/>
-      <RadioButton x:Name="MenuStarted" DockPanel.Dock="Top" Style="{StaticResource Menu}" Content="{DynamicResource t.started}" Tag="&#xE768;"/>
+      <RadioButton x:Name="MenuHistory" DockPanel.Dock="Top" Style="{StaticResource Menu}" Content="{DynamicResource t.history}" Tag="&#xE81C;"/>
       <RadioButton x:Name="MenuFavorites" DockPanel.Dock="Top" Style="{StaticResource Menu}" Content="{DynamicResource t.favorites}" Tag="&#xEB52;"/>
-      <RadioButton x:Name="MenuWatched" DockPanel.Dock="Top" Style="{StaticResource Menu}" Content="{DynamicResource t.watched}" Tag="&#xE73E;"/>
       <RadioButton x:Name="MenuSettings" DockPanel.Dock="Bottom" Style="{StaticResource Menu}" Content="{DynamicResource t.settings}" Tag="&#xE713;"/>
       <RadioButton x:Name="MenuAccount" DockPanel.Dock="Bottom" Style="{StaticResource Menu}" Content="{DynamicResource t.account}" Tag="&#xE77B;"/>
       <RadioButton x:Name="MenuOverview" DockPanel.Dock="Bottom" Style="{StaticResource Menu}" Content="{DynamicResource t.overview}" Tag="&#xE9D2;"/>
@@ -498,10 +507,10 @@
         <!-- tabs of the overview (Overview.cs), like those of the settings -->
         <Border BorderBrush="{DynamicResource c.line}" BorderThickness="0,0,0,1" Margin="0,0,18,14">
           <WrapPanel>
-            <RadioButton x:Name="OvBtnWatched" Style="{StaticResource Tab}" GroupName="OverviewTabs" Tag="&#xE81C;" Content="{DynamicResource t.watched}" IsChecked="True"/>
+            <RadioButton x:Name="OvBtnWatched" Style="{StaticResource Tab}" GroupName="OverviewTabs" Tag="&#xE81C;" Content="{DynamicResource t.history}" IsChecked="True"/>
             <RadioButton x:Name="OvBtnSearches" Style="{StaticResource Tab}" GroupName="OverviewTabs" Tag="&#xE721;" Content="{DynamicResource t.ov-searches}"/>
             <RadioButton x:Name="OvBtnHidden" Style="{StaticResource Tab}" GroupName="OverviewTabs" Tag="&#xED1A;" Content="{DynamicResource t.ov-hidden}"/>
-            <RadioButton x:Name="OvBtnWords" Style="{StaticResource Tab}" GroupName="OverviewTabs" Tag="&#xE733;" Content="{DynamicResource t.ov-words}"/>
+            <RadioButton x:Name="OvBtnWords" Style="{StaticResource Tab}" GroupName="OverviewTabs" Tag="&#xE71C;" Content="{DynamicResource t.ov-words}"/>
           </WrapPanel>
         </Border>
         <StackPanel x:Name="OvWatched">

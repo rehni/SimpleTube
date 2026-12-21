@@ -1,5 +1,5 @@
 // The Overview for parents (behind the parental lock), in tabs:
-//   watched    what was played, how often and how long (the last 200)
+//   history    what was played, how often and how long (the last 200)
 //   searches   every search of every mode (SearchLog), each can be deleted with what its mode learned from it
 //   hidden     hidden videos and channels (right-click on a picture), each can be offered again
 //   words      own blocked words (all modes) and the built-in words of the Kids and Young modes, which can be turned off one by one
@@ -49,9 +49,16 @@ namespace SimpleTube
                 T("total-time") + ": " + Duration(seconds), T("hidden") + ": " + (hidden.Videos.Count + hidden.Channels.Count));
             table.ItemsSource = history.Values.OrderByDescending(z => z.Played).Take(OverviewRows).Select(z => new TableRow
             {
-                Title = z.title, Channel = z.channel, Plays = z.plays.ToString(), Completed = z.completes.ToString(), Minutes = Math.Round(z.watchedSec / 60.0).ToString(),
+                Title = z.title, Channel = z.channel, Plays = z.plays.ToString(), Completed = z.completes.ToString(), Minutes = Math.Round(z.watchedSec / 60.0).ToString(), Ended = Ended(z),
                 LastPlayed = z.Played.ToString("g", Language.Culture)
             }).ToList();
+        }
+
+        // where the last play ended: 100 % when watched to the end
+        static string Ended(WatchRecord z)
+        {
+            if (z.unfinished != true) return z.completes > 0 ? "100 %" : "";
+            return z.duration > 0 ? Math.Min(99, (int)(100.0 * z.position / z.duration)) + " %" : "";
         }
 
         static string ModeName(int kids) { return T(kids == 1 ? "mode-young" : kids == 2 ? "mode-kids" : kids == 3 ? "mode-senior" : "mode-all"); }

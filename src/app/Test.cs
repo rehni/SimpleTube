@@ -408,12 +408,12 @@ namespace SimpleTube
 
             Settings.Current.kids = 2; ApplyTexts(); Check("no search in Kids", !SearchBarShown(), "");
             Settings.Current.kids = 1; ApplyTexts(); ApplySize();
-            TestOverviewTabs();
+            await TestOverviewTabs();
             Element<RadioButton>("MenuOverview").IsChecked = true; Show("overview");
         }
 
         // The tabs of the Overview: searches (deleting one), hidden (offering one again), words (own ones in every mode, built-in ones turned off)
-        void TestOverviewTabs()
+        async Task TestOverviewTabs()
         {
             Element<RadioButton>("MenuOverview").IsChecked = true; Show("overview");
             Element<RadioButton>("OvBtnSearches").IsChecked = true; Win.UpdateLayout();
@@ -441,7 +441,10 @@ namespace SimpleTube
             Check("built-in word off", !Picker.Blocked("horror film") && Picker.Blocked("scary film"), "");
             BlockedWords.SetOff("horror", false);
             Check("built-in word on", Picker.Blocked("horror film"), "");
-            Element<RadioButton>("OvBtnWatched").IsChecked = true;
+            Element<RadioButton>("OvBtnWatched").IsChecked = true; Win.UpdateLayout(); Screenshot("window-overview-history");
+            Element<RadioButton>("MenuHistory").IsChecked = true; Show("history"); Win.UpdateLayout();
+            Win.UpdateLayout(); await Task.Delay(1500); Screenshot("window-history");
+            Check("history page", page == "history" && (videos.Count > 0) == history.Values.Any(z => z.ForThisMode), videos.Count + " of " + history.Count);
         }
 
         // The search page in the Kids mode: hidden until a parent turns it on, then only videos made for kids and full-length fairy tales
@@ -559,7 +562,7 @@ namespace SimpleTube
                 Element<RadioButton>("MenuOverview").IsChecked = true; Show("overview"); Screenshot("window-overview"); Settings.Current.kids = 0; ApplyTexts(); Screenshot("window-overview-normal"); Settings.Current.kids = 1; ApplyTexts();
                 Check("overview", page == "overview" && table.Items.Count == history.Count && !settingsPage.IsVisible && !scroller.IsVisible, table.Items.Count + " rows; " + txtSummary.Text);
                 await TestSearch();
-                for (int n = (int)-sizeSlider.Maximum; n <= (int)-sizeSlider.Minimum; n++) { sizeSlider.Value = -n; Win.UpdateLayout(); Check("menu with " + n + " columns", sideMenu.DesiredSize.Height + topBar.DesiredSize.Height <= 768.5 && Element<RadioButton>("MenuOverview").TranslatePoint(new Point(), Win).Y >= Element<RadioButton>("MenuWatched").TranslatePoint(new Point(0, Element<RadioButton>("MenuWatched").ActualHeight), Win).Y - 0.5
+                for (int n = (int)-sizeSlider.Maximum; n <= (int)-sizeSlider.Minimum; n++) { sizeSlider.Value = -n; Win.UpdateLayout(); Check("menu with " + n + " columns", sideMenu.DesiredSize.Height + topBar.DesiredSize.Height <= 768.5 && Element<RadioButton>("MenuOverview").TranslatePoint(new Point(), Win).Y >= Element<RadioButton>("MenuFavorites").TranslatePoint(new Point(0, Element<RadioButton>("MenuFavorites").ActualHeight), Win).Y - 0.5
                     && Element<RadioButton>("MenuSettings").TranslatePoint(new Point(), Win).Y >= Element<RadioButton>("MenuOverview").TranslatePoint(new Point(0, Element<RadioButton>("MenuOverview").ActualHeight), Win).Y - 0.5, "" + (int)Element<RadioButton>("MenuOverview").TranslatePoint(new Point(), Win).Y); }
                 var q = CreateDialog(T("kids-ask"), T("mode-all"), T("back")); q.ShowActivated = false; q.Show(); q.UpdateLayout(); Screenshot(q, (int)q.ActualWidth, (int)q.ActualHeight, "window-question"); q.Close();
                 var pd = PinDialog(T("pin-enter"), x => { }); pd.ShowActivated = false; pd.Show(); pd.UpdateLayout(); Screenshot(pd, (int)pd.ActualWidth, (int)pd.ActualHeight, "window-pin"); pd.Close();
@@ -594,14 +597,14 @@ namespace SimpleTube
                 { "a", Z(1, 0, true, "2026-12-01T10:00:00", "") }, { "b", Z(5, 2, true, "2026-12-03T10:00:00", "2026-12-01T10:00:00") },
                 { "c", Z(2, 1, false, "2026-12-02T10:00:00", "2026-12-02T10:00:00") }, { "d", Z(9, 0, true, "2026-12-02T12:00:00", "") } };
             Func<string, string> I = st => string.Concat(Videos(st).Select(v => v.id));
-            Check("started", I("started") == "bda", I("started")); Check("favorites", I("favorites") == "dbc", I("favorites")); Check("watched", I("watched") == "cb", I("watched"));
+            Check("history", I("history") == "bdca", I("history")); Check("favorites", I("favorites") == "dbc", I("favorites"));
             Check("new starts with the unfinished one", Videos("new")[0].id == "b" && !history.ContainsKey(Videos("new")[1].id), Videos("new").Count + " videos");
-            hidden.Channels.Add("k5"); Check("hidden channel", I("started") == "da", I("started")); hidden.Channels.Remove("k5");
-            history["b"].audience = "restricted"; Check("history in the kids mode", I("started") == "da", I("started"));
+            hidden.Channels.Add("k5"); Check("hidden channel", I("history") == "dca", I("history")); hidden.Channels.Remove("k5");
+            history["b"].audience = "restricted"; Check("history in the kids mode", I("history") == "dca", I("history"));
             history = original;
 
             // playback
-            Show("started"); while (adding) await Task.Delay(50);
+            Show("history"); while (adding) await Task.Delay(50);
             if (tiles.Count > 0)
             {
                 var d = tiles[0]; int plays = history[d.Id].plays, startAt = history[d.Id].position;
