@@ -33,6 +33,10 @@ using Microsoft.Win32;
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly: AssemblyTitle("SimpleTube Setup")]
 [assembly: AssemblyProduct("SimpleTube")]
+[assembly: AssemblyCompany("rehni")]
+[assembly: AssemblyCopyright("Copyright © 2026 rehni. GPL-3.0, https://github.com/rehni/SimpleTube")]
+[assembly: AssemblyDescription("Installs SimpleTube for the current user from the GitHub releases of the project")]
+[assembly: AssemblyVersion("1.0.0")]        // own version of the installer, raised when it changes (it is one file for many versions of SimpleTube)
 
 // update.json of the release "updates", as the launcher reads it (Updates.cs); size only for the progress
 public class Part { public string name, version, url, sha256; public long size; }
