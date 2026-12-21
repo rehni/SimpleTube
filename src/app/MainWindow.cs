@@ -136,6 +136,9 @@ namespace SimpleTube
                 string name = tab;
                 Element<RadioButton>("TabBtn" + name).Checked += (s, e) => ShowSettingsTab(name);
             }
+            Element<Button>("BtnSignIn").Click += (s, e) => SignIn.Open();
+            // back from Firefox: whether the sign-in is there now
+            Win.Activated += (s, e) => { if (settingsPage.IsVisible && Element<FrameworkElement>("TabPlayback").IsVisible) ShowSignIn(); };
             Element<Button>("BtnRecommended").Click += (s, e) =>
             {
                 var d = new Settings(); var v = Settings.Current;
@@ -503,6 +506,8 @@ namespace SimpleTube
                 Quote("--script-opts-append=player-cannot-play=" + T("cannot-play")), Quote("--script-opts-append=player-back=" + T("click-back"))
             };
             foreach (var r in WhyNotLoaded) a.Add(Quote("--script-opts-append=player-why-" + r + "=" + T("why-" + r)));
+            // a video YouTube gives only to a signed-in user is tried once more with the sign-in of Firefox; for adults only in Unrestricted and Senior
+            if (Settings.Current.signIn == "firefox") { a.Add("--script-opts-append=player-signin=firefox"); if (!Settings.Kids) a.Add("--script-opts-append=player-signin-age=yes"); }
             try { if (File.Exists(MpvLog)) File.Copy(MpvLog, Paths.InData("mpv-previous.log"), true); } catch { }
             Files.Log("playback.log", "Start: hwdec " + Settings.Current.Hwdec() + ", format " + Settings.Current.Format() + ", screen " + PlaybackScreen() + ", " + string.Join(" ", queue));
             if (position.Count > 0) a.Add("--script-opts-append=player-start=" + string.Join(";", position));
@@ -541,7 +546,7 @@ namespace SimpleTube
         }
 
         // why yt-dlp could not get a video (why_of in player.lua), each has the text "why-<reason>"
-        static readonly string[] WhyNotLoaded = { "bot", "private", "age", "upcoming", "country", "removed", "network", "other" };
+        static readonly string[] WhyNotLoaded = { "bot", "private", "age", "upcoming", "country", "removed", "network", "signin", "other" };
         class Playback { public string Id, Reason; public int Position, Duration, Watched, Dropped, Height; public double Fps; }
         static string MpvLog { get { return Paths.InData("mpv.log"); } }
         // one line per video for reports (Feedback.cs): what was played and how it went
@@ -599,6 +604,7 @@ namespace SimpleTube
                 {
                     int.TryParse(c[2], out p.Dropped); double.TryParse(c[3], NumberStyles.Float, CultureInfo.InvariantCulture, out p.Fps); int.TryParse(c[4], out p.Height);
                 }
+                else if (c[0] == "SIGNIN" && c.Length > 2) Files.Log("playback.log", "Tried again with the YouTube sign-in of the browser (" + c[2] + "): " + c[1]);
                 else if (c[0] == "ERROR")
                 {
                     Files.Error("mpv: cannot load video " + (c.Length > 1 ? c[1] : "")); Files.Log("playback.log", "Cannot load " + (c.Length > 1 ? c[1] : ""));
@@ -728,7 +734,7 @@ namespace SimpleTube
             Options("OptResolution", v.resolution, x => { v.resolution = x; Settings.Save(); }, new[] { M(0, Auto(h.Resolution + "p")) }.Concat(Settings.Resolutions.Select(r => M(r, r == 2160 ? "4K" : r + "p"))).ToArray());
             Options("OptCodec", v.codec, x => { v.codec = x; Settings.Save(); }, new[] { M("auto", Auto(Hardware.CodecName(h.Codec))) }.Concat(Settings.Codecs.Select(k => M(k, Hardware.CodecName(k)))).ToArray());
             Options("OptFps", v.fps, x => { v.fps = x; Settings.Save(); }, new[] { M(0, Auto(h.Fps.ToString())) }.Concat(Settings.FrameRates.Select(f => M(f, f.ToString()))).ToArray());
-            Options("OptDecoding", v.decoding, x => { v.decoding = x; Settings.Save(); }, M("auto", Auto(h.MaxResolution.Count > 0 ? "Direct3D 11" : T("cpu"))), M("d3d11", "Direct3D 11"), M("dxva2", "DXVA2"), M("cpu", T("cpu")));
+            Options("OptDecoding", v.decoding, x => { v.decoding = x; Settings.Save(); }, M("auto", Auto(h.MaxResolution.Count == 0 ? T("cpu") : h.OnlyDxva2 ? "DXVA2" : "Direct3D 11")), M("d3d11", "Direct3D 11"), M("dxva2", "DXVA2"), M("cpu", T("cpu")));
             // the card and its limits, then each screen with its resolution
             var screens = Hardware.Screens();
             txtAdapter.Text = h.Limits + "\n" + string.Join("   ·   ", screens.Select((x, i) => Language.T("screen-n", i + 1) + ": " + x.Value));
@@ -739,8 +745,18 @@ namespace SimpleTube
                 Options("OptScreen", screens.Any(x => x.Key == v.screen) ? v.screen : "", x => { v.screen = x; Settings.Save(); },
                     new[] { M("", Auto(Language.T("screen-n", now + 1))) }.Concat(screens.Select((x, i) => M(x.Key, Language.T("screen-n", i + 1) + "  ·  " + x.Value))).ToArray());
             }
+            Options("OptSignIn", v.signIn, x => { v.signIn = x; Settings.Save(); ShowSignIn(); }, M("", T("off")), M("firefox", "Firefox"));
+            ShowSignIn();
             Element<TextBlock>("TxtRecommended").Text = h.Recommended + (v.autoMaxResolution > 0 || v.autoMaxFps > 0 ? "\n" + T("stutter-limit") : "");
             ShowAutostart();
+        }
+        // The button opens the sign-in page in Firefox, or the page to get Firefox; the text says what is still needed
+        void ShowSignIn()
+        {
+            bool firefox = SignIn.Firefox != null;
+            var b = Element<Button>("BtnSignIn");
+            b.Content = T(firefox ? "account-open" : "account-get");
+            Element<TextBlock>("TxtSignIn").Text = !firefox ? T("account-no-firefox") : SignIn.FirefoxSignedIn ? T("account-signed") : T("account-not-signed");
         }
         // Circles in the accent colors, without texts
         void ShowAccents()

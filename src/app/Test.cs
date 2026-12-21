@@ -99,6 +99,7 @@ namespace SimpleTube
                         // the other tabs, dark
                         Settings.Current.theme = "dark"; Theme.Apply();
                         foreach (var tab in new[] { "Limits", "Playback", "Program" }) { ShowSettingsTab(tab); Win.UpdateLayout(); await Task.Delay(300); Screenshot("window-tab-" + tab.ToLower()); }
+                        ShowSettingsTab("Playback"); settingsPage.ScrollToEnd(); Win.UpdateLayout(); await Task.Delay(300); Screenshot("window-tab-playback-end"); settingsPage.ScrollToTop();
                         ShowSettingsTab("Look");
                         // the menu with the most and with five pictures in a row, light
                         Settings.Current.theme = "light"; Theme.Apply();

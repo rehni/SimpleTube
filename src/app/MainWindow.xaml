@@ -441,6 +441,14 @@
           <Button x:Name="BtnRecommended" Style="{StaticResource ActionButton}" Content="{DynamicResource t.recommended}"/>
           <TextBlock x:Name="TxtRecommended" FontSize="15" Foreground="{DynamicResource c.dim}" VerticalAlignment="Center" Margin="16,0,18,0" TextWrapping="Wrap"/>
         </StackPanel>
+        <!-- the YouTube sign-in of Firefox, only for videos YouTube does not give without it (SignIn.cs) -->
+        <TextBlock Text="{DynamicResource t.account}" Style="{StaticResource Heading}"/>
+        <TextBlock Text="{DynamicResource t.account-info}" Style="{StaticResource Note}"/>
+        <WrapPanel x:Name="OptSignIn"/>
+        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+          <Button x:Name="BtnSignIn" Style="{StaticResource ActionButton}"/>
+          <TextBlock x:Name="TxtSignIn" FontSize="15" Foreground="{DynamicResource c.dim}" VerticalAlignment="Center" Margin="16,0,18,0" TextWrapping="Wrap"/>
+        </StackPanel>
         </StackPanel>
         <StackPanel x:Name="TabProgram" Visibility="Collapsed">
         <StackPanel x:Name="AutostartPanel" Visibility="Collapsed">
