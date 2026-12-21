@@ -46,6 +46,7 @@ Slogan: "A lightweight player for YouTube. Not just for kids."
   It is the same file for many versions: `about.txt` inside it holds the repository and the hash of its sources and texts, and `publish-release.ps1` uploads the previous release's file again while that hash is the same, so browsers and SmartScreen learn to trust it.
   Only the texts it uses go into it (`T("...")` in Setup.cs; keys it builds in code are listed in `build.ps1`). The installed `uninstall.exe` is the same file, by its name it removes.
   An older version chosen in it writes `data\updates\hold.txt`: the launcher then does not download the application (the tools still), only the button in the settings finds the newest and asks (`OfferNewest`); the newest version installed removes the hold.
+  Without a connection it says it waits for one and tries every 5 s, then fills itself (downloads time out after 20 s, so a router that is down does not leave it waiting for minutes).
   Its choices are select boxes (the list floats over the window, which never grows) and check boxes. What it offers and in which order comes from `src\setup\choices.json`:
   built-in ones (language, autostart, version, desktop, menu; one left out comes at the end) and settings of the application (`select` with options and hints, `check` true/false),
   labels as keys of `languages.txt`. The build turns it into `setup-choices.json` with all languages, published in the release `updates`, so a new choice needs no new installer

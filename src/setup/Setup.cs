@@ -380,6 +380,8 @@ static class Setup
             return;
         }
         body.Children.Add(NewText(T("slogan"), 16, "#AAAAAA"));
+        // no connection yet: the window says so and fills itself when it comes (Main tries again)
+        if (offline) { var t = NewText(T("setup-waiting"), 15, "#E0122F"); t.Margin = new Thickness(0, -8, 0, 14); body.Children.Add(t); }
         var settings = ReadSettings(); bool before = File.Exists(exe);
         // the first value of a choice: as the installed application has it, else the default of the file; kept over a change of the language
         Func<string, object, object> initial = (key, def) => { if (!picked.ContainsKey(key)) picked[key] = before && settings.ContainsKey(key) ? settings[key] : def; return picked[key]; };
@@ -495,6 +497,7 @@ static class Setup
     static List<Dictionary<string, object>> layout;                 // null until downloaded
     static readonly Dictionary<string, object> picked = new Dictionary<string, object>();       // setting (or #desktop, #menu) -> value
     static bool begun;          // the installation started, the window is not built again
+    static bool offline;        // the list of versions could not be downloaded yet
     static bool FindLayout()
     {
         try
@@ -689,7 +692,10 @@ static class Setup
     static string DownloadText(string url)
     {
         ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
-        using (var wc = new WebClient()) { wc.Headers["User-Agent"] = "simpletube"; wc.Encoding = Encoding.UTF8; return wc.DownloadString(url); }
+        // 20 s as curl of the test build: a connection that hangs (a router down) must not keep the window waiting for minutes
+        var q = (HttpWebRequest)WebRequest.Create(url);
+        q.UserAgent = "simpletube"; q.Timeout = 20000; q.ReadWriteTimeout = 30000;
+        using (var a = q.GetResponse()) using (var r = new StreamReader(a.GetResponseStream(), Encoding.UTF8)) return r.ReadToEnd();
     }
     // A slow or broken connection goes on where it stopped, a few times
     static void DownloadFile(string url, string file, Action<long> got)
@@ -756,12 +762,12 @@ static class Setup
             catch (Exception e) { try { File.WriteAllText(Path.Combine(Path.GetTempPath(), "simpletube-setup-error.txt"), e.ToString()); } catch { } return 1; }
         }
 #if TEST
-        // pictures: setup.png, uninstall.png, with --versions also setup-older.png (an older version chosen) and the lists setup-list-<name>.png (language, version, settings of setup-choices.json)
+        // pictures: setup.png, uninstall.png, setup-offline.png (no connection: the source does not answer), with --versions also setup-older.png (an older version chosen) and the lists setup-list-<name>.png (language, version, settings of setup-choices.json)
         if (arg.Contains("--screenshot"))
         {
             bool versions = arg.Contains("--versions");
             if (versions && FindChoices() && choices.Count > 1) chosen = choices[1];
-            if (!removing) FindLayout();
+            if (!removing) { FindLayout(); if (choices == null && !FindChoices()) offline = true; }
             var t = CreateWindow(removing); t.WindowStartupLocation = WindowStartupLocation.Manual; t.Left = -4000; t.ShowActivated = false; t.Show(); t.UpdateLayout();
             Action<FrameworkElement, int, int, string> save = (v, width, height, name) =>
             {
@@ -769,7 +775,7 @@ static class Setup
                 var en = new System.Windows.Media.Imaging.PngBitmapEncoder(); en.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(m)); using (var f = File.Create(Path.Combine(testDir, name))) en.Save(f);
             };
             var c = (FrameworkElement)t.Content;
-            save(t, (int)c.ActualWidth + 60, (int)c.ActualHeight + 54, removing ? "uninstall.png" : versions ? "setup-older.png" : "setup.png");
+            save(t, (int)c.ActualWidth + 60, (int)c.ActualHeight + 54, removing ? "uninstall.png" : offline ? "setup-offline.png" : versions ? "setup-older.png" : "setup.png");
             // the lists are drawn without opening them, an open one would appear on the screen of the user
             foreach (var l in lists)
             {
@@ -782,11 +788,16 @@ static class Setup
 #endif
         var window = CreateWindow(removing);
         // the versions are asked for at once, the user may choose one before installing
-        // the choices of the window first (small), then the versions
+        // the choices of the window first (small), then the versions; without a connection again every 5 s, the window then fills itself
         if (!removing) window.ContentRendered += (s, e) => new Thread(() =>
         {
-            if (FindLayout()) window.Dispatcher.BeginInvoke(new Action(() => { if (!begun) Fill(window, false); }));
-            if (FindChoices()) window.Dispatcher.BeginInvoke(new Action(ShowVersions));
+            for (bool layoutFound = false; ; Thread.Sleep(5000))
+            {
+                if (!layoutFound && FindLayout()) { layoutFound = true; window.Dispatcher.BeginInvoke(new Action(() => { if (!begun) Fill(window, false); })); }
+                bool found = choices != null || FindChoices();
+                window.Dispatcher.BeginInvoke(new Action(() => { if (offline != !found) { offline = !found; if (!begun) Fill(window, false); } else ShowVersions(); }));
+                if (found) return;       // without setup-choices.json (a broken release) the built-in choices are enough
+            }
         }) { IsBackground = true }.Start();
         new Application().Run(window);
         return 0;
