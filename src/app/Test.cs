@@ -301,9 +301,10 @@ namespace SimpleTube
                 await Task.Delay(300);
                 while (findStatus == T("find-searching") && sw.Elapsed.TotalSeconds < 120) await Task.Delay(100);
                 L("search '" + q + "': " + found.Count + " videos after " + (int)sw.Elapsed.TotalSeconds + " s, " + found.Count(v => v.audience == "kids") + " made for kids, "
-                    + found.Count(v => v.audience != "kids") + " fairy tales; " + findStatus);
+                    + found.Count(v => v.audience != "kids") + " for everyone (fairy tales or from kids channels); " + findStatus);
                 foreach (var v in found) L("    " + (v.audience ?? "?") + " " + v.duration / 60 + " min | " + v.channel + " | " + v.title);
-                Check("search '" + q + "' only suitable", found.All(v => v.audience == "kids" || (v.audience == "general" && v.duration >= 45 * 60 && Picker.FairyTale(v.title))), "");
+                Check("search '" + q + "' only suitable", found.All(v => v.audience == "kids" || (v.audience == "general" && !Picker.Blocked(v.title + " " + v.channel)
+                    && ((v.duration >= 45 * 60 && Picker.FairyTale(v.title)) || KidsChannels(null).Contains(v.channelId) || found.Any(k => k.audience == "kids" && k.channelId == v.channelId)))), "");
                 while ((adding || tiles.Take(10).Any(d => d.Image == null)) && sw.Elapsed.TotalSeconds < 150) await Task.Delay(100);
                 Screenshot("window-kidssearch-" + (++n));
             }

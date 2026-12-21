@@ -1,5 +1,6 @@
 // The search page: the user writes what to watch. Offered in Unrestricted and Senior, and in Young when a parent turns it on in Settings;
-// there the results are checked like the catalog (YouTube's restricted mode and the word lists, Audience.Suitable). Never in Kids.
+// and in Kids when a parent turns it on there; the results are checked like the catalog (YouTube's restricted mode and the word lists, Audience.Suitable).
+// In Kids also videos for everyone from channels that make videos for kids (YouTube marks few toy videos as made for kids, e.g. Lego).
 // Earlier searches stay as buttons, so that a search written once is only clicked next time.
 using System;
 using System.Collections.Generic;
@@ -77,11 +78,30 @@ namespace SimpleTube
                 Win.Dispatcher.BeginInvoke(new Action(() =>
                 {
                     if (run != findRun) return;
-                    found = (list ?? new List<Video>()).Where(v => hidden.Allows(v.id, v.channelId) && Audience.Suitable(v.audience, v.title, v.channel, v.duration)).ToList();
+                    var kidsChannels = KidsChannels(list);
+                    found = (list ?? new List<Video>()).Where(v => hidden.Allows(v.id, v.channelId)
+                        && (Audience.Suitable(v.audience, v.title, v.channel, v.duration) || FromKidsChannel(v, kidsChannels))).ToList();
                     findStatus = list == null ? T("offline") : found.Count == 0 ? T("find-none") : "";
                     if (page == "find") Show("find");
                 }));
             });
+        }
+
+        // Kids mode: channels with videos made for kids in the catalog, the history of this mode or these results
+        HashSet<string> KidsChannels(List<Video> results)
+        {
+            var c = new HashSet<string>();
+            if (!Settings.Kids || Settings.Young) return c;
+            foreach (var v in catalog.Values) if (v.audience == "kids" && !string.IsNullOrEmpty(v.channelId)) c.Add(v.channelId);
+            foreach (var z in history.Values) if (z.audience == "kids" && z.ForThisMode && !string.IsNullOrEmpty(z.channelId)) c.Add(z.channelId);
+            foreach (var v in results ?? new List<Video>()) if (v.audience == "kids" && !string.IsNullOrEmpty(v.channelId)) c.Add(v.channelId);
+            return c;
+        }
+
+        // a video for everyone (YouTube's restricted mode allows it) from such a channel, without young-block words
+        static bool FromKidsChannel(Video v, HashSet<string> kidsChannels)
+        {
+            return v.audience == "general" && !string.IsNullOrEmpty(v.channelId) && kidsChannels.Contains(v.channelId) && !Picker.Blocked(v.title + " " + v.channel);
         }
 
         // a played result is not in the catalog, the history takes its title from here
