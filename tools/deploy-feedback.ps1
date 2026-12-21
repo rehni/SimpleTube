@@ -9,4 +9,6 @@ $ErrorActionPreference = 'Stop'
 # CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID of this computer belong to another Cloudflare account (AI pictures), wrangler would use them
 Remove-Item Env:CLOUDFLARE_API_TOKEN, Env:CLOUDFLARE_ACCOUNT_ID -ErrorAction SilentlyContinue
 Push-Location (Join-Path $PSScriptRoot '..\feedback')
-try { & npx -y wrangler@4 deploy 2>&1 | Out-String | Write-Output; exit $LASTEXITCODE } finally { Pop-Location }
+# wrangler writes notes to stderr, which would stop Windows PowerShell
+$ErrorActionPreference = 'Continue'; $env:WRANGLER_HIDE_BANNER = 'true'
+try { & cmd /c "npx -y wrangler@4 deploy 2>&1"; exit $LASTEXITCODE } finally { Pop-Location }
