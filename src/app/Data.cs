@@ -253,7 +253,8 @@ namespace SimpleTube
             foreach (var v in catalog.Values)
             {
                 if (known.Contains(v.id)) continue;
-                double s = v.source == "similar" || v.source == "learned" ? 3 : v.source == "source" || v.source == "fairy" ? 2 : 1, o;
+                // fairy tales come first only in Kids, where little else is long; in Young they would fill the whole page
+                double s = v.source == "similar" || v.source == "learned" ? 3 : v.source == "source" || (v.source == "fairy" && !Settings.Young) ? 2 : 1, o;
                 s += Interests.Boost(v.title, words);
                 if (!Paths.NoChannel(v.channelId) && channels.TryGetValue(v.channelId, out o)) s += Math.Min(3, o);
                 if (InLanguage(v)) s += 2;
