@@ -349,14 +349,17 @@ namespace SimpleTube
         }
         // with the number of the new version of the application; only tools (yt-dlp, mpv, deno) have none
         static string ReadyText() { string v = Paths.PendingVersion(); return v == null ? T("update-ready") : Language.T("update-ready-version", Paths.Shown(v)); }
-        static string RestartText(int seconds) { string v = Paths.PendingVersion(); return v == null ? Language.T("update-restart", seconds) : Language.T("update-restart-version", seconds).Replace("{1}", Paths.Shown(v)); }
+        static string RestartText() { string v = Paths.PendingVersion(); return v == null ? T("update-restart") : Language.T("update-restart-version", Paths.Shown(v)); }
+        // the seconds left are in the button, the text stays still
+        static string RestartButton(int seconds) { return T("update-now") + " (" + seconds + ")"; }
         // the application started after the restart shows its window, although the launcher starts it next to the clock
         public static readonly string ShowAfterRestart = Path.Combine(Paths.UpdatesDir, "show-after-restart.txt");
         public static readonly string MinimizedAfterRestart = Path.Combine(Paths.UpdatesDir, "minimized-after-restart.txt");
         bool AskUpdate()
         {
-            var w = CreateDialog(RestartText(UpdateCountdown), T("update-now"), T("update-later"));
-            var text = (TextBlock)((StackPanel)w.Content).Children[0];
+            var w = CreateDialog(RestartText(), RestartButton(UpdateCountdown), T("update-later"));
+            var now = (Button)((StackPanel)((StackPanel)w.Content).Children[1]).Children[0];
+            w.ContentRendered += (s, e) => now.MinWidth = now.ActualWidth;      // the same width when the seconds get fewer digits
 #if TEST
             w.ShowActivated = false; w.WindowStartupLocation = WindowStartupLocation.Manual; w.Left = -4000; w.Top = 0;      // not on the screen of the user
             w.ContentRendered += (s, e) => { w.UpdateLayout(); Screenshot(w, (int)w.ActualWidth, (int)w.ActualHeight, "window-update-countdown"); };
@@ -366,7 +369,7 @@ namespace SimpleTube
             timer.Tick += (s, e) =>
             {
                 if (--left <= 0) { timer.Stop(); w.DialogResult = true; return; }
-                text.Text = RestartText(left);
+                now.Content = RestartButton(left);
             };
             timer.Start();
 #if TEST

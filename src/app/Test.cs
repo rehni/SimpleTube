@@ -66,8 +66,8 @@ namespace SimpleTube
                         {
                             ShowSettings(); Win.UpdateLayout();
                             Check("new version in the settings", txtVersion.Text.Contains("9.9.0"), txtVersion.Text.Replace("\n", " | "));
-                            Check("new version in the status and the countdown", ReadyText().Contains("9.9") && RestartText(30).Contains("9.9") && !RestartText(30).Contains("{"), ReadyText() + " | " + RestartText(30));
-                            var w = CreateDialog(RestartText(30), T("update-now"), T("update-later")); w.ShowActivated = false; w.WindowStartupLocation = WindowStartupLocation.Manual; w.Left = -4000; w.Top = 0;
+                            Check("new version in the status and the countdown", ReadyText().Contains("9.9") && RestartText().Contains("9.9") && !RestartText().Contains("{"), ReadyText() + " | " + RestartText());
+                            var w = CreateDialog(RestartText(), RestartButton(30), T("update-later")); w.ShowActivated = false; w.WindowStartupLocation = WindowStartupLocation.Manual; w.Left = -4000; w.Top = 0;
                             w.Show(); w.UpdateLayout(); await Task.Delay(300); Screenshot(w, (int)w.ActualWidth, (int)w.ActualHeight, "window-update-countdown-version"); w.Close();
                         }
                         finally { Directory.Delete(fake, true); if (before != null) File.WriteAllText(newest, before); else File.Delete(newest); }
