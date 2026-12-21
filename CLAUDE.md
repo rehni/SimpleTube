@@ -52,11 +52,12 @@ Slogan: "A lightweight player for YouTube. Not just for kids."
 - YouTube marks only a part of the videos as made for kids (about 28 % in a Czech sample). Detection is in `Audience` in `Settings.cs`; it reads an undocumented YouTube answer and can break. Then only words in titles decide.
 - The catalog must be saved continuously: the first version saved it only after the refresh (about 2 minutes) and lost everything when closed earlier.
 - `data\` is never touched by updates.
-- Modes by age (`kids` in `settings.json`): 2 = Kids (only videos YouTube marks for kids), 1 = Young (what YouTube's restricted mode allows, without `little-words` and `young-block` words, own topics `search-young` of the language and of English, videos in other languages are kept, those in the chosen language come first), 3 = Senior (everything, own topics `search-senior`, search on, no parental lock offered), 0 = Unrestricted (the default, no badge in the header).
+- Modes by age (`kids` in `settings.json`): 2 = Kids (only videos YouTube marks for kids, and full-length fairy tales: `fairy-tales` topics of the language, `general` audience, 45 min+, `fairy-words` in the title, no `young-block` words), 1 = Young (what YouTube's restricted mode allows, without `little-words` and `young-block` words, own topics `search-young` of the language and of English, videos in other languages are kept, those in the chosen language come first), 3 = Senior (everything, own topics `search-senior`, search on, no parental lock offered), 0 = Unrestricted (the default, no badge in the header).
   Searches teach the catalog (`Interests.cs`, `interests<mode>.json`): frequent, recent and similar searches add queries to the refresh and raise matching videos.
   Each mode has its own catalog and favorites. When the audience detection breaks, words decide and Young becomes stricter, not looser.
+  How the videos of a search would be sorted into the modes (for tuning topics): `tools\probe-topic.ps1 -Query "..."`.
   `tools\check-youtube.ps1` checks the detection, the yt-dlp search and that YouTube still offers H.264 at 720p+ for old graphics cards (exit code = errors); the daily scheduled issues check runs it.
-- Search page (`Search.cs`): always in Unrestricted, in Young only with `youngSearch` (a parent turns it on), never in Kids. Results are checked by `Audience.Suitable` like the catalog.
+- Search page (`Search.cs`): always in Unrestricted and Senior, in Young only with `youngSearch`, in Kids only with `kidsSearch` (a parent turns them on). Results are checked by `Audience.Suitable` like the catalog.
   The parental lock (`ParentalLock.cs`) keeps a salted hash of the PIN in `data\parental-lock.txt`; deleting that file removes the lock.
 
 ## Publishing on GitHub

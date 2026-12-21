@@ -276,7 +276,7 @@ namespace SimpleTube
             var sw = Stopwatch.StartNew();
             while (findStatus == T("find-searching") && sw.Elapsed.TotalSeconds < 90) await Task.Delay(100);
             L("search: " + found.Count + " videos after " + (int)sw.Elapsed.TotalSeconds + " s; " + string.Join(" / ", found.Take(6).Select(v => v.title)));
-            Check("search results", found.Count > 0 && found.All(v => Audience.Suitable(v.audience, v.title, v.channel)), findStatus);
+            Check("search results", found.Count > 0 && found.All(v => Audience.Suitable(v.audience, v.title, v.channel, v.duration)), findStatus);
             while ((adding || tiles.Take(10).Any(d => d.Image == null)) && sw.Elapsed.TotalSeconds < 120) await Task.Delay(100);
             Screenshot("window-search");
             Settings.Current.kids = 2; ApplyTexts(); Check("no search in Kids", !Element<RadioButton>("MenuSearch").IsVisible, "");

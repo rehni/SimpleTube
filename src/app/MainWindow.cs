@@ -218,7 +218,7 @@ namespace SimpleTube
         // ---------------- pages ----------------
         IEnumerable<Video> FromHistory(Func<WatchRecord, bool> condition, Func<WatchRecord, DateTime> time, bool byCount)
         {
-            return history.Where(e => condition(e.Value) && hidden.Allows(e.Key, e.Value.channelId) && Audience.Suitable(e.Value.audience, e.Value.title, e.Value.channel))
+            return history.Where(e => condition(e.Value) && hidden.Allows(e.Key, e.Value.channelId) && Audience.Suitable(e.Value.audience, e.Value.title, e.Value.channel, e.Value.duration))
                 .OrderByDescending(e => byCount ? e.Value.plays : 0).ThenByDescending(e => time(e.Value))
                 .Select(e => new Video { id = e.Key, title = e.Value.title, channel = e.Value.channel, channelId = e.Value.channelId, duration = e.Value.duration, audience = e.Value.audience });
         }
@@ -235,7 +235,7 @@ namespace SimpleTube
             foreach (var id in newOrder)
             {
                 Video x;
-                if (!history.ContainsKey(id) && catalog.TryGetValue(id, out x) && hidden.Allows(id, x.channelId) && Audience.Suitable(x.audience, x.title, x.channel)) v.Add(x);
+                if (!history.ContainsKey(id) && catalog.TryGetValue(id, out x) && hidden.Allows(id, x.channelId) && Audience.Suitable(x.audience, x.title, x.channel, x.duration)) v.Add(x);
             }
             return v;
         }
@@ -682,8 +682,10 @@ namespace SimpleTube
             var v = Settings.Current; var h = Hardware.Current;
             Options("OptKids", v.kids, SetKids, M(0, T("mode-all")), M(2, T("mode-kids")), M(1, T("mode-young")), M(3, T("mode-senior")));
             txtKids.Text = T(v.kids == 0 ? "kids-off-info" : v.kids == 1 ? "kids-on-info" : v.kids == 3 ? "senior-info" : "kids-strict-info");
-            Element<FrameworkElement>("YoungSearchPanel").Visibility = Settings.Young ? Visibility.Visible : Visibility.Collapsed;
-            Options("OptYoungSearch", v.youngSearch, x => { v.youngSearch = x; Settings.Save(); ShowSearchMenu(); ApplySize(); }, M(true, T("on")), M(false, T("off")));
+            // the search box for children, one choice for Young and one for Kids (only videos made for kids are found there)
+            Element<FrameworkElement>("YoungSearchPanel").Visibility = Settings.Kids ? Visibility.Visible : Visibility.Collapsed;
+            Element<System.Windows.Documents.Run>("TxtFindInfo").Text = T(Settings.Young ? "find-young-info" : "find-kids-info");
+            Options("OptYoungSearch", Settings.Young ? v.youngSearch : v.kidsSearch, x => { if (Settings.Young) v.youngSearch = x; else v.kidsSearch = x; Settings.Save(); ShowSearchMenu(); ApplySize(); }, M(true, T("on")), M(false, T("off")));
             Options("OptLock", Locked, ChangeLock, M(true, T("on")), M(false, T("off")));
             Element<TextBlock>("TxtLock").Text = Language.T("lock-info", ShortPath(LockFile));
             Options("OptLanguage", v.language, x => { if (x != Settings.Current.language) { Settings.Current.language = x; ModeChanged(); } },

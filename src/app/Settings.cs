@@ -19,6 +19,7 @@ namespace SimpleTube
         public string screen = "";             // the screen for videos (\\.\DISPLAY2), "" = the screen of the window          // the accent color, one of Theme.Accents
         public int kids = 0;                   // modes by age: 0 Unrestricted, 1 Young (what YouTube's restricted mode allows, nothing for the smallest), 2 Kids (only videos marked as made for kids), 3 Senior (unrestricted, topics for seniors)
         public bool youngSearch = false;       // the search page in the Young mode, turned on by a parent
+        public bool kidsSearch = false;        // the same in the Kids mode
         public int columns = 0;                // pictures in a row, 0 = by the screen width
         public int resolution = 0, fps = 0;                // 0 and "auto" = by what the computer can do (Hardware.cs)
         public string codec = "auto", decoding = "auto";
@@ -166,11 +167,15 @@ namespace SimpleTube
         //   Kids   only videos marked as made for kids
         //   Young  what YouTube's restricted mode allows, without videos for the smallest (little-words) and without young-block words
         // When the mark cannot be recognized, only words decide, and Young becomes stricter, not looser.
-        public static bool Suitable(string audience, string title, string channel)
+        // full-length fairy tales in the Kids mode: YouTube rarely marks films as made for kids, but the restricted mode allows them
+        const int FairyTaleSeconds = 45 * 60;
+        public static bool Suitable(string audience, string title, string channel, int duration)
         {
             if (!Settings.Kids) return true;
             string t = title + " " + channel;
-            if (!Settings.Young) return audience == "kids" || (string.IsNullOrEmpty(audience) && Unavailable && Picker.LooksForKids(t));
+            if (!Settings.Young)
+                return audience == "kids" || (string.IsNullOrEmpty(audience) && Unavailable && Picker.LooksForKids(t))
+                    || (audience == "general" && duration >= FairyTaleSeconds && Picker.FairyTale(title) && !Picker.Blocked(t));
             if (Picker.ForLittleOnes(t) || Picker.Blocked(t)) return false;
             if (string.IsNullOrEmpty(audience)) return Unavailable && Picker.LooksForKids(t);
             return audience == "kids" || audience == "general";

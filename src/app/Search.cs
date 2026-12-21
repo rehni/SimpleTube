@@ -20,7 +20,7 @@ namespace SimpleTube
         int findRun;          // only the answer to the last search is shown
         TextBox findBox;
 
-        static bool SearchAllowed { get { return !Settings.Kids || (Settings.Young && Settings.Current.youngSearch); } }
+        static bool SearchAllowed { get { return !Settings.Kids || (Settings.Young ? Settings.Current.youngSearch : Settings.Current.kidsSearch); } }
         // each mode has its own earlier searches, a child does not see what adults looked for
         static string RecentFile { get { return Paths.InData("searches" + Settings.ModeSuffix + ".json"); } }
         static List<string> Recent() { return Files.Read<List<string>>(RecentFile) ?? new List<string>(); }
@@ -77,7 +77,7 @@ namespace SimpleTube
                 Win.Dispatcher.BeginInvoke(new Action(() =>
                 {
                     if (run != findRun) return;
-                    found = (list ?? new List<Video>()).Where(v => hidden.Allows(v.id, v.channelId) && Audience.Suitable(v.audience, v.title, v.channel)).ToList();
+                    found = (list ?? new List<Video>()).Where(v => hidden.Allows(v.id, v.channelId) && Audience.Suitable(v.audience, v.title, v.channel, v.duration)).ToList();
                     findStatus = list == null ? T("offline") : found.Count == 0 ? T("find-none") : "";
                     if (page == "find") Show("find");
                 }));

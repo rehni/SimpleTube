@@ -198,13 +198,13 @@ English · Čeština · Slovenčina · Deutsch · Français · Español · Portu
 
 - **Four modes**, chosen in Settings under **Who is watching** and shown in the middle of the header (all but Unrestricted):
   - **Unrestricted**: everything, as on YouTube. This is where a new installation starts.
-  - **Kids**: only videos that YouTube marks as made for kids. For the youngest.
+  - **Kids**: only videos that YouTube marks as made for kids, and full-length fairy tales (YouTube rarely marks films, so they come in when YouTube's restricted mode allows them). For the youngest.
   - **Young**: for older children. Science, animals, space, Lego, Minecraft, drawing, sport… Every video must pass YouTube's restricted mode,
     and word lists in 20 languages leave out videos for the smallest (nursery rhymes, Peppa, Thomas…) and horror, violence or pranks.
     Videos in the chosen language come first, English ones too: older children know a bit of English or read subtitles.
   - **Senior**: everything, with topics older people like first: exercise and health, old songs and brass bands, history, nature and travel documentaries,
     cooking, gardening, trains, old films. Search is on, no parental lock is offered.
-- **Search**: a box to write what to watch, with earlier searches to click again. Always in Unrestricted and Senior; in Young only when a parent turns it on, and the results pass the same checks; never in Kids.
+- **Search**: a box to write what to watch, with earlier searches to click again. Always in Unrestricted and Senior; in Young and Kids only when a parent turns it on, and the results pass the same checks (in Kids only videos made for kids and fairy tales).
 - **Learns what you like**: what is searched often and recently, and searches with similar words, bring more such videos into New. Each mode learns on its own.
 - **Hide a video or a whole channel** with a right click on its picture. Hidden videos can be offered again from **For parents**.
 - **For parents** shows what was played, what was watched to the end and how much time was spent.

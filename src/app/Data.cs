@@ -217,8 +217,9 @@ namespace SimpleTube
         }
         // Recognizes by words that a video is for children (YouTube marks only some of them, see Settings.cs). Words of all languages are used.
         static Regex Words(string key) { return new Regex(string.Join("|", Language.All.Values.Where(j => j.ContainsKey(key)).Select(j => "(" + j[key] + ")")), M); }
-        static readonly Regex kidsWords = Words("kids-words"), littleWords = Words("little-words"), blockWords = Words("young-block");
+        static readonly Regex kidsWords = Words("kids-words"), littleWords = Words("little-words"), blockWords = Words("young-block"), fairyWords = Words("fairy-words");
         public static bool LooksForKids(string t) { return kidsWords.IsMatch(t); }
+        public static bool FairyTale(string t) { return fairyWords.IsMatch(t); }
         // Young: videos for the smallest children, and words of topics not suitable for them (horror, violence, pranks...)
         public static bool ForLittleOnes(string t) { return littleWords.IsMatch(t); }
         public static bool Blocked(string t) { return blockWords.IsMatch(t); }
@@ -237,7 +238,7 @@ namespace SimpleTube
             foreach (var v in catalog.Values)
             {
                 if (known.Contains(v.id)) continue;
-                double s = v.source == "similar" || v.source == "learned" ? 3 : v.source == "source" ? 2 : 1, o;
+                double s = v.source == "similar" || v.source == "learned" ? 3 : v.source == "source" || v.source == "fairy" ? 2 : 1, o;
                 s += Interests.Boost(v.title, words);
                 if (!string.IsNullOrEmpty(v.channelId) && channels.TryGetValue(v.channelId, out o)) s += Math.Min(3, o);
                 if (InLanguage(v)) s += 2;
