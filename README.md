@@ -73,7 +73,7 @@ Four places: New, Continue, Favorites, Watched, and Search when you want it. Nob
 <td width="25%" valign="top">
 
 **⚙️ Simple setup**<br>
-Nothing. Language and picture quality are chosen for you on the first start. For children, a parent picks **Kids** or **Young** in Settings once.
+Nothing. Language and picture quality are chosen for you on the first start. For children, a parent picks **Kids** or **Young** right in the installer or in Settings once.
 
 </td>
 </tr>
@@ -197,7 +197,7 @@ English · Čeština · Slovenčina · Deutsch · Français · Español · Portu
 <img src="docs/screenshots/pin.jpg" align="right" width="210" alt="The parental lock: a PIN typed on big number buttons">
 
 - **Four modes**, chosen in Settings under **Who is watching** and shown in the middle of the header (all but Unrestricted):
-  - **Unrestricted**: everything, as on YouTube. This is where a new installation starts.
+  - **Unrestricted**: everything, as on YouTube. This is where a new installation starts, unless another mode is chosen in the installer (then the first start opens Settings with the parental lock).
   - **Kids**: only videos that YouTube marks as made for kids, and full-length fairy tales (YouTube rarely marks films, so they come in when YouTube's restricted mode allows them). For the youngest.
   - **Young**: for older children. Science, animals, space, Lego, Minecraft, drawing, sport… Every video must pass YouTube's restricted mode,
     and word lists in 20 languages leave out videos for the smallest (nursery rhymes, Peppa, Thomas…) and horror, violence or pranks.
@@ -255,7 +255,7 @@ Simply pick one of two files:
 
 | | File | |
 |---|---|---|
-| 💿 **Installer** | `SimpleTube-setup.exe` | Small (under 200 KB): downloads the newest version while it installs, or an older one you choose. Over an installed SimpleTube it updates it and downloads only what changed. Installs for the current user into `%LOCALAPPDATA%\Programs\SimpleTube`, with icons on the desktop and in the Start menu. Can start with Windows: maximized, minimized or next to the clock. Removed in Windows settings like any other program. |
+| 💿 **Installer** | `SimpleTube-setup.exe` | Small (under 200 KB): downloads the newest version while it installs, or an older one you choose, and asks who is watching. Over an installed SimpleTube it updates it and downloads only what changed. Installs for the current user into `%LOCALAPPDATA%\Programs\SimpleTube`, with icons on the desktop and in the Start menu. Can start with Windows: maximized, minimized or next to the clock. Removed in Windows settings like any other program. |
 | 📦 **Portable** | `SimpleTube-<version>-portable.zip` | Just unpack it. Writes nothing outside its folder. |
 
 **[⬇ Download the installer](https://github.com/rehni/SimpleTube/releases/latest/download/SimpleTube-setup.exe)** or **[get the latest release](https://github.com/rehni/SimpleTube/releases/latest)**. Both install the same files and update the same way.
