@@ -255,10 +255,11 @@ Simply pick one of two files:
 
 | | File | |
 |---|---|---|
-| 💿 **Installer** | `SimpleTube-<version>-setup.exe` | Installs for the current user into `%LOCALAPPDATA%\Programs\SimpleTube`, with icons on the desktop and in the Start menu. Can start with Windows: maximized, minimized or next to the clock. Tells you when a newer version is already out. Removed in Windows settings like any other program. |
+| 💿 **Installer** | `SimpleTube-setup.exe` | Small (under 200 KB): downloads the newest version while it installs, or an older one you choose. Over an installed SimpleTube it updates it and downloads only what changed. Installs for the current user into `%LOCALAPPDATA%\Programs\SimpleTube`, with icons on the desktop and in the Start menu. Can start with Windows: maximized, minimized or next to the clock. Removed in Windows settings like any other program. |
 | 📦 **Portable** | `SimpleTube-<version>-portable.zip` | Just unpack it. Writes nothing outside its folder. |
 
-**[⬇ Get the latest release](https://github.com/rehni/SimpleTube/releases/latest)**. Both contain the same files and update the same way.
+**[⬇ Download the installer](https://github.com/rehni/SimpleTube/releases/latest/download/SimpleTube-setup.exe)** or **[get the latest release](https://github.com/rehni/SimpleTube/releases/latest)**. Both install the same files and update the same way.
+An older version chosen in the installer stays: it does not update itself until **Check for a new version** in Settings offers the newest and you say yes.
 
 > [!TIP]
 > The program is not signed, so Windows SmartScreen may say *"Windows protected your PC"*. Click **More info** → **Run anyway**.
@@ -368,7 +369,7 @@ data\                          settings, history, catalogs, thumbnails; updates 
 <summary><b>Updates</b></summary>
 
 Each component has its own version and is updated separately. The GitHub release `updates` contains `update.json` and one zip per component
-(replaced with every version; the release of a version has only the installer and the portable zip);
+(replaced with every version; the release of a version has only the installer and the portable zip, and the installer downloads from `updates` too);
 only components with a newer version are downloaded. A new version is stored next to the old one and used at the next start.
 The launcher looks for updates 15 seconds after the start (unless it did less than 50 minutes ago) and then every hour while the application runs.
 The button **Check for a new version** in Settings asks for a check at once (the named event `Local\SimpleTubeCheckUpdates`).

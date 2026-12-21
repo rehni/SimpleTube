@@ -17,7 +17,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Web.Script.Serialization;
 
-public class Component { public string name, version, url, sha256; }
+public class Component { public string name, version, url, sha256; public long size; }
 public class UpdateManifest { public List<Component> components; }
 
 static partial class Launcher
@@ -85,15 +85,25 @@ static partial class Launcher
             // the newest version of the application, shown in its settings
             var newest = components.FirstOrDefault(x => x.name == "app");
             if (newest != null && Regex.IsMatch(newest.version ?? "", @"^\d+\.\d+\.\d+$")) try { File.WriteAllText(Path.Combine(updatesDir, "newest-version.txt"), newest.version); } catch { }
+            // an older version chosen in the installer stays (hold.txt): only the button in the settings offers the newest, the tools update as always
+            bool held = File.Exists(Path.Combine(updatesDir, "hold.txt")), available = false;
             // the application last and only if everything else succeeded, because it may need newer tools
             bool ok = true;
             foreach (var c in components.OrderBy(x => x.name == "app" ? 1 : 0))
             {
                 if (c.name == "app" && !ok) { Log("The application waits until the other components are downloaded"); break; }
+                if (c.name == "app" && held)
+                {
+                    var mine = Versions("app").FirstOrDefault(); Version v;
+                    available = now && mine != null && Version.TryParse(c.version, out v) && v > Version.Parse(mine.version);
+                    if (available) Log("Version " + c.version + " is out, the application stays on " + mine.version + " until the user wants it");
+                    continue;
+                }
                 try { if (Download(c, files)) downloaded = true; }
                 catch (Exception e) { ok = false; Log(c.name + " " + c.version + " could not be updated: " + e.Message); }
             }
-            SetStatus(downloaded ? "ready" : null);
+            // "available": the application asks whether to install it (only after the button, held versions)
+            SetStatus(downloaded ? "ready" : available ? "available" : null);
             // written last: the application takes a newer file as the end of a check it asked for
             File.WriteAllText(checkFile, "");
         }

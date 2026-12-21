@@ -1,8 +1,8 @@
 ﻿<#
   Builds the application with the compiler that is part of Windows (.NET Framework 4.8); nothing is downloaded.
     build.ps1 -Package <folder>       portable folder: SimpleTube.exe + app\<version>\  (data\ is never touched)
-    build.ps1 -Release <folder>       files for a GitHub release: app-<version>.zip and update.json,
-                                      with -Tools also SimpleTube-<version>-setup.exe and SimpleTube-<version>-portable.zip
+    build.ps1 -Release <folder>       files for a GitHub release: app-<version>.zip, update.json and SimpleTube-setup.exe (the same for every version, it downloads the parts),
+                                      with -Tools also the zips of the tools and SimpleTube-<version>-portable.zip
     -Tools <folder>                   folder with mpv\, yt-dlp\ and deno\; adds them to the package and to the release
     -Version 1.2.3                    version other than in files\component.json
     -Test                             test build (see src\app\Test.cs)
@@ -38,7 +38,8 @@ function New-Component($name, $v, $folder) {
     $zip = Join-Path $Release "$name-$v.zip"
     [IO.File]::Delete($zip)
     [IO.Compression.ZipFile]::CreateFromDirectory($folder, $zip)
-    [ordered]@{ name = $name; version = $v; url = "$name-$v.zip"; sha256 = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLower() }
+    # size: for the progress of the installer; launchers ignore it
+    [ordered]@{ name = $name; version = $v; url = "$name-$v.zip"; sha256 = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLower(); size = (Get-Item -LiteralPath $zip).Length }
 }
 
 try {
@@ -82,16 +83,18 @@ try {
             New-Package "$tmp\SimpleTube"
             $zip = Join-Path $Release "SimpleTube-$shown-portable.zip"; [IO.File]::Delete($zip)
             [IO.Compression.ZipFile]::CreateFromDirectory("$tmp\SimpleTube", $zip, $optimal, $true)
-            # the uninstaller is the installer without the package
-            $setup = $common + $ref + "/resource:$files\languages.txt,languages.txt"
-            & "$fw\csc.exe" $setup "/out:$tmp\SimpleTube\uninstall.exe" "$src\setup\Setup.cs"
-            if ($LASTEXITCODE) { throw 'The uninstaller did not compile' }
-            [IO.Compression.ZipFile]::CreateFromDirectory("$tmp\SimpleTube", "$tmp\package.zip", $optimal, $false)
-            # the installer knows its version and where newer ones are (it tells about a newer release before installing)
-            [IO.File]::WriteAllText("$tmp\about.txt", "$Version`n$($about.repository)`n", $utf8)
-            & "$fw\csc.exe" $setup "/resource:$tmp\package.zip,package.zip" "/resource:$tmp\about.txt,about.txt" "/out:$(Join-Path $Release "SimpleTube-$shown-setup.exe")" "$src\setup\Setup.cs"
-            if ($LASTEXITCODE) { throw 'The installer did not compile' }
         }
+        # The installer downloads what it installs, so it is the same for every version: only its own texts go into it,
+        # and about.txt holds the repository and the hash of its sources (publish-release.ps1 keeps the published file while the hash is the same)
+        $setupSource = [IO.File]::ReadAllText("$src\setup\Setup.cs")
+        $keys = @([regex]::Matches($setupSource, 'T\("([\w-]+)"\)') | ForEach-Object { $_.Groups[1].Value }) + 'name', 'off', 'start-maximized', 'start-minimized', 'start-tray'
+        $texts = [IO.File]::ReadAllLines("$files\languages.txt", $utf8) | Where-Object { $_ -match '^\[' -or ($_ -match '^([\w-]+) = ' -and $keys -contains $Matches[1]) }
+        [IO.File]::WriteAllText("$tmp\setup-languages.txt", ($texts -join "`n") + "`n", $utf8)
+        $hashed = [Text.Encoding]::UTF8.GetBytes($setupSource + "`n" + [IO.File]::ReadAllText("$tmp\setup-languages.txt") + "`n" + $about.repository + "`n" + [bool]$Test) + [IO.File]::ReadAllBytes("$src\app.ico")
+        $hash = -join ([Security.Cryptography.SHA256]::Create().ComputeHash($hashed) | ForEach-Object { $_.ToString('x2') })
+        [IO.File]::WriteAllText("$tmp\about.txt", "$($about.repository)`n$hash`n", $utf8)
+        & "$fw\csc.exe" $common $ref "/resource:$tmp\setup-languages.txt,languages.txt" "/resource:$tmp\about.txt,about.txt" "/out:$(Join-Path $Release 'SimpleTube-setup.exe')" "$src\setup\Setup.cs"
+        if ($LASTEXITCODE) { throw 'The installer did not compile' }
     }
     "Built version $Version"
 } finally { if ([IO.Directory]::Exists($tmp)) { [IO.Directory]::Delete($tmp, $true) } }

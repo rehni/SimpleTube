@@ -1,7 +1,11 @@
-// Installer for the current user, no administrator rights. Two programs from this file:
-//   SimpleTube-<version>-setup.exe   contains the whole package (resource package.zip); run again, it repairs or updates the installation
-//   uninstall.exe                    the same program without the package, the installer puts it into the installed folder
-// Silent installation: --silent [--no-desktop] [--no-menu] [--autostart[=maximized|minimized|tray]] (--autostart alone = tray). Silent removal: uninstall.exe --silent
+// Installer for the current user, no administrator rights. One small program, the same for every version:
+//   SimpleTube-setup.exe   downloads what it installs: the newest version as the parts of the release "updates" (update.json, checked by sha256),
+//                          an older one (from FirstVersion on) as the portable zip of its release; run again, it repairs or updates the installation
+//   uninstall.exe          the same file, copied into the installed folder; by this name it removes the installation
+// It changes only when its own code or texts change (build.ps1 puts their hash into about.txt and publish-release.ps1 keeps the previous file then),
+// so browsers and SmartScreen learn to trust one file instead of a new one with every version.
+// An older version stays (data\updates\hold.txt): the launcher does not update the application by itself, the button in its settings offers the newest.
+// Silent installation: --silent [--version=0.20] [--no-desktop] [--no-menu] [--autostart[=maximized|minimized|tray]] (--autostart alone = tray). Silent removal: uninstall.exe --silent
 // After the installation the application updates itself (src\launcher), the installer is not needed again.
 using System;
 using System.Collections.Generic;
@@ -10,20 +14,29 @@ using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Net;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using Microsoft.Win32;
 
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly: AssemblyTitle("SimpleTube Setup")]
 [assembly: AssemblyProduct("SimpleTube")]
+
+// update.json of the release "updates", as the launcher reads it (Updates.cs); size only for the progress
+public class Part { public string name, version, url, sha256; public long size; }
+public class Parts { public List<Part> components; }
+// a version that can be installed: the newest from the parts, older ones from the portable zip of their release
+public class Choice { public string version, shown, url; public long size; public bool newest; }
 
 static class Setup
 {
@@ -84,28 +97,18 @@ static class Setup
     static string T(string key) { return texts[key]; }
 
     // ---------------- installation ----------------
-    static void Install(bool onDesktop, bool inMenu, string startup, string language, Action<double> progress)
+    static void Install(bool onDesktop, bool inMenu, string startup, string language, Choice choice, Action<double> progress)
     {
         StopApp();
         Directory.CreateDirectory(installDir);
         string temp = Path.Combine(installDir, "setup-" + Guid.NewGuid().ToString("N"));
         try
         {
-            // everything is unpacked first, so an interrupted installation does not damage the existing one
-            using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("package.zip"))
-            using (var zip = new ZipArchive(s, ZipArchiveMode.Read))
-            {
-                double total = zip.Entries.Sum(e => (double)e.Length), done = 0; var buffer = new byte[1 << 20];
-                foreach (var e in zip.Entries.Where(e => e.Name != ""))
-                {
-                    string f = Path.Combine(temp, e.FullName.Replace('/', '\\'));
-                    Directory.CreateDirectory(Path.GetDirectoryName(f));
-                    using (var from = e.Open()) using (var to = File.Create(f))
-                        for (int n; (n = from.Read(buffer, 0, buffer.Length)) > 0; ) { to.Write(buffer, 0, n); done += n; progress(done / total); }
-                }
-            }
+            // everything is downloaded and unpacked first, so an interrupted installation does not damage the existing one
+            Fetch(temp, choice, progress);
             // versions of components: app\<version>, tools\<name>\<version>
-            var components = Directory.GetDirectories(Path.Combine(temp, "app")).Concat(Directory.GetDirectories(Path.Combine(temp, "tools")).SelectMany(Directory.GetDirectories)).ToList();
+            string tools = Path.Combine(temp, "tools");       // missing when all tools were installed already
+            var components = Directory.GetDirectories(Path.Combine(temp, "app")).Concat(Directory.Exists(tools) ? Directory.GetDirectories(tools).SelectMany(Directory.GetDirectories) : new string[0]).ToList();
             foreach (var dir in components)
             {
                 string target = Path.Combine(installDir, dir.Substring(temp.Length + 1));
@@ -124,6 +127,9 @@ static class Setup
             // the first start after the installation looks for updates at once, even if an older version did a while ago
             string lastCheck = Path.Combine(updates, "last-check.txt");
             if (File.Exists(lastCheck)) File.Delete(lastCheck);
+            // an older version stays until the user asks for the newest in the settings (the launcher reads hold.txt)
+            Directory.CreateDirectory(updates); string hold = Path.Combine(updates, "hold.txt");
+            if (choice.newest) File.Delete(hold); else File.WriteAllText(hold, choice.version);
         }
         finally { try { if (Directory.Exists(temp)) Directory.Delete(temp, true); } catch { } }
 
@@ -250,6 +256,29 @@ static class Setup
             Margin = new Thickness(0, 0, 0, 14), Cursor = System.Windows.Input.Cursors.Hand };
     }
     static TextBlock NewText(string text, double size, string color) { return new TextBlock { Text = text, FontSize = size, Foreground = C(color), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 18) }; }
+    // A choice like a select box: the button shows the chosen item, the items float below it one under another (scrolled when many),
+    // over the window, which never grows; a choice closes them
+    static readonly Dictionary<string, Popup> lists = new Dictionary<string, Popup>();       // for the pictures of the test build
+    static Button NewSelect(string label, IList<KeyValuePair<string, string>> items, string chosen, Action<string> choose)
+    {
+        var b = NewButton(label + ":  " + items.Where(i => i.Key == chosen).Select(i => i.Value).FirstOrDefault() + "  \u25BE", "#3D3D3D", () => { });
+        b.HorizontalAlignment = HorizontalAlignment.Left; b.FontSize = 16; b.Padding = new Thickness(20, 9, 20, 10); b.Margin = new Thickness(0, 0, 0, 10);
+        var list = new StackPanel();
+        var box = new Border { Background = C("#272727"), BorderBrush = C("#3D3D3D"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(6),
+            Child = new ScrollViewer { MaxHeight = 360, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = list } };
+        var popup = new Popup { PlacementTarget = b, Placement = PlacementMode.Bottom, VerticalOffset = 4, StaysOpen = false, AllowsTransparency = true, Child = box };
+        foreach (var i in items)
+        {
+            string key = i.Key;
+            var row = NewButton(i.Value, key == chosen ? "#E0122F" : "#272727", () => { popup.IsOpen = false; choose(key); });
+            row.FontSize = 16; row.FontWeight = FontWeights.Normal; row.Padding = new Thickness(16, 8, 16, 9); row.Margin = new Thickness(0, 0, 0, 2);
+            list.Children.Add(row);
+        }
+        b.Click += (s, e) => { box.FlowDirection = b.FlowDirection; box.MinWidth = b.ActualWidth; popup.IsOpen = true; };
+        lists[label] = popup;
+        return b;
+    }
+    static KeyValuePair<string, string> Item(string key, string text) { return new KeyValuePair<string, string>(key, text); }
 
     static bool working;
     internal static Window CreateWindow(bool removing)
@@ -257,11 +286,13 @@ static class Setup
         var w = new Window { Title = "SimpleTube", Width = 560, SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterScreen, Background = C("#0F0F0F"),
             FontFamily = new FontFamily("Segoe UI") };
         w.Closing += (s, e) => e.Cancel = working;
-        Fill(w, removing, false);
+        Fill(w, removing);
         return w;
     }
     // Content of the window, built again after a change of the language
-    static void Fill(Window w, bool removing, bool languagesOpen)
+    static string startup;      // start with Windows, kept over a change of the language
+    static StackPanel versionPanel;
+    static void Fill(Window w, bool removing)
     {
         w.FlowDirection = code == "ar" ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         var page = new StackPanel { Margin = new Thickness(30, 26, 30, 28) }; w.Content = page;
@@ -283,12 +314,20 @@ static class Setup
             body.Children.Clear(); body.Children.Add(NewText(text, 17, "#F1F1F1"));
             var bar = new Border { Background = C("#E0122F"), CornerRadius = new CornerRadius(4), HorizontalAlignment = HorizontalAlignment.Left, Width = 0 };
             body.Children.Add(new Border { Background = C("#272727"), CornerRadius = new CornerRadius(4), Height = 8, Child = bar });
-            working = true; int shown = -1;
+            var info = new TextBlock { FontSize = 14, Foreground = C("#AAAAAA"), Margin = new Thickness(0, 10, 0, 0) }; body.Children.Add(info);
+            working = true; int shown = -1; string told = ""; detail = "";
             new Thread(() =>
             {
                 Exception error = null;
-                try { work(x => { int p = (int)(x * 100); if (p != shown) { shown = p; w.Dispatcher.BeginInvoke(new Action(() => bar.Width = 4.84 * p)); } }); } catch (Exception e) { error = e; }
-                w.Dispatcher.BeginInvoke(new Action(() => { working = false; if (error == null) after(); else finish(T("setup-failed") + "\n\n" + error.Message, new[] { NewButton(T("close"), "#3D3D3D", w.Close) }); }));
+                try { work(x => { int p = (int)(x * 100); string d = detail; if (p != shown || d != told) { shown = p; told = d; w.Dispatcher.BeginInvoke(new Action(() => { bar.Width = 4.84 * p; info.Text = d; })); } }); }
+                catch (Exception e) { error = e; }
+                w.Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    working = false;
+                    if (error == null) after();
+                    else finish(T("setup-failed") + "\n\n" + error.Message, removing ? new[] { NewButton(T("close"), "#3D3D3D", w.Close) }
+                        : new[] { NewButton(T("setup-again"), "#E0122F", () => Fill(w, false)), NewButton(T("close"), "#3D3D3D", w.Close) });
+                }));
             }) { IsBackground = true }.Start();
         };
 
@@ -300,119 +339,248 @@ static class Setup
             return;
         }
         body.Children.Add(NewText(T("slogan"), 16, "#AAAAAA"));
-        // a newer version on GitHub: told above the choices, filled when the answer comes (CheckNewer)
-        notice = new StackPanel(); body.Children.Add(notice); ShowNewer();
-        // language of the installation and of the application: one button, the list opens below it
-        body.Children.Add(new WrapPanel { Margin = new Thickness(0, 0, 0, 16), Children = { NewButton(T("language") + ":  " + all[code]["name"] + (languagesOpen ? "  \u25B4" : "  \u25BE"), "#3D3D3D", () => Fill(w, false, !languagesOpen)) } });
-        if (languagesOpen)
-        {
-            var list = new WrapPanel { Margin = new Thickness(0, 0, 0, 12) };
-            foreach (var c in all.Keys)
-            {
-                string c0 = c;
-                var b = NewButton(all[c]["name"], c == code ? "#E0122F" : "#272727", () => { SetLanguage(c0); Fill(w, false, false); });
-                b.FontSize = 15; b.Margin = new Thickness(0, 0, 8, 8);
-                list.Children.Add(b);
-            }
-            body.Children.Add(list);
-            return;
-        }
+        // language of the installation and of the application
+        body.Children.Add(NewSelect(T("language"), all.Keys.Select(c => Item(c, all[c]["name"])).ToList(), code, c => { SetLanguage(c); Fill(w, false); }));
         bool before = File.Exists(exe); string run0; using (var k = Registry.CurrentUser.OpenSubKey(RunKey)) run0 = k == null ? null : k.GetValue(Name) as string;
-        var c1 = NewCheck(T("setup-desktop"), true); var c2 = NewCheck(T("setup-menu"), true);
-        foreach (var c in new[] { c1, c2 }) body.Children.Add(c);
         // start with Windows as in the settings of the application; an installed one keeps its choice
-        string startup = "off";
-        if (before && run0 != null) { startup = "tray"; object o; if (run0.Contains("--autostart") && ReadSettings().TryGetValue("startup", out o) && (o as string == "maximized" || o as string == "minimized")) startup = (string)o; }
-        // one button like the language, the choices open below it
-        var startPanel = new StackPanel { Margin = new Thickness(0, 4, 0, 6) }; body.Children.Add(startPanel);
-        Func<string, string> startName = x => T(x == "off" ? "off" : "start-" + x);
-        Action<bool> drawStart = null;
-        drawStart = open =>
+        if (startup == null)
+        {
+            startup = "off";
+            if (before && run0 != null) { startup = "tray"; object o; if (run0.Contains("--autostart") && ReadSettings().TryGetValue("startup", out o) && (o as string == "maximized" || o as string == "minimized")) startup = (string)o; }
+        }
+        var startPanel = new StackPanel(); body.Children.Add(startPanel);
+        Action drawStart = null;
+        drawStart = () =>
         {
             startPanel.Children.Clear();
-            var choice = NewButton(T("autostart") + ":  " + startName(startup) + (open ? "  \u25B4" : "  \u25BE"), "#3D3D3D", () => drawStart(!open));
-            choice.HorizontalAlignment = HorizontalAlignment.Left; choice.FontSize = 16; choice.Padding = new Thickness(20, 9, 20, 10); choice.Margin = new Thickness(0, 0, 0, 8);
-            startPanel.Children.Add(choice);
-            if (!open) return;
-            var list = new WrapPanel();
-            foreach (var o in new[] { "maximized", "minimized", "tray", "off" })
-            {
-                string key = o;
-                var b = NewButton(startName(key), key == startup ? "#E0122F" : "#272727", () => { startup = key; drawStart(false); });
-                b.FontSize = 15; b.Padding = new Thickness(16, 8, 16, 9); b.Margin = new Thickness(0, 0, 8, 8); list.Children.Add(b);
-            }
-            startPanel.Children.Add(list);
+            startPanel.Children.Add(NewSelect(T("autostart"), new[] { "maximized", "minimized", "tray", "off" }.Select(x => Item(x, T(x == "off" ? "off" : "start-" + x))).ToList(), startup, x => { startup = x; drawStart(); }));
         };
-        drawStart(false);
+        drawStart();
+        // the version: shown when there is more than one to choose (FindChoices)
+        versionPanel = new StackPanel(); body.Children.Add(versionPanel); ShowVersions();
+        var c1 = NewCheck(T("setup-desktop"), true); var c2 = NewCheck(T("setup-menu"), true);
+        c1.Margin = new Thickness(0, 8, 0, 14);
+        foreach (var c in new[] { c1, c2 }) body.Children.Add(c);
         body.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0), Children = { NewButton(T("setup-install"), "#E0122F", () =>
         {
             bool a = c1.IsChecked == true, b = c2.IsChecked == true; string c = startup;
             string language = code;
-            run(T("setup-working"), p => Install(a, b, c, language, p), () => finish(T("setup-done"), new[] {
+            run(T("setup-working"), p =>
+            {
+                if (choices == null && !FindChoices()) throw new Exception(T("setup-offline"));
+                Install(a, b, c, language, chosen ?? choices[0], p);
+            }, () => finish(T("setup-done"), new[] {
                 NewButton(T("open"), "#E0122F", () => { Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = installDir }); w.Close(); }),
                 // the test of this computer alone (Benchmark.cs in the application): the window of the program comes after it, if the user wants
                 NewButton(T("bench-run"), "#3D3D3D", () => { Process.Start(new ProcessStartInfo(exe, "--benchmark") { UseShellExecute = false, WorkingDirectory = installDir }); w.Close(); }),
                 NewButton(T("close"), "#3D3D3D", w.Close) }));
         }) } });
     }
-
-    // ---------------- a newer version than this installer ----------------
-    // about.txt (added by build.ps1, missing in the uninstaller): the version of the package and the GitHub repository
-    static string newer, newerPage, own;      // shown versions ("0.18", "0.17") and the release page, once found
-    static StackPanel notice;
-    static void CheckNewer(Window w)
+    static void ShowVersions()
     {
-        new Thread(() => { if (FindNewer()) w.Dispatcher.BeginInvoke(new Action(ShowNewer)); }) { IsBackground = true }.Start();
+        if (versionPanel == null) return;
+        versionPanel.Children.Clear();
+        if (choices == null || choices.Count < 2) return;
+        var c = chosen ?? choices[0];
+        versionPanel.Children.Add(NewSelect(T("setup-version"), choices.Select(x => Item(x.version, x.newest ? string.Format(T("setup-newest"), x.shown) : x.shown)).ToList(), c.version,
+            v => { chosen = choices.First(x => x.version == v); ShowVersions(); }));
+        if (!c.newest) { var t = NewText(string.Format(T("setup-older"), T("settings") + " > " + T("tab-program") + " > " + T("update-check")), 14, "#AAAAAA"); t.Margin = new Thickness(0, 0, 0, 12); versionPanel.Children.Add(t); }
     }
-    static bool FindNewer()
+
+    // ---------------- what to install ----------------
+    // about.txt (added by build.ps1): the GitHub repository, then the hash of the sources of this installer
+    const string FirstVersion = "0.20.0";       // older versions do not know hold.txt and would update themselves at once
+    static List<Choice> choices; static Choice chosen; static List<Part> parts;
+    static string Repo
+    {
+        get
+        {
+            var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("about.txt");
+            using (var r = new StreamReader(s, Encoding.UTF8)) return r.ReadLine().Trim();
+        }
+    }
+    static string Shown(string v) { return Regex.Replace(v, @"\.0$", ""); }
+#if TEST
+    // a folder of a test build (file:///...) with update.json, the parts and releases.json in place of GitHub
+    static readonly string source = Environment.GetEnvironmentVariable("SIMPLETUBE_SETUP_SOURCE");
+    static string FilesUrl { get { return string.IsNullOrEmpty(source) ? "https://github.com/" + Repo + "/releases/download/updates/" : source.TrimEnd('/') + "/"; } }
+    static string ReleasesUrl { get { return string.IsNullOrEmpty(source) ? "https://api.github.com/repos/" + Repo + "/releases?per_page=100" : source.TrimEnd('/') + "/releases.json"; } }
+#else
+    static string FilesUrl { get { return "https://github.com/" + Repo + "/releases/download/updates/"; } }
+    static string ReleasesUrl { get { return "https://api.github.com/repos/" + Repo + "/releases?per_page=100"; } }
+#endif
+    // The newest version from update.json; the older ones from the list of releases (without it only the newest is offered)
+    static bool FindChoices()
     {
         try
         {
-            var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("about.txt");
-            if (s == null) return false;
-            string[] about; using (var r = new StreamReader(s, Encoding.UTF8)) about = r.ReadToEnd().Split('\n');
-            if (about.Length < 2) return false;
-            string mine = about[0].Trim(), repo = about[1].Trim();
-#if TEST
-            mine = Environment.GetEnvironmentVariable("SIMPLETUBE_SETUP_VERSION") ?? mine;      // an older version, to see the notice
-#endif
-            if (!Regex.IsMatch(mine, @"^\d+\.\d+\.\d+$") || !Regex.IsMatch(repo, @"^[\w.-]+/[\w.-]+$")) return false;
-            // the latest release redirects to its tag: .../releases/tag/v0.18
-            var m = Regex.Match(LatestRelease("https://github.com/" + repo + "/releases/latest") ?? "", @"/releases/tag/(v(\d+)\.(\d+)(?:\.(\d+))?)$");
-            if (!m.Success) return false;
-            var latest = new Version(int.Parse(m.Groups[2].Value), int.Parse(m.Groups[3].Value), m.Groups[4].Success ? int.Parse(m.Groups[4].Value) : 0);
-            if (latest <= new Version(mine)) return false;
-            own = Regex.Replace(mine, @"\.0$", "");
-            newer = latest.Major + "." + latest.Minor + (latest.Build > 0 ? "." + latest.Build : "");
-            newerPage = "https://github.com/" + repo + "/releases/tag/" + m.Groups[1].Value;
+            var m = new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<Parts>(DownloadText(FilesUrl + "update.json"));
+            var app = m.components.First(c => c.name == "app");
+            if (!Regex.IsMatch(app.version ?? "", @"^\d+\.\d+\.\d+$")) return false;
+            var list = new List<Choice> { new Choice { version = app.version, shown = Shown(app.version), newest = true } };
+            try
+            {
+                var releases = new System.Web.Script.Serialization.JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<List<Dictionary<string, object>>>(DownloadText(ReleasesUrl));
+                foreach (var r in releases)
+                {
+                    object o;
+                    if ((r.TryGetValue("draft", out o) && true.Equals(o)) || (r.TryGetValue("prerelease", out o) && true.Equals(o))) continue;
+                    var t = Regex.Match(r.TryGetValue("tag_name", out o) ? o as string ?? "" : "", @"^v(\d+)\.(\d+)$");
+                    if (!t.Success) continue;
+                    var v = new Version(int.Parse(t.Groups[1].Value), int.Parse(t.Groups[2].Value), 0);
+                    if (v < new Version(FirstVersion) || v >= new Version(app.version) || !r.TryGetValue("assets", out o) || !(o is System.Collections.IEnumerable)) continue;
+                    foreach (var x in (System.Collections.IEnumerable)o)
+                    {
+                        var a = x as Dictionary<string, object>; object n, u, z;
+                        if (a == null || !a.TryGetValue("name", out n) || n as string != "SimpleTube-" + Shown(v.ToString()) + "-portable.zip" || !a.TryGetValue("browser_download_url", out u)) continue;
+                        if (!Allowed(u as string)) continue;
+                        list.Add(new Choice { version = v.ToString(), shown = Shown(v.ToString()), url = (string)u, size = a.TryGetValue("size", out z) ? Convert.ToInt64(z) : 0 });
+                    }
+                }
+            }
+            catch { }
+            parts = m.components; choices = list.OrderByDescending(c => new Version(c.version)).ToList();
             return true;
         }
-        catch { return false; }      // no internet or a firewall: the installation goes on as without the check
+        catch { return false; }      // no internet or a firewall: told when the user installs
     }
-    static void ShowNewer()
+    static bool Allowed(string url)
     {
-        if (newer == null || notice == null || notice.Children.Count > 0) return;
-        var box = new StackPanel();
-        var t = NewText(string.Format(T("setup-newer"), newer, own), 16, "#F1F1F1"); t.Margin = new Thickness(0, 0, 0, 12); box.Children.Add(t);
-        var b = NewButton(T("setup-download"), "#E0122F", () => { try { Process.Start(new ProcessStartInfo(newerPage) { UseShellExecute = true }); } catch { } });
-        b.HorizontalAlignment = HorizontalAlignment.Left; box.Children.Add(b);
-        notice.Children.Add(new Border { Background = C("#272727"), CornerRadius = new CornerRadius(12), Padding = new Thickness(18, 14, 18, 16), Margin = new Thickness(0, 0, 0, 18), Child = box });
+#if TEST
+        if (!string.IsNullOrEmpty(source) && url != null && url.StartsWith(source.TrimEnd('/') + "/")) return true;
+#endif
+        return url != null && url.StartsWith("https://github.com/" + Repo + "/releases/download/");
+    }
+    // Downloads and unpacks into temp what the installation then moves into place: app\<version>, tools\<name>\<version>, SimpleTube.exe, uninstall.exe
+    static string detail;       // "12 of 130 MB" under the bar
+    static void Fetch(string temp, Choice choice, Action<double> progress)
+    {
+        string dl = Path.Combine(temp, "download"); Directory.CreateDirectory(dl);
+        if (choice.newest)
+        {
+            // over an installation: tools it already has in this or a newer version are kept, not downloaded again (an update then takes a moment);
+            // the application is always downloaded, it is small and a repair needs it whole
+            var needed = parts.Where(x => x.name == "app" || !Installed(x)).ToList();
+            long total = Math.Max(1, needed.Sum(x => x.size)), before = 0;
+            // tools first and the application last, as the launcher does
+            foreach (var x in needed.OrderBy(x => x.name == "app" ? 1 : 0))
+            {
+                if (!Regex.IsMatch(x.name ?? "", "^[a-z0-9][a-z0-9-]*$") || !Regex.IsMatch(x.version ?? "", @"^\d+\.\d+\.\d+$") || !Regex.IsMatch(x.sha256 ?? "", "^[0-9a-fA-F]{64}$")
+                    || !Regex.IsMatch(x.url ?? "", @"^[\w.-]+\.zip$")) throw new Exception("invalid update.json");
+                string zip = Path.Combine(dl, x.name + ".zip"); long b0 = before;
+                DownloadFile(FilesUrl + x.url, zip, n => Report(b0 + n, total, progress));
+                using (var f = File.OpenRead(zip)) using (var sha = SHA256.Create())
+                    if (!string.Equals(BitConverter.ToString(sha.ComputeHash(f)).Replace("-", ""), x.sha256, StringComparison.OrdinalIgnoreCase)) throw new Exception(x.url + ": checksum does not match");
+                Extract(zip, Path.Combine(temp, x.name == "app" ? "app" : Path.Combine("tools", x.name), x.version), null);
+                before += x.size > 0 ? x.size : new FileInfo(zip).Length;
+            }
+            var app = parts.First(x => x.name == "app");
+            File.Copy(Path.Combine(temp, "app", app.version, "launcher.exe"), Path.Combine(temp, "SimpleTube.exe"));
+        }
+        else
+        {
+            // the portable zip of the release: SimpleTube\SimpleTube.exe, app\, tools\
+            string zip = Path.Combine(dl, "portable.zip");
+            DownloadFile(choice.url, zip, n => Report(n, Math.Max(1, choice.size), progress));
+            Extract(zip, temp, "SimpleTube/");
+        }
+        detail = "";
+        Directory.Delete(dl, true);
+        File.Copy(Assembly.GetExecutingAssembly().Location, Path.Combine(temp, "uninstall.exe"), true);
+    }
+    static bool Installed(Part x)
+    {
+        try
+        {
+            string dir = Path.Combine(installDir, "tools", x.name ?? "");
+            if (!Directory.Exists(dir)) return false;
+            Version want, v;
+            if (!Version.TryParse(x.version, out want)) return false;
+            foreach (var d in Directory.GetDirectories(dir))
+            {
+                if (!Version.TryParse(Path.GetFileName(d), out v) || v < want) continue;
+                // complete: its component.json names the program, which is there
+                var j = new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<Dictionary<string, object>>(File.ReadAllText(Path.Combine(d, "component.json")));
+                object run; if (j.TryGetValue("run", out run) && run is string && File.Exists(Path.Combine(d, (string)run))) return true;
+            }
+        }
+        catch { }
+        return false;
+    }
+    static void Report(long done, long total, Action<double> progress) { detail = string.Format(T("setup-mb"), done >> 20, Math.Max(1, total >> 20)); progress(Math.Min(1, (double)done / total)); }
+    static void Extract(string zip, string dir, string prefix)
+    {
+        string root = Path.GetFullPath(dir).TrimEnd('\\') + "\\";
+        using (var z = ZipFile.OpenRead(zip))
+            foreach (var e in z.Entries)
+            {
+                string name = e.FullName.Replace('\\', '/');
+                if (prefix != null) { if (!name.StartsWith(prefix)) continue; name = name.Substring(prefix.Length); }
+                if (name == "") continue;
+                string f = Path.GetFullPath(Path.Combine(root, name.Replace('/', '\\')));
+                if (!f.StartsWith(root, StringComparison.OrdinalIgnoreCase) || name.Contains(":")) throw new Exception("file outside the folder: " + e.FullName);
+                if (e.Name == "") { Directory.CreateDirectory(f); continue; }
+                Directory.CreateDirectory(Path.GetDirectoryName(f));
+                e.ExtractToFile(f, true);
+            }
     }
 #if TEST
-    // Test builds connect through curl.exe of Windows (see CLAUDE.md)
-    static string LatestRelease(string url)
+    // Test builds connect through curl.exe of Windows (see CLAUDE.md); file:/// addresses of a test folder work too
+    static Process Curl(string args)
     {
-        var psi = new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "curl.exe"), "-s -S -o NUL -m 10 -A simpletube -w \"%{redirect_url}\" \"" + url + "\"")
-        { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true };
-        using (var p = Process.Start(psi)) { string o = p.StandardOutput.ReadToEnd(); p.WaitForExit(); return o.Trim(); }
+        return Process.Start(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "curl.exe"), "-s -S -f -L --connect-timeout 20 -A simpletube " + args)
+        { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8 });
+    }
+    static string DownloadText(string url)
+    {
+        using (var p = Curl("-m 30 \"" + url + "\""))
+        {
+            var err = p.StandardError.ReadToEndAsync(); string o = p.StandardOutput.ReadToEnd(); p.WaitForExit();
+            if (p.ExitCode != 0) throw new WebException("curl " + p.ExitCode + ": " + err.Result.Trim());
+            return o;
+        }
+    }
+    static void DownloadFile(string url, string file, Action<long> got)
+    {
+        using (var p = Curl("-o \"" + file + "\" \"" + url + "\""))
+        {
+            var err = p.StandardError.ReadToEndAsync();
+            while (!p.WaitForExit(200)) if (File.Exists(file)) got(new FileInfo(file).Length);
+            if (p.ExitCode != 0) throw new WebException("curl " + p.ExitCode + ": " + err.Result.Trim());
+            got(new FileInfo(file).Length);
+        }
     }
 #else
-    static string LatestRelease(string url)
+    static string DownloadText(string url)
     {
-        System.Net.ServicePointManager.SecurityProtocol |= System.Net.SecurityProtocolType.Tls12;
-        var q = (System.Net.HttpWebRequest)System.Net.WebRequest.Create(url);
-        q.AllowAutoRedirect = false; q.Timeout = 10000; q.UserAgent = "simpletube"; q.Method = "HEAD";
-        using (var a = (System.Net.HttpWebResponse)q.GetResponse()) return a.Headers["Location"];
+        ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+        using (var wc = new WebClient()) { wc.Headers["User-Agent"] = "simpletube"; wc.Encoding = Encoding.UTF8; return wc.DownloadString(url); }
+    }
+    // A slow or broken connection goes on where it stopped, a few times
+    static void DownloadFile(string url, string file, Action<long> got)
+    {
+        ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+        for (int attempt = 1; ; attempt++)
+        {
+            long have = File.Exists(file) ? new FileInfo(file).Length : 0;
+            try
+            {
+                var q = (HttpWebRequest)WebRequest.Create(url);
+                q.UserAgent = "simpletube"; q.Timeout = 30000; q.ReadWriteTimeout = 60000;
+                if (have > 0) q.AddRange(have);
+                using (var a = (HttpWebResponse)q.GetResponse()) using (var s = a.GetResponseStream())
+                {
+                    if (a.StatusCode != HttpStatusCode.PartialContent) have = 0;        // the server sends it all again
+                    using (var f = new FileStream(file, have > 0 ? FileMode.Append : FileMode.Create))
+                    {
+                        var buffer = new byte[1 << 16];
+                        for (int n; (n = s.Read(buffer, 0, buffer.Length)) > 0; ) { f.Write(buffer, 0, n); have += n; got(have); }
+                    }
+                }
+                return;
+            }
+            catch (Exception e) { if (attempt >= 6 || !(e is WebException || e is IOException)) throw; Thread.Sleep(2000 * attempt); }
+        }
     }
 #endif
 
@@ -423,29 +591,54 @@ static class Setup
         string v = a.Contains("=") ? a.Substring(a.IndexOf('=') + 1) : "tray";
         return v == "maximized" || v == "minimized" ? v : "tray";
     }
+    static void SilentInstall(string[] arg)
+    {
+        if (!FindChoices()) throw new Exception("cannot download the list of versions");
+        var v = arg.FirstOrDefault(x => x.StartsWith("--version="));
+        var c = v == null ? choices[0] : choices.FirstOrDefault(x => x.shown == v.Substring(10) || x.version == v.Substring(10));
+        if (c == null) throw new Exception("no such version: " + v.Substring(10));
+        Install(!arg.Contains("--no-desktop"), !arg.Contains("--no-menu"), SilentStartup(arg), null, c, x => { });
+    }
 
     [STAThread]
     static int Main(string[] arg)
     {
         ReadTexts();
-        bool removing = Assembly.GetExecutingAssembly().GetManifestResourceInfo("package.zip") == null, silent = arg.Contains("--silent");
+        // the same file is the installer and, by its name in the installed folder, the uninstaller
+        bool removing = string.Equals(Path.GetFileName(Assembly.GetExecutingAssembly().Location), "uninstall.exe", StringComparison.OrdinalIgnoreCase)
+            || Assembly.GetExecutingAssembly().GetManifestResourceInfo("about.txt") == null, silent = arg.Contains("--silent");
         if (silent)
         {
-            try { if (removing) Uninstall(); else Install(!arg.Contains("--no-desktop"), !arg.Contains("--no-menu"), SilentStartup(arg), null, x => { }); return 0; }
+            try { if (removing) Uninstall(); else SilentInstall(arg); return 0; }
             catch (Exception e) { try { File.WriteAllText(Path.Combine(Path.GetTempPath(), "simpletube-setup-error.txt"), e.ToString()); } catch { } return 1; }
         }
 #if TEST
+        // pictures: setup.png, uninstall.png, with --versions also setup-older.png (an older version chosen) and the lists setup-languages.png, setup-versions.png
         if (arg.Contains("--screenshot"))
         {
-            if (arg.Contains("--newer")) FindNewer();
-            var t = CreateWindow(removing); bool langs = arg.Contains("--languages"); if (langs) Fill(t, false, true); t.WindowStartupLocation = WindowStartupLocation.Manual; t.Left = -4000; t.ShowActivated = false; t.Show(); t.UpdateLayout();
-            var v = (FrameworkElement)t.Content; var m = new System.Windows.Media.Imaging.RenderTargetBitmap((int)v.ActualWidth + 60, (int)v.ActualHeight + 54, 96, 96, PixelFormats.Pbgra32); m.Render(t);
-            var en = new System.Windows.Media.Imaging.PngBitmapEncoder(); en.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(m)); using (var f = File.Create(Path.Combine(testDir, removing ? "uninstall.png" : langs ? "setup-languages.png" : newer != null ? "setup-newer.png" : "setup.png"))) en.Save(f);
+            bool versions = arg.Contains("--versions");
+            if (versions && FindChoices() && choices.Count > 1) chosen = choices[1];
+            var t = CreateWindow(removing); t.WindowStartupLocation = WindowStartupLocation.Manual; t.Left = -4000; t.ShowActivated = false; t.Show(); t.UpdateLayout();
+            Action<FrameworkElement, int, int, string> save = (v, width, height, name) =>
+            {
+                var m = new System.Windows.Media.Imaging.RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32); m.Render(v);
+                var en = new System.Windows.Media.Imaging.PngBitmapEncoder(); en.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(m)); using (var f = File.Create(Path.Combine(testDir, name))) en.Save(f);
+            };
+            var c = (FrameworkElement)t.Content;
+            save(t, (int)c.ActualWidth + 60, (int)c.ActualHeight + 54, removing ? "uninstall.png" : versions ? "setup-older.png" : "setup.png");
+            // the lists are drawn without opening them, an open one would appear on the screen of the user
+            foreach (var l in new[] { Item(T("language"), "setup-languages.png"), Item(T("setup-version"), "setup-versions.png") })
+            {
+                Popup p; if (!versions || !lists.TryGetValue(l.Key, out p)) continue;
+                var box = (FrameworkElement)p.Child; box.MinWidth = 300; box.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); box.Arrange(new Rect(box.DesiredSize)); box.UpdateLayout();
+                save(box, (int)box.ActualWidth, (int)box.ActualHeight, l.Value);
+            }
             return 0;
         }
 #endif
         var window = CreateWindow(removing);
-        if (!removing) window.ContentRendered += (s, e) => CheckNewer(window);
+        // the versions are asked for at once, the user may choose one before installing
+        if (!removing) window.ContentRendered += (s, e) => new Thread(() => { if (FindChoices()) window.Dispatcher.BeginInvoke(new Action(ShowVersions)); }) { IsBackground = true }.Start();
         new Application().Run(window);
         return 0;
     }

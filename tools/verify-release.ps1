@@ -1,5 +1,5 @@
 <#
-  Checks a published release on GitHub: it is the latest one, it has only the installer and the portable zip,
+  Checks a published release on GitHub: it is the latest one, it has only the installer (SimpleTube-setup.exe, the same for many versions) and the portable zip,
   and update.json of the release 'updates' names this version of the application with the right sha256 of its zip.
     tools\verify-release.ps1 [-Version 0.9.0]      (default: the version in files\component.json)
   Prints OK or ERROR lines; the exit code is the number of errors.
@@ -19,7 +19,7 @@ function Check($name, $ok, $detail) {
 $latest = & $gh release view -R $Repo --json tagName --jq .tagName
 Check 'latest release' ($latest -eq "v$shown") $latest
 $assets = @(& $gh release view "v$shown" -R $Repo --json assets --jq '.assets[].name' | Sort-Object)
-$expected = @("SimpleTube-$shown-portable.zip", "SimpleTube-$shown-setup.exe")
+$expected = @("SimpleTube-$shown-portable.zip", 'SimpleTube-setup.exe')
 Check 'files of the release' ((Compare-Object $assets $expected) -eq $null) ($assets -join ', ')
 
 $work = Join-Path ([IO.Path]::GetTempPath()) ('simpletube-verify-' + [Guid]::NewGuid().ToString('N'))

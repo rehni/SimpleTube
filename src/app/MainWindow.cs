@@ -341,11 +341,26 @@ namespace SimpleTube
             string status = "", last = Path.Combine(Paths.UpdatesDir, "last-check.txt");
             try { string f = Path.Combine(Paths.UpdatesDir, "status.txt"); if (File.Exists(f)) status = File.ReadAllText(f).Trim(); } catch { }
             bool checkedNow = File.Exists(last) && File.GetLastWriteTime(last) >= checkAsked.AddSeconds(-2);
+            if (status == "available" && checkedNow) { checkTimer.Stop(); OfferNewest(); return; }
             string text = status == "downloading" ? T("update-downloading") : status == "ready" && checkedNow ? ReadyText()
                 : checkedNow ? T("update-none") : (DateTime.Now - checkAsked).TotalSeconds > 60 ? T("update-failed") : T("update-checking");
             Element<TextBlock>("TxtUpdateCheck").Text = text;
             ShowVersion();      // the launcher writes the newest version at the start of the check, before it downloads it
             if (text != T("update-checking") && text != T("update-downloading")) { checkTimer.Stop(); if (page == "settingsPage") ShowSettings(); ShowUpdateStatus(); }
+        }
+        // An older version chosen in the installer stays (data\updates\hold.txt, see Updates.cs of the launcher); after the button it asks for the newest
+        void OfferNewest()
+        {
+            string v = "";
+            try { v = File.ReadAllText(Path.Combine(Paths.UpdatesDir, "newest-version.txt")).Trim(); } catch { }
+            var t = Element<TextBlock>("TxtUpdateCheck");
+            if (Ask(Language.T("update-available", Paths.Shown(v)), T("update-install"), T("update-later")))
+            {
+                Files.Log("updates.log", "The user wants version " + v + ", no longer staying on " + Paths.MyVersion);
+                try { File.Delete(Path.Combine(Paths.UpdatesDir, "hold.txt")); } catch { }
+                CheckUpdatesNow();      // now the launcher downloads it, then the restart is offered as for any update
+            }
+            else { Files.Log("updates.log", "The user stays on " + Paths.MyVersion); t.Text = Language.T("update-held", Paths.Shown(v)); }
         }
         // with the number of the new version of the application; only tools (yt-dlp, mpv, deno) have none
         static string ReadyText() { string v = Paths.PendingVersion(); return v == null ? T("update-ready") : Language.T("update-ready-version", Paths.Shown(v)); }

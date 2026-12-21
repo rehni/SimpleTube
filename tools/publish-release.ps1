@@ -1,6 +1,8 @@
 ﻿<#
   Builds the version from files\component.json and publishes it on GitHub (repository from component.json):
-    - release v<shown> with only SimpleTube-<shown>-setup.exe and SimpleTube-<shown>-portable.zip (shown: 0.13 for 0.13.0)
+    - release v<shown> with only SimpleTube-setup.exe and SimpleTube-<shown>-portable.zip (shown: 0.13 for 0.13.0)
+      SimpleTube-setup.exe downloads what it installs, so the file of the previous release is kept while the hash of its sources
+      (about.txt inside it) is the same: browsers and SmartScreen trust a file that many people downloaded
     - release "updates" (prerelease) with update.json and the zips of the components, replaced each time
   tools\publish-release.ps1 [-Notes "text"]
   Needs gh (GitHub CLI) logged in. Commit and push the code first.
@@ -20,7 +22,19 @@ if (Test-Path -LiteralPath $out) { Remove-Item -LiteralPath $out -Recurse -Force
 & (Join-Path $root 'build.ps1') -Release $out -Tools (Join-Path $root 'programs')
 if (-not $?) { throw 'build failed' }
 
-$visible = "$out\SimpleTube-$shown-setup.exe", "$out\SimpleTube-$shown-portable.zip"
+$setup = "$out\SimpleTube-setup.exe"
+function SetupHash($file) {
+    $a = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes($file))
+    $s = $a.GetManifestResourceStream('about.txt'); if (-not $s) { return '' }
+    ((New-Object IO.StreamReader $s).ReadToEnd() -split "`n")[1].Trim()
+}
+$previous = Join-Path $out 'previous'
+& $gh release download --repo $repo --pattern 'SimpleTube-setup.exe' --dir $previous 2>$null
+if ($LASTEXITCODE -eq 0 -and (Test-Path "$previous\SimpleTube-setup.exe") -and (SetupHash "$previous\SimpleTube-setup.exe") -eq (SetupHash $setup)) {
+    Copy-Item "$previous\SimpleTube-setup.exe" $setup -Force
+    Write-Output 'SimpleTube-setup.exe: the same as in the previous release'
+} else { Write-Output 'SimpleTube-setup.exe: new' }
+$visible = $setup, "$out\SimpleTube-$shown-portable.zip"
 $updates = @("$out\update.json") + (Get-ChildItem -LiteralPath $out -Filter *.zip | Where-Object { $_.Name -notlike 'SimpleTube-*' } | ForEach-Object FullName)
 
 if (-not $Notes) { $Notes = "SimpleTube $shown" }
