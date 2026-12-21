@@ -1,0 +1,312 @@
+// Test of what this computer really plays: neutral videos from YouTube in rising quality, each about 12 seconds after a stock of it
+// is loaded (a slow connection must not look like a slow computer). Dropped frames and the processor are measured; the best quality
+// played smoothly becomes the automatic setting (Hardware.ChooseByComputer) until the graphics card or its driver changes.
+// The program drives mpv through its IPC pipe (JSON lines). The test videos are checked daily by tools\check-youtube.ps1.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.IO.Pipes;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Windows;
+
+namespace SimpleTube
+{
+    public class Benchmark
+    {
+        // Neutral films on YouTube for years, the best first: only the first is used while it plays; when it does not load or lacks
+        // a resolution, the next ones are tried in turn. tools\check-youtube.ps1 checks them daily in the same way.
+        // Any frame rate will do: the speed makes every step decode exactly its frames per second (a 60 fps film at half speed = 30 fps).
+        public static readonly string[] Videos = {
+            "aqz-KE-bpKQ",      // Big Buck Bunny 60 fps (Blender, 2014): H.264 1080p60, VP9 and AV1 2160p60
+            "LXb3EKWsInQ",      // Costa Rica in 4K 60 fps (2018): H.264 1080p60, VP9 2160p60 (its HDR versions are left out)
+            "UXqq0ZvbOnk",      // Charge (Blender Studio, 2022), 24 fps, wide: H.264 1920×804, VP9 and AV1 3840×1608
+            "l5OZu-IrXpw",      // Singularity (Blender Studio), 24 fps, wide: H.264 1920×804, VP9 3840×1608
+            "u9lj-c29dxI",      // Wing It! (Blender Studio, 2023), 24 fps: H.264, VP9 and AV1 1080p
+            "WhWc3b3KhnY",      // Spring (Blender Studio, 2019), 24 fps, wide: H.264 1920×804, VP9 and AV1 2048×858
+            "eRsGyueVLvQ",      // Sintel (Blender, 2010), 24 fps, wide: H.264 1920×818
+            "mN0zPOpADL4",      // Agent 327 (Blender Studio, 2017), 24 fps, wide: H.264 1920×804
+            "R6MlUcmOul8",      // Tears of Steel (Blender, 2012), 24 fps, wide: H.264 1920×800
+            "_cMxraX_5RE",      // Sprite Fright (Blender Studio, 2021), 24 fps, wide: H.264 1920×804
+        };
+        int video;          // the one in use
+        const double MeasureSeconds = 12, StockSeconds = 15, MaxDropped = 0.03;
+
+        public class Step
+        {
+            public int Resolution, Fps, Height;
+            public string Codec, Video, Hwdec, Decoder = "";
+            public bool Passed, Network, NotLoaded, Missing;     // Missing: the video does not offer this resolution
+            public double Speed = 1;
+            public double Dropped, Cpu;
+            public Step Copy() { return new Step { Resolution = Resolution, Fps = Fps, Codec = Codec, Video = Video }; }
+            public bool ByCard { get { return Decoder != "" && Decoder != "no"; } }
+            public override string ToString()
+            {
+                return string.Format(CultureInfo.InvariantCulture, "{0}p {1} fps {2} ({3} at speed {11:0.##}), hwdec {4} -> {5}: {6}, dropped {7:P1}, processor {8:P0}, height {9}{10}",
+                    Resolution, Fps, Hardware.CodecName(Codec), Video, Hwdec, Decoder == "" ? "?" : Decoder, Passed ? "smooth" : "not smooth", Dropped, Cpu, Height,
+                    NotLoaded ? ", not loaded" : Missing ? ", the video has no such resolution" : Network ? ", the connection was too slow" : "", Speed);
+            }
+        }
+        public readonly List<Step> Done = new List<Step>();
+        public Step Best;
+        public string Failure;       // null, "youtube" (the test video did not load), "network", "cancelled", "error"
+        public Func<Step, int, string> Text;         // the text over the video for a step
+        Process mpv; StreamReader reader; StreamWriter writer; int request;
+        volatile bool cancelled;
+
+        // From 480p at 30 frames up to the resolution of the screen; 60 frames only at that resolution
+        public static List<Step> Ladder(Hardware h)
+        {
+            int top = Settings.Resolutions.Where(x => x >= 0.9 * h.ScreenHeight).DefaultIfEmpty(2160).Min();
+            if (top < 720) top = 720;
+            var l = Settings.Resolutions.Where(r => r <= top).Select(r => NewStep(h, r, 30)).ToList();
+            l.Add(NewStep(h, top, 60));
+            return l;
+        }
+        static Step NewStep(Hardware h, int r, int f)
+        {
+            int max;
+            string codec = r <= 1080 ? "h264" : new[] { "vp9", "av1" }.FirstOrDefault(c => h.MaxResolution.TryGetValue(c, out max) && max >= r) ?? "vp9";
+            return new Step { Resolution = r, Fps = f, Codec = codec, };
+        }
+
+        public void Cancel() { cancelled = true; try { if (mpv != null && !mpv.HasExited) mpv.Kill(); } catch { } }
+
+        // Starts at the estimate from the driver, goes up while the videos play smoothly, down while they do not
+        public void Run(Hardware h, List<string> mpvArgs)
+        {
+            var ladder = Ladder(h);
+            string c; int r, f; h.Estimate(out c, out r, out f);
+            int i = Math.Max(0, ladder.FindLastIndex(s => s.Resolution <= r && s.Fps <= f));
+            try
+            {
+                Start(mpvArgs);
+                bool? up = null;
+                while (i >= 0 && i < ladder.Count && !cancelled)
+                {
+                    var s = ladder[i];
+                    bool ok = Try(s, h.AutoHwdec, i);
+                    if (s.NotLoaded) { if (Best == null) Failure = "youtube"; break; }
+                    // the card did not manage: perhaps the processor alone does (copying the frames back costs a lot on old cards)
+                    if (!ok && !s.Network && !s.Missing && s.ByCard && !cancelled) { var p = s.Copy(); if (Try(p, "no", i)) { s = p; ok = true; } }
+                    if (cancelled) break;
+                    if (ok) { Best = s; if (up == false) break; up = true; i++; }
+                    else
+                    {
+                        if (s.Network || Done.Last().Network) { if (Best == null) Failure = "network"; break; }
+                        if (up == true) break;
+                        up = false; i--;
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                if (!cancelled && (mpv == null || !mpv.HasExited)) { Failure = "error"; Files.Error("benchmark: " + e.Message); }
+                else cancelled = true;
+            }
+            finally
+            {
+                try { if (mpv != null && !mpv.HasExited) { Command("quit"); if (!mpv.WaitForExit(3000)) mpv.Kill(); } } catch { }
+            }
+            if (cancelled) Failure = "cancelled";
+            foreach (var s in Done) Files.Log("hardware.log", "Test: " + s);
+        }
+
+        void Start(List<string> mpvArgs)
+        {
+            string pipe = "simpletube-test-" + Process.GetCurrentProcess().Id;
+            var a = new List<string>(mpvArgs) { @"--input-ipc-server=\\.\pipe\" + pipe };
+            mpv = Process.Start(new ProcessStartInfo(Paths.Mpv, string.Join(" ", a)) { UseShellExecute = false, WorkingDirectory = Paths.Data });
+            var client = new NamedPipeClientStream(".", pipe, PipeDirection.InOut);
+            for (int k = 0; ; k++)
+            {
+                try { client.Connect(500); break; }
+                catch (TimeoutException) { if (k > 30 || mpv.HasExited) throw; }
+                catch (IOException) { if (k > 30 || mpv.HasExited) throw; Thread.Sleep(300); }
+            }
+            reader = new StreamReader(client, new UTF8Encoding(false)); writer = new StreamWriter(client, new UTF8Encoding(false)) { AutoFlush = true, NewLine = "\n" };
+        }
+
+        // With the video in use, then with the next ones while it does not load or lacks the resolution
+        bool Try(Step s, string hwdec, int index)
+        {
+            for (; ; video++)
+            {
+                s.NotLoaded = s.Missing = s.Network = false;
+                bool ok = TryVideo(s, hwdec, index);
+                if (ok || cancelled || (!s.NotLoaded && !s.Missing) || video + 1 >= Videos.Length) return ok;
+                Files.Log("hardware.log", "Test: " + s + "; the next video is tried");
+                Done.Remove(s);
+            }
+        }
+        bool TryVideo(Step s, string hwdec, int index)
+        {
+            s.Hwdec = hwdec; s.Video = Videos[video]; s.Speed = 1; Done.Add(s);
+            string k = s.Codec == "h264" ? "[vcodec^=avc1]" : s.Codec == "vp9" ? "[vcodec^=vp]" : "[vcodec^=av01]";
+            Overlay(Text == null ? "" : Text(s, index));
+            Command("set_property", "hwdec", hwdec);
+            string h = "[height<=" + s.Resolution + "]", sdr = "[dynamic_range=SDR]";
+            Command("set_property", "speed", "1");
+            Command("set_property", "ytdl-format", "bv*" + k + h + sdr + "/bv*" + h + sdr + "/bv*" + h);
+            Command("loadfile", "https://www.youtube.com/watch?v=" + s.Video, "replace");
+            // the picture: yt-dlp needs some seconds for the address
+            var sw = Stopwatch.StartNew();
+            while (Number("playback-time") < 0.5)
+            {
+                if (cancelled) return false;
+                if (sw.Elapsed.TotalSeconds > 60 || (sw.Elapsed.TotalSeconds > 5 && Get("idle-active") == "true")) { s.NotLoaded = true; return false; }
+                Thread.Sleep(300);
+            }
+            s.Height = (int)Number("height");
+            if (s.Height > 0 && s.Height < 0.7 * s.Resolution) { s.Missing = true; return false; }
+            // the frames per second of this step, whatever the video has
+            double vfps = Number("container-fps");
+            if (vfps > 1) { s.Speed = Math.Min(3, s.Fps / vfps); Command("set_property", "speed", s.Speed.ToString("0.###", CultureInfo.InvariantCulture)); }
+            // a stock of the video first
+            sw.Restart();
+            while (Number("demuxer-cache-duration") < StockSeconds * s.Speed && Get("demuxer-cache-idle") != "true" && sw.Elapsed.TotalSeconds < 30 && !cancelled) Thread.Sleep(300);
+            double d0 = Drops(), p0 = Number("playback-time"); var c0 = mpv.TotalProcessorTime; var m = Stopwatch.StartNew();
+            while (m.Elapsed.TotalSeconds < MeasureSeconds && !cancelled) { if (Get("paused-for-cache") == "true") s.Network = true; Thread.Sleep(500); }
+            if (cancelled) return false;
+            double d1 = Drops(), played = Number("playback-time") - p0, fps = Number("container-fps"); var c1 = mpv.TotalProcessorTime;
+            s.Decoder = (Get("hwdec-current") ?? "").Trim('"'); s.Height = (int)Number("height");
+            s.Dropped = played > 0 && fps > 0 ? Math.Min(1, (d1 - d0) / (played * fps)) : 1;
+            s.Cpu = (c1 - c0).TotalSeconds / (m.Elapsed.TotalSeconds * Environment.ProcessorCount);
+            if (played < 0.8 * MeasureSeconds * s.Speed && s.Dropped < MaxDropped) s.Network = true;
+            s.Passed = !s.Network && s.Dropped < MaxDropped && s.Height >= 0.7 * s.Resolution;
+            return s.Passed;
+        }
+        double Drops() { return Number("frame-drop-count") + Number("decoder-frame-drop-count"); }
+
+        // ---------------- mpv IPC ----------------
+        static string Json(string s) { return "\"" + s.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n") + "\""; }
+        // the answer to this request ("data" as JSON text), null for an error; events in between are skipped
+        string Send(string command)
+        {
+            int id = ++request;
+            writer.WriteLine("{\"command\":" + command + ",\"request_id\":" + id + "}");
+            for (string line; (line = reader.ReadLine()) != null; )
+            {
+                if (!line.Contains("\"request_id\":" + id + ",") && !line.Contains("\"request_id\":" + id + "}")) continue;
+                if (!line.Contains("\"error\":\"success\"")) return null;
+                var m = Regex.Match(line, "\"data\":(\"(?:[^\"\\\\]|\\\\.)*\"|[^,}]*)");
+                return m.Success ? m.Groups[1].Value : "";
+            }
+            throw new IOException("the player closed");
+        }
+        string Command(params string[] parts) { return Send("[" + string.Join(",", parts.Select(Json)) + "]"); }
+        string Get(string property) { return Command("get_property", property); }
+        double Number(string property)
+        {
+            double v; string s = Get(property);
+            return s != null && double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out v) ? v : 0;
+        }
+        void Overlay(string text)
+        {
+            text = text.Replace("{", "(").Replace("}", ")").Replace("\n", "\\N");
+            string ass = "{\\an2\\pos(640,680)\\fs26\\bord3\\shad0\\3c&H000000&\\1c&HFFFFFF&\\b1}" + text;
+            Send("{\"name\":\"osd-overlay\",\"id\":1,\"format\":\"ass-events\",\"data\":" + Json(ass) + ",\"res_x\":1280,\"res_y\":720}");
+        }
+    }
+
+    public partial class MainWindow
+    {
+        Benchmark benchmark;
+#if TEST
+        Action<Benchmark, string> benchmarkFinished;     // test mode benchmark: the result instead of the question
+#endif
+        // alone = started by the installer (--benchmark): no window before, the result asks whether to open the program
+        void RunBenchmark(bool alone, string from)
+        {
+            if (mpv != null || benchmark != null) return;
+            var b = benchmark = new Benchmark(); var h = Hardware.Current;
+            int count = Benchmark.Ladder(h).Count;
+            b.Text = (s, i) => Language.T("bench-step", s.Resolution + "p, " + s.Fps + " fps") + "  (" + (i + 1) + " / " + count + ")\n" + T("bench-stop");
+            string cache = Path.Combine(Paths.Data, "cache"), input = Path.Combine(Paths.TempDir, "benchmark-input.conf");
+            File.WriteAllText(input, "ESC quit\nq quit\nSPACE quit\nENTER quit\nMBTN_LEFT quit\nMBTN_RIGHT quit\n");
+            int screen = PlaybackScreen();
+            var a = new List<string> {
+                "--no-config", "--profile=fast", "--vo=gpu", "--framedrop=vo", "--idle=yes", "--force-window=immediate", "--fs", "--ontop",
+                "--mute=yes", "--aid=no", "--sid=no", "--keep-open=yes", "--cache=yes", "--demuxer-max-bytes=150MiB", "--demuxer-readahead-secs=40",
+                Quote("--title=SimpleTube"), "--screen=" + screen, "--fs-screen=" + screen,
+                "--osc=no", "--osd-bar=no", "--osd-playing-msg=", "--input-default-bindings=no", Quote("--input-conf=" + input),
+                "--load-console=no", "--load-select=no", "--load-commands=no", "--load-stats-overlay=no", "--load-positioning=no", "--load-context-menu=no",
+                Quote("--gpu-shader-cache-dir=" + Path.Combine(cache, "mpv")),
+                Quote("--script-opts-append=ytdl_hook-ytdl_path=" + Paths.YtDlp),
+                Quote("--ytdl-raw-options-append=js-runtimes=deno:" + Paths.Deno),
+                Quote("--ytdl-raw-options-append=cache-dir=" + Path.Combine(cache, "yt-dlp")),
+                "--ytdl-raw-options-append=ignore-config=",
+                Quote("--log-file=" + Paths.InData("mpv-benchmark.log"))
+            };
+            if (SignIn.SignedIn) a.Add(Quote("--ytdl-raw-options-append=cookies=" + SignIn.CookiesFile));
+#if TEST
+            a.Add(Environment.GetEnvironmentVariable("SIMPLETUBE_MPV") ?? "");
+#endif
+            if (!alone) { txtOverlay.Text = T("bench-running"); overlay.Visibility = Visibility.Visible; }
+            Files.Log("hardware.log", "Test started: " + h + (h.Driver == "" ? "" : ", " + h.Driver) + "; screen " + h.ScreenHeight + ", cores " + h.Cores);
+            new Thread(() =>
+            {
+                try { b.Run(h, a); } catch (Exception e) { b.Failure = "error"; Files.Error("benchmark: " + e); }
+                Win.Dispatcher.BeginInvoke(new Action(() => BenchmarkDone(b, alone, from)));
+            }) { IsBackground = true }.Start();
+        }
+
+        void BenchmarkDone(Benchmark b, bool alone, string from)
+        {
+            benchmark = null; overlay.Visibility = Visibility.Collapsed;
+            var h = Hardware.Current; var v = Settings.Current;
+            // for reports (Feedback.cs): when and from where, also when it did not finish
+            v.benchDate = DateTime.Now.ToString("yyyy-MM-dd HH:mm"); v.benchFrom = from + (b.Failure == null ? "" : ", not finished: " + b.Failure); Settings.Save();
+            if (b.Failure != null) Files.Log("hardware.log", "Test not finished (" + from + "): " + b.Failure);
+            string text;
+            if (b.Failure == "cancelled") text = T("bench-cancelled");
+            else if (b.Failure == "youtube") text = T("bench-youtube");
+            else if (b.Failure == "network") text = T("bench-network");
+            else if (b.Failure == "error") text = T("bench-error");
+            else
+            {
+                // even 480p was not smooth: the lowest quality, decoded by what dropped fewer frames
+                var best = b.Best ?? b.Done.Where(s => s.Resolution == 480).OrderBy(s => s.Dropped).FirstOrDefault();
+                if (best == null) text = T("bench-error");
+                else
+                {
+                    v.benchCard = h.Card; v.benchResolution = best.Resolution; v.benchFps = best.Fps; v.benchCodec = best.Codec; v.benchDecoding = best.ByCard ? "card" : "cpu";
+                    v.autoMaxResolution = 0; v.autoMaxFps = 0;
+                    Settings.Save(); h.Choose(); ComputeRange();
+                    text = (b.Best == null ? T("bench-weak") : Language.T("bench-result", best.Resolution + "p, " + best.Fps + " fps")) + "\n\n" + T(best.ByCard ? "bench-by-card" : "bench-by-cpu");
+                    Files.Log("hardware.log", "Test result: " + best);
+                }
+            }
+            if (settingsPage.Visibility == Visibility.Visible) ShowSettings();
+#if TEST
+            if (benchmarkFinished != null) { var f = benchmarkFinished; benchmarkFinished = null; f(b, text); return; }
+#endif
+            if (!alone) { Ask(text, "OK", null); return; }
+            if (Ask(text, T("open"), T("close"))) ShowWindow(); else Exit();
+        }
+
+        // started by the installer: the launcher learns at once that the program works, the window comes only after the test
+        public void StartTest()
+        {
+            var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            t.Tick += (s, e) => { t.Stop(); Confirm(); RunBenchmark(true, "installer"); };
+            t.Start();
+        }
+
+        // A test of another graphics card or driver no longer counts; the user is asked whether to test again
+        void CheckTestedCard()
+        {
+            var v = Settings.Current; var h = Hardware.Current;
+            if (v.benchCard == "" || v.benchCard == h.Card) return;
+            Files.Log("hardware.log", "Another graphics card than at the test: " + v.benchCard + " -> " + h.Card);
+            v.benchCard = ""; v.benchResolution = 0; v.benchFps = 0; v.benchCodec = ""; v.benchDecoding = "";
+            Settings.Save(); h.Choose(); ComputeRange();
+            if (Ask(T("bench-new-card"), T("bench-run"), T("not-now"))) RunBenchmark(false, "new card");
+        }
+    }
+}

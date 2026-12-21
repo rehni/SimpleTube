@@ -14,6 +14,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
@@ -299,6 +300,8 @@ static class Setup
             return;
         }
         body.Children.Add(NewText(T("slogan"), 16, "#AAAAAA"));
+        // a newer version on GitHub: told above the choices, filled when the answer comes (CheckNewer)
+        notice = new StackPanel(); body.Children.Add(notice); ShowNewer();
         // language of the installation and of the application: one button, the list opens below it
         body.Children.Add(new WrapPanel { Margin = new Thickness(0, 0, 0, 16), Children = { NewButton(T("language") + ":  " + all[code]["name"] + (languagesOpen ? "  \u25B4" : "  \u25BE"), "#3D3D3D", () => Fill(w, false, !languagesOpen)) } });
         if (languagesOpen)
@@ -346,9 +349,72 @@ static class Setup
             bool a = c1.IsChecked == true, b = c2.IsChecked == true; string c = startup;
             string language = code;
             run(T("setup-working"), p => Install(a, b, c, language, p), () => finish(T("setup-done"), new[] {
-                NewButton(T("open"), "#E0122F", () => { Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = installDir }); w.Close(); }), NewButton(T("close"), "#3D3D3D", w.Close) }));
+                NewButton(T("open"), "#E0122F", () => { Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = installDir }); w.Close(); }),
+                // the test of this computer alone (Benchmark.cs in the application): the window of the program comes after it, if the user wants
+                NewButton(T("bench-run"), "#3D3D3D", () => { Process.Start(new ProcessStartInfo(exe, "--benchmark") { UseShellExecute = false, WorkingDirectory = installDir }); w.Close(); }),
+                NewButton(T("close"), "#3D3D3D", w.Close) }));
         }) } });
     }
+
+    // ---------------- a newer version than this installer ----------------
+    // about.txt (added by build.ps1, missing in the uninstaller): the version of the package and the GitHub repository
+    static string newer, newerPage, own;      // shown versions ("0.18", "0.17") and the release page, once found
+    static StackPanel notice;
+    static void CheckNewer(Window w)
+    {
+        new Thread(() => { if (FindNewer()) w.Dispatcher.BeginInvoke(new Action(ShowNewer)); }) { IsBackground = true }.Start();
+    }
+    static bool FindNewer()
+    {
+        try
+        {
+            var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("about.txt");
+            if (s == null) return false;
+            string[] about; using (var r = new StreamReader(s, Encoding.UTF8)) about = r.ReadToEnd().Split('\n');
+            if (about.Length < 2) return false;
+            string mine = about[0].Trim(), repo = about[1].Trim();
+#if TEST
+            mine = Environment.GetEnvironmentVariable("SIMPLETUBE_SETUP_VERSION") ?? mine;      // an older version, to see the notice
+#endif
+            if (!Regex.IsMatch(mine, @"^\d+\.\d+\.\d+$") || !Regex.IsMatch(repo, @"^[\w.-]+/[\w.-]+$")) return false;
+            // the latest release redirects to its tag: .../releases/tag/v0.18
+            var m = Regex.Match(LatestRelease("https://github.com/" + repo + "/releases/latest") ?? "", @"/releases/tag/(v(\d+)\.(\d+)(?:\.(\d+))?)$");
+            if (!m.Success) return false;
+            var latest = new Version(int.Parse(m.Groups[2].Value), int.Parse(m.Groups[3].Value), m.Groups[4].Success ? int.Parse(m.Groups[4].Value) : 0);
+            if (latest <= new Version(mine)) return false;
+            own = Regex.Replace(mine, @"\.0$", "");
+            newer = latest.Major + "." + latest.Minor + (latest.Build > 0 ? "." + latest.Build : "");
+            newerPage = "https://github.com/" + repo + "/releases/tag/" + m.Groups[1].Value;
+            return true;
+        }
+        catch { return false; }      // no internet or a firewall: the installation goes on as without the check
+    }
+    static void ShowNewer()
+    {
+        if (newer == null || notice == null || notice.Children.Count > 0) return;
+        var box = new StackPanel();
+        var t = NewText(string.Format(T("setup-newer"), newer, own), 16, "#F1F1F1"); t.Margin = new Thickness(0, 0, 0, 12); box.Children.Add(t);
+        var b = NewButton(T("setup-download"), "#E0122F", () => { try { Process.Start(new ProcessStartInfo(newerPage) { UseShellExecute = true }); } catch { } });
+        b.HorizontalAlignment = HorizontalAlignment.Left; box.Children.Add(b);
+        notice.Children.Add(new Border { Background = C("#272727"), CornerRadius = new CornerRadius(12), Padding = new Thickness(18, 14, 18, 16), Margin = new Thickness(0, 0, 0, 18), Child = box });
+    }
+#if TEST
+    // Test builds connect through curl.exe of Windows (see CLAUDE.md)
+    static string LatestRelease(string url)
+    {
+        var psi = new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "curl.exe"), "-s -S -o NUL -m 10 -A simpletube -w \"%{redirect_url}\" \"" + url + "\"")
+        { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true };
+        using (var p = Process.Start(psi)) { string o = p.StandardOutput.ReadToEnd(); p.WaitForExit(); return o.Trim(); }
+    }
+#else
+    static string LatestRelease(string url)
+    {
+        System.Net.ServicePointManager.SecurityProtocol |= System.Net.SecurityProtocolType.Tls12;
+        var q = (System.Net.HttpWebRequest)System.Net.WebRequest.Create(url);
+        q.AllowAutoRedirect = false; q.Timeout = 10000; q.UserAgent = "simpletube"; q.Method = "HEAD";
+        using (var a = (System.Net.HttpWebResponse)q.GetResponse()) return a.Headers["Location"];
+    }
+#endif
 
     static string SilentStartup(string[] arg)
     {
@@ -371,13 +437,16 @@ static class Setup
 #if TEST
         if (arg.Contains("--screenshot"))
         {
+            if (arg.Contains("--newer")) FindNewer();
             var t = CreateWindow(removing); bool langs = arg.Contains("--languages"); if (langs) Fill(t, false, true); t.WindowStartupLocation = WindowStartupLocation.Manual; t.Left = -4000; t.ShowActivated = false; t.Show(); t.UpdateLayout();
             var v = (FrameworkElement)t.Content; var m = new System.Windows.Media.Imaging.RenderTargetBitmap((int)v.ActualWidth + 60, (int)v.ActualHeight + 54, 96, 96, PixelFormats.Pbgra32); m.Render(t);
-            var en = new System.Windows.Media.Imaging.PngBitmapEncoder(); en.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(m)); using (var f = File.Create(Path.Combine(testDir, removing ? "uninstall.png" : langs ? "setup-languages.png" : "setup.png"))) en.Save(f);
+            var en = new System.Windows.Media.Imaging.PngBitmapEncoder(); en.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(m)); using (var f = File.Create(Path.Combine(testDir, removing ? "uninstall.png" : langs ? "setup-languages.png" : newer != null ? "setup-newer.png" : "setup.png"))) en.Save(f);
             return 0;
         }
 #endif
-        new Application().Run(CreateWindow(removing));
+        var window = CreateWindow(removing);
+        if (!removing) window.ContentRendered += (s, e) => CheckNewer(window);
+        new Application().Run(window);
         return 0;
     }
 }

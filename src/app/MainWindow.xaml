@@ -420,6 +420,10 @@
         <TextBlock Text="{DynamicResource t.this-computer}" Style="{StaticResource Heading}"/>
         <TextBlock x:Name="TxtAdapter" FontSize="16" Foreground="{DynamicResource c.text}" TextWrapping="Wrap" Margin="0,0,18,4"/>
         <TextBlock Text="{DynamicResource t.playback-info}" Style="{StaticResource Note}"/>
+        <DockPanel Margin="0,0,0,8">
+          <Button x:Name="BtnBenchmark" DockPanel.Dock="Left" VerticalAlignment="Top" Style="{StaticResource ActionButton}" Content="{DynamicResource t.bench-run}"/>
+          <TextBlock Text="{DynamicResource t.bench-info}" FontSize="15" Foreground="{DynamicResource c.dim}" VerticalAlignment="Center" Margin="16,0,18,0" TextWrapping="Wrap"/>
+        </DockPanel>
         <!-- the screen for videos, only with more than one screen -->
         <StackPanel x:Name="ScreenPanel" Visibility="Collapsed">
           <TextBlock Text="{DynamicResource t.screen}" Style="{StaticResource Heading}"/>
@@ -442,6 +446,7 @@
           <Button x:Name="BtnRecommended" Style="{StaticResource ActionButton}" Content="{DynamicResource t.recommended}"/>
           <TextBlock x:Name="TxtRecommended" FontSize="15" Foreground="{DynamicResource c.dim}" VerticalAlignment="Center" Margin="16,0,18,0" TextWrapping="Wrap"/>
         </StackPanel>
+
         </StackPanel>
         <StackPanel x:Name="TabProgram" Visibility="Collapsed">
         <StackPanel x:Name="AutostartPanel" Visibility="Collapsed">

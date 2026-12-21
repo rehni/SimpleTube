@@ -130,11 +130,14 @@ namespace SimpleTube
             var sb = new StringBuilder();
             sb.AppendLine("SimpleTube " + Paths.Shown(Paths.MyVersion) + ", " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss zzz", CultureInfo.InvariantCulture));
             sb.AppendLine("Windows: " + WindowsName() + (Environment.Is64BitOperatingSystem ? ", 64-bit" : ", 32-bit") + ", language " + CultureInfo.CurrentUICulture.Name);
-            sb.AppendLine("Processor: " + Registry.GetValue(@"HKEY_LOCAL_MACHINE\HARDWARE\DESCRIPTION\System\CentralProcessor\0", "ProcessorNameString", "?") + ", " + Environment.ProcessorCount + " logical cores");
+            sb.AppendLine("Processor: " + Registry.GetValue(@"HKEY_LOCAL_MACHINE\HARDWARE\DESCRIPTION\System\CentralProcessor\0", "ProcessorNameString", "?") + ", " + Environment.ProcessorCount + " logical cores, " + Hardware.Current.PhysicalCores + " physical, " + Hardware.Current.Mhz + " MHz");
             sb.AppendLine("Memory: " + MemoryText());
             try { sb.AppendLine("Screens: " + string.Join(", ", Hardware.Screens().Select(x => x.Key + " " + x.Value))); } catch { }
             var h = Hardware.Current;
-            sb.AppendLine("Graphics: " + h + (h.Driver == "" ? "" : ", " + h.Driver) + "; chosen " + h.Codec + " " + h.Resolution + "p " + h.Fps + " fps, hwdec " + Settings.Current.Hwdec());
+            sb.AppendLine("Graphics: " + h + (h.Driver == "" ? "" : ", " + h.Driver) + "; chosen " + h.Codec + " " + h.Resolution + "p " + h.Fps + " fps, hwdec " + Settings.Current.Hwdec()
+                + (h.Tested ? "; test result " + Settings.Current.benchResolution + "p " + Settings.Current.benchFps + " fps " + Settings.Current.benchCodec + " decoded by the " + Settings.Current.benchDecoding : "; no valid test result"));
+            // the test of this computer (Benchmark.cs): when, from where (installer, settings, new card), each step is in hardware.log below
+            sb.AppendLine("Test of this computer: " + (Settings.Current.benchDate == "" ? "never" : Settings.Current.benchDate + " from the " + Settings.Current.benchFrom));
             sb.AppendLine("Programs: mpv " + Paths.Versions("mpv").FirstOrDefault() + ", yt-dlp " + Paths.Versions("yt-dlp").FirstOrDefault() + ", deno " + Paths.Versions("deno").FirstOrDefault());
             // only whether there is a sign-in, never the account or its cookies
             sb.AppendLine("YouTube sign-in: " + (SignIn.SignedIn ? "yes" : "no") + ", WebView2 " + (SignIn.RuntimeInstalled ? "installed" : "missing"));
@@ -172,7 +175,8 @@ namespace SimpleTube
             catch (Exception e) { return "cannot be read: " + e.Message; }
         }
 
-        // the player's record: the start (versions, graphics, chosen format), every warning and error, the end
+        // the player's record: the start (versions, graphics, chosen format), every warning and error, the end.
+        // No debug lines ([d]: shaders, texture formats) and no long lines (yt-dlp's whole answer about the video has hundreds of kilobytes).
         static string MpvExtract(string name)
         {
             try
@@ -185,10 +189,17 @@ namespace SimpleTube
                 for (int i = 0; i < a.Length; i++)
                 {
                     string l = a[i].ToLowerInvariant();
+                    if (l.Contains("][d][") && !l.Contains("hwdec")) continue;
                     if (i < 150 || i >= a.Length - 100 || l.Contains("error") || l.Contains("fail") || l.Contains("warn") || l.Contains("crash") || l.Contains("[vo/gpu") || l.Contains("hwdec") || l.Contains("hardware decoding") || l.Contains("software decoding")) keep.Add(i);
                 }
                 var sb = new StringBuilder(); int last = -1;
-                foreach (int i in keep.Take(1500)) { if (i != last + 1) sb.AppendLine("…"); sb.AppendLine(a[i].TrimEnd('\r')); last = i; }
+                foreach (int i in keep.Take(1500))
+                {
+                    if (i != last + 1) sb.AppendLine("…");
+                    string line = a[i].TrimEnd('\r');
+                    sb.AppendLine(line.Length > 300 ? line.Substring(0, 300) + " … (" + line.Length + " characters)" : line);
+                    last = i;
+                }
                 return sb.ToString();
             }
             catch (Exception e) { return "cannot be read: " + e.Message; }
@@ -208,9 +219,16 @@ namespace SimpleTube
                 while (!File.Exists(f) && sw.Elapsed.TotalSeconds < 90) Thread.Sleep(500);
                 Thread.Sleep(1000);
                 if (!File.Exists(f)) return "dxdiag did not finish in time";
-                // no names or numbers that tell who the computer is
-                return string.Join("\n", File.ReadAllLines(f).Where(l => !l.TrimStart().StartsWith("Machine name", StringComparison.OrdinalIgnoreCase)
-                    && !l.TrimStart().StartsWith("Machine Id", StringComparison.OrdinalIgnoreCase)));
+                // only Windows, processor and memory (System Information) and the graphics (Display Devices): sound, USB, PCI and filters are long and not needed.
+                // dxdiag writes in the code page of Windows. No names or numbers that tell who the computer is.
+                var lines = File.ReadAllLines(f, Encoding.Default); var keep = new List<string>(); bool wanted = false;
+                for (int i = 0; i < lines.Length; i++)
+                {
+                    if (i + 2 < lines.Length && lines[i].StartsWith("---") && lines[i + 2].StartsWith("---")) wanted = lines[i + 1].Trim() == "System Information" || lines[i + 1].Trim() == "Display Devices";
+                    string t = lines[i].TrimStart();
+                    if (wanted && !t.StartsWith("Machine name", StringComparison.OrdinalIgnoreCase) && !t.StartsWith("Machine Id", StringComparison.OrdinalIgnoreCase)) keep.Add(lines[i]);
+                }
+                return string.Join("\n", keep);
             }
             catch (Exception e) { return "dxdiag failed: " + e.Message; }
             finally { try { File.Delete(f); } catch { } }

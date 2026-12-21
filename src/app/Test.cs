@@ -236,6 +236,21 @@ namespace SimpleTube
                         Check("account name found", acc.Length > 0 && acc[0] != "", acc.Length > 1 ? acc[1] : "");
                         Show("account"); Win.UpdateLayout(); await Task.Delay(300); Screenshot("window-account-real");
                     }
+                    else if (co == "benchmark")
+                    {
+                        // the real test of this computer with YouTube (SIMPLETUBE_MPV can put the player into a small window that does not take the keyboard)
+                        var done = new TaskCompletionSource<string>(); Benchmark result = null;
+                        benchmarkFinished = (b, text) => { result = b; done.TrySetResult(text); };
+                        RunBenchmark(false, "test");
+                        await Task.WhenAny(done.Task, Task.Delay(600000));
+                        Check("test of the computer finished", done.Task.IsCompleted && result != null && result.Failure == null, result == null ? "no result" : result.Failure ?? "");
+                        if (result != null) foreach (var st in result.Done) L("step " + st);
+                        L("result: " + (done.Task.IsCompleted ? done.Task.Result.Replace("\n", " ") : "-"));
+                        var v = Settings.Current; var h = Hardware.Current;
+                        Check("test result saved", h.Tested && v.benchResolution > 0, v.benchResolution + "p " + v.benchFps + " fps " + v.benchCodec + " " + v.benchDecoding + "; " + h.Recommended + "; hwdec " + v.Hwdec());
+                        // another card or driver: the test no longer counts (the question is not asked in the test)
+                        v.benchCard = "another"; Check("test of another card does not count", !h.Tested, h.Recommended);
+                    }
                     else if (co == "interests")
                     {
                         // at first the earlier searches of the search box count

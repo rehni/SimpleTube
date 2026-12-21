@@ -15,6 +15,17 @@ namespace SimpleTube
         public readonly Dictionary<string, int> MaxResolution = new Dictionary<string, int>();      // codec -> highest resolution, missing = not supported
         public int ScreenHeight = 1080, Cores = Environment.ProcessorCount;
         public string Driver = "";      // version and date of the driver, for reports
+        public string ProcessorName = ""; public int PhysicalCores, Mhz;      // "Intel Pentium P6200", 2, 2128
+        // "Intel Pentium P6200 · 2 × 2,13 GHz": the name without (R), (TM), "CPU" and the frequency, the cores and the base frequency
+        public string Processor
+        {
+            get
+            {
+                string s = ProcessorName == "" ? "?" : ProcessorName;
+                if (PhysicalCores > 0) s += "  ·  " + PhysicalCores + (Mhz > 0 ? " × " + (Mhz / 1000.0).ToString("0.00", Language.Culture) + " GHz" : "");
+                return s;
+            }
+        }
         public bool OnlyDxva2;      // an old driver: frames are copied back from the card (dxva2-copy), which costs too much at 1080p
         // chosen values
         public string Codec = "h264";
@@ -27,8 +38,10 @@ namespace SimpleTube
         {
             var h = new Hardware();
             try { h.ScreenHeight = GetSystemMetrics(1); } catch { }
+            try { int most = LargestScreen(); if (most > 0) h.ScreenHeight = most; } catch { }
             try { var d = new DisplayDevice(); d.cb = Marshal.SizeOf(d); for (uint i = 0; EnumDisplayDevices(null, i, ref d, 0); i++) if ((d.StateFlags & 4) != 0) { h.Adapter = d.DeviceString.Trim(); break; } } catch { }
             try { if (h.Adapter != "") h.Driver = DriverOf(h.Adapter); } catch { }
+            try { h.DetectProcessor(); } catch (Exception e) { Files.Error("processor detection: " + e.Message); }
             try { if (Environment.GetEnvironmentVariable("SIMPLETUBE_ONLY_DXVA2") == null) h.DetectDecoders(); } catch (Exception e) { Files.Error("graphics detection: " + e.Message); }
             if (h.MaxResolution.Count == 0)
                 try { h.DetectDxva2(); } catch (Exception e) { Files.Error("graphics detection (DXVA2): " + e.Message); }
@@ -50,7 +63,27 @@ namespace SimpleTube
             }
             if (v.autoMaxFps > 0) Fps = Math.Min(Fps, v.autoMaxFps);
         }
+        // The graphics card and its driver: a test (Benchmark.cs) counts only for the same ones
+        public string Card { get { return Adapter; } }      // a new driver keeps the test result, another card asks for a new test
+        public bool Tested { get { var v = Settings.Current; return v.benchResolution > 0 && v.benchCard == Card; } }
+        // the automatic decoding: Direct3D 11, for old drivers DXVA2; mpv takes the first one that works (Settings.Hwdec)
+        public string AutoHwdec { get { return OnlyDxva2 ? "dxva2,dxva2-copy" : "d3d11va,dxva2,dxva2-copy"; } }
+        // the name of the automatic decoding in the settings
+        public string AutoDecoding { get { return Tested ? (Settings.Current.benchDecoding == "cpu" ? Language.T("cpu") : OnlyDxva2 ? "DXVA2" : "Direct3D 11") : MaxResolution.Count == 0 ? Language.T("cpu") : OnlyDxva2 ? "DXVA2" : "Direct3D 11"; } }
+        // what the driver alone suggests, without a test
+        public void Estimate(out string codec, out int resolution, out int fps)
+        {
+            string c = Codec; int r = Resolution, f = Fps;
+            ChooseByDriver(); codec = Codec; resolution = Resolution; fps = Fps;
+            Codec = c; Resolution = r; Fps = f;
+        }
         void ChooseByComputer()
+        {
+            var v = Settings.Current;
+            if (Tested) { Codec = Settings.Codecs.Contains(v.benchCodec) ? v.benchCodec : "h264"; Resolution = v.benchResolution; Fps = v.benchFps > 0 ? v.benchFps : 30; return; }
+            ChooseByDriver();
+        }
+        void ChooseByDriver()
         {
             // the lowest resolution that (almost) fills the screen; 768 lines = 720p
             int r = Settings.Resolutions.Where(x => x >= 0.9 * ScreenHeight).DefaultIfEmpty(2160).Min();
@@ -69,6 +102,18 @@ namespace SimpleTube
         public override string ToString()
         {
             return Adapter + ": " + (MaxResolution.Count == 0 ? "–" : string.Join(", ", MaxResolution.Select(x => CodecName(x.Key) + " " + x.Value + "p"))) + (OnlyDxva2 && MaxResolution.Count > 0 ? " (DXVA2)" : "");
+        }
+        // The height of the largest picture a 16:9 video fills on any screen, in real pixels (1080 on a Full HD screen,
+        // 2160 on a 4K one; a narrow or turned screen gives less): no resolution above it is chosen or tested
+        static int LargestScreen()
+        {
+            int most = 0;
+            foreach (var x in Screens())
+            {
+                var p = x.Value.Split('×'); int w, ht;
+                if (p.Length == 2 && int.TryParse(p[0], out w) && int.TryParse(p[1], out ht)) most = Math.Max(most, Math.Min(ht, w * 9 / 16));
+            }
+            return most;
         }
         // Screens: Windows name -> resolution in real pixels ("1920×1080"), in the order of Windows
         public static List<KeyValuePair<string, string>> Screens()
@@ -103,12 +148,38 @@ namespace SimpleTube
             get
             {
                 string c = Codec; int r = Resolution, f = Fps;
-                ChooseByComputer(); string s = CodecName(Codec) + "  ·  " + Resolution + "p  ·  " + Fps + " fps  ·  " + (MaxResolution.Count == 0 ? Language.T("cpu") : OnlyDxva2 ? "DXVA2" : "Direct3D 11");
+                ChooseByComputer(); string s = CodecName(Codec) + "  ·  " + Resolution + "p  ·  " + Fps + " fps  ·  " + AutoDecoding + (Tested ? "  (" + Language.T("bench-tested") + ")" : "");
                 Codec = c; Resolution = r; Fps = f;
                 return s;
             }
         }
         public static string CodecName(string codec) { return codec == "h264" ? "H.264" : codec == "vp9" ? "VP9" : "AV1"; }
+
+        // ---------------- processor ----------------
+        void DetectProcessor()
+        {
+            using (var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"HARDWARE\DESCRIPTION\System\CentralProcessor\0"))
+                if (k != null)
+                {
+                    string n = (k.GetValue("ProcessorNameString") as string ?? "").Trim();
+                    n = System.Text.RegularExpressions.Regex.Replace(n, @"\((R|TM|tm|r)\)|\bCPU\b|\bProcessor\b|@.*$|\d+-Core", "");
+                    ProcessorName = System.Text.RegularExpressions.Regex.Replace(n, @"\s+", " ").Trim();
+                    object m = k.GetValue("~MHz"); if (m is int) Mhz = (int)m;
+                }
+            // physical cores: the processor core relations of Windows (24 or 48 bytes each, the size is in the answer)
+            int length = 0; GetLogicalProcessorInformationEx(0, IntPtr.Zero, ref length);
+            if (length <= 0) return;
+            IntPtr buffer = Marshal.AllocHGlobal(length);
+            try
+            {
+                if (!GetLogicalProcessorInformationEx(0, buffer, ref length)) return;
+                int cores = 0;
+                for (int offset = 0; offset < length; ) { cores++; offset += Marshal.ReadInt32(buffer, offset + 4); }
+                PhysicalCores = cores;
+            }
+            finally { Marshal.FreeHGlobal(buffer); }
+        }
+        [DllImport("kernel32.dll", SetLastError = true)] static extern bool GetLogicalProcessorInformationEx(int relationship, IntPtr buffer, ref int length);      // 0 = RelationProcessorCore
 
         // ---------------- D3D11 ----------------
         [DllImport("user32.dll")] static extern int GetSystemMetrics(int i);

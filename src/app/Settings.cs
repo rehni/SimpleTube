@@ -25,6 +25,10 @@ namespace SimpleTube
         public string codec = "auto", decoding = "auto";
         public bool signInAdult = true;          // with the YouTube sign-in also videos for adults (only in Unrestricted and Senior, SignIn.cs)
         public int autoMaxResolution = 0, autoMaxFps = 0;  // lowered automatically when videos stutter (0 = no limit); only "auto" values follow them
+        // the result of the test of this computer (Benchmark.cs), valid for this graphics card and driver only (Hardware.Card); "card" or "cpu" decoded
+        public string benchCard = "", benchCodec = "", benchDecoding = "";
+        public string benchDate = "", benchFrom = "";      // when and from where the last test ran: "installer", "settings", "new card"; also a test that did not finish
+        public int benchResolution = 0, benchFps = 0;
         public int format = 1;                             // version of this file, for future conversions
 
         public static readonly int[] Resolutions = { 480, 720, 1080, 1440, 2160 }, FrameRates = { 30, 60 };
@@ -48,6 +52,11 @@ namespace SimpleTube
             if (!Decodings.Contains(v.decoding)) v.decoding = "auto";
             if (!Resolutions.Contains(v.autoMaxResolution)) v.autoMaxResolution = 0;
             if (!FrameRates.Contains(v.autoMaxFps)) v.autoMaxFps = 0;
+            if (v.benchCard == null || !Resolutions.Contains(v.benchResolution)) { v.benchCard = ""; v.benchResolution = 0; }
+            if (v.benchCodec == null) v.benchCodec = "";
+            if (v.benchDecoding == null) v.benchDecoding = "";
+            if (v.benchDate == null) v.benchDate = "";
+            if (v.benchFrom == null) v.benchFrom = "";
             Current = v;
         }
         public static void Save() { try { Files.Write(FilePath, Current); } catch (Exception e) { Files.Error("settings: " + e.Message); } }
@@ -71,7 +80,13 @@ namespace SimpleTube
         // automatic: Direct3D 11, for old drivers without it (Hardware.OnlyDxva2) DXVA2 with the frames kept in the card, which spares the processor; copied back as the last way
         // mpv tries them in this order. DXVA2 is one choice: without copying the frames back when the card and its driver can (dxva2),
         // otherwise with copying (dxva2-copy); the report says which one played (FRAMES in player.lua)
-        public string Hwdec() { return decoding == "d3d11" ? "d3d11va" : decoding == "dxva2" || (decoding == "auto" && Hardware.Current.OnlyDxva2) ? "dxva2,dxva2-copy" : decoding == "cpu" ? "no" : "d3d11va,dxva2,dxva2-copy"; }
+        // after the test of this computer automatic is what played better there, the card or the processor
+        public string Hwdec()
+        {
+            var h = Hardware.Current;
+            if (decoding == "auto") return h.Tested && benchDecoding == "cpu" ? "no" : h.AutoHwdec;
+            return decoding == "d3d11" ? "d3d11va" : decoding == "dxva2" ? "dxva2,dxva2-copy" : "no";
+        }
     }
 
     public static class Language

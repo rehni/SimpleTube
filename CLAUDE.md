@@ -42,6 +42,7 @@ Slogan: "A lightweight player for YouTube. Not just for kids."
   Keep any new network access in the app or launcher behind the same `#if TEST` switch. Tests build in `%TEMP%\simpletube-test\`.
   `tools\check-tools.ps1` (in the daily scheduled check) says when the installed SimpleTube got a new yt-dlp, mpv or deno (yt-dlp updates itself, so the firewall asks again: tell the owner) and when a newer official release is out for `programs\`.
 - The installer: `tools\test-setup.ps1` (hidden, about a minute) builds a test installer, takes its picture and checks silent installations with each start with Windows choice and the removal (exit code = errors).
+  Before installing, the installer asks GitHub for the latest release (`releases/latest` redirects to its tag, 10 s at most, `about.txt` from the build holds its version and repository) and offers to open its page when it is newer; `setup-newer.png` shows it.
 - XAML is loaded at run time, so a mistake in it appears only after the start.
 - One test mode in its own folder, hidden, with results and pictures: `tools\test-mode.ps1 -Mode <mode>`, the modes are listed at the top of the script (update check button, restarts for updates, old update status, settings dark and light, empty catalog).
 - The controls of the player (`files\player.lua`) can be seen without a window: `tools\render-player.ps1 -Out picture.jpg [-Volume 0] [-Keys 'DOWN']`.
@@ -53,6 +54,11 @@ Slogan: "A lightweight player for YouTube. Not just for kids."
 - Automatic playback values come from the driver of the graphics card (`Hardware.cs`). When more than 10 % of frames of a video watched for a minute are dropped
   (`FRAMES` lines of `player.lua`), `CheckStutter` in `MainWindow.cs` lowers them one step and remembers it in `settings.json` (`autoMaxFps`, `autoMaxResolution`).
   Test without a video: test mode `stutter`.
+- Test of this computer (`Benchmark.cs`): the third button at the end of the installer (`--benchmark`, no window before, then Open or Close) and the button under the playback values in the settings.
+  mpv plays one of `Benchmark.Videos` (the first; the next ones only when it does not load or lacks the resolution) through its IPC pipe, 12 s per step after a stock of 15 s,
+  from 480p at 30 fps up to the largest screen (`Hardware.LargestScreen`) and 60 fps there. It starts at the driver's estimate, goes up while smooth (< 3 % dropped), down while not, and tries the processor when the card fails.
+  The speed makes each step decode exactly its frames per second (a 24 fps film at 1.25 for 30 fps). The result (`bench*` in `settings.json`) replaces the driver's estimate while the graphics card is the same;
+  another card asks for a new test at the start. Reports say when and from where it ran. Test: test mode `benchmark` (with `SIMPLETUBE_MPV='--fs=no --geometry=640x360+20+20 --focus-on=never --ontop=no'` it stays small and leaves the keyboard alone; `SIMPLETUBE_ONLY_DXVA2=1` starts it low).
 - YouTube marks only a part of the videos as made for kids (about 28 % in a Czech sample). Detection is in `Audience` in `Settings.cs`; it reads an undocumented YouTube answer and can break. Then only words in titles decide.
 - The catalog must be saved continuously: the first version saved it only after the refresh (about 2 minutes) and lost everything when closed earlier.
 - `data\` is never touched by updates.
@@ -60,7 +66,7 @@ Slogan: "A lightweight player for YouTube. Not just for kids."
   Searches teach the catalog (`Interests.cs`, `interests<mode>.json`): frequent, recent and similar searches add queries to the refresh and raise matching videos.
   Each mode has its own catalog and favorites. When the audience detection breaks, words decide and Young becomes stricter, not looser.
   How the videos of a search would be sorted into the modes (for tuning topics): `tools\probe-topic.ps1 -Query "..."`.
-  `tools\check-youtube.ps1` checks the detection, the yt-dlp search and that YouTube still offers H.264 at 720p+ for old graphics cards (exit code = errors); the daily scheduled issues check runs it.
+  `tools\check-youtube.ps1` checks the detection, the yt-dlp search, that YouTube still offers H.264 at 720p+ for old graphics cards and that a video of the test of this computer plays, in the order of `Benchmark.Videos` (exit code = errors); the daily scheduled issues check runs it.
 - Search page (`Search.cs`): always in Unrestricted and Senior, in Young only with `youngSearch`, in Kids only with `kidsSearch` (a parent turns them on). Results are checked by `Audience.Suitable` like the catalog.
   The parental lock (`ParentalLock.cs`) keeps a salted hash of the PIN in `data\parental-lock.txt`; deleting that file removes the lock.
 
@@ -78,6 +84,7 @@ Slogan: "A lightweight player for YouTube. Not just for kids."
 ## Reports from users
 
 - Settings > Program > Report a problem (`Feedback.cs`): the message, the computer (dxdiag, Windows, memory, screens), `playback.log` (each video: watched, end reason, dropped frames; the player's exit code), extracts of `mpv.log` and `mpv-previous.log`, the other logs and the first 60 videos each mode offers. User and computer names are replaced.
+  Kept small (about 20 KB): only the system and display parts of dxdiag, no debug lines of mpv, long lines cut.
 - It is posted to the Cloudflare Worker `feedback\worker.js` (`https://simpletube.rehn.workers.dev/report`, rate limited), which saves the whole text in the private repository `rehni/simpletube-feedback` (`reports/<month>/`) and opens an issue there linking it.
   Deploy with `tools\deploy-feedback.ps1`; the GitHub token is only the Worker's secret `GITHUB_TOKEN`. Test without sending: test mode `feedback`; with `SIMPLETUBE_FEEDBACK_URL` set it sends too.
 - When it cannot be sent, the report is saved on the user's desktop.

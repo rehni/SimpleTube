@@ -140,6 +140,7 @@ namespace SimpleTube
             }
             Element<Button>("BtnSignIn").Click += (s, e) => SignInClicked();
             Element<Button>("BtnAccountManage").Click += (s, e) => ManageClicked();
+            Element<Button>("BtnBenchmark").Click += (s, e) => RunBenchmark(false, "settings");
             Element<Button>("BtnRecommended").Click += (s, e) =>
             {
                 var d = new Settings(); var v = Settings.Current;
@@ -163,6 +164,9 @@ namespace SimpleTube
             LoadCatalog();
             Show("new");
             Win.ContentRendered += (s, e) => { sinceShown.Start(); timer.Start(); ThreadPool.QueueUserWorkItem(x => { var h = Hardware.Current; }); };
+            // asked once the window is there: another graphics card or driver than at the test of this computer
+            bool cardChecked = false;
+            Win.ContentRendered += (s, e) => { if (cardChecked) return; cardChecked = true; Win.Dispatcher.BeginInvoke(new Action(CheckTestedCard), System.Windows.Threading.DispatcherPriority.ApplicationIdle); };
         }
 
         void LoadCatalog()
@@ -477,7 +481,7 @@ namespace SimpleTube
         static string Quote(string s) { return "\"" + s.Replace("\"", "") + "\""; }
         void Play(Tile d)
         {
-            if (mpv != null) return;
+            if (mpv != null || benchmark != null) return;
             notice = "";
             // the next three videos of the same page follow, a short page is completed with new ones
             var queued = videos.Skip(Math.Max(0, tiles.IndexOf(d))).Take(4).ToList();
@@ -813,13 +817,14 @@ namespace SimpleTube
             foreach (RadioButton b in Element<WrapPanel>("OptTheme").Children.Cast<RadioButton>().Skip(1)) { b.FontFamily = new FontFamily("Segoe MDL2 Assets"); b.LayoutTransform = new ScaleTransform(1.3, 1.3); }
             ShowAccents();
             OptSize();
-            Options("OptResolution", v.resolution, x => { v.resolution = x; Settings.Save(); }, new[] { M(0, Auto(h.Resolution + "p")) }.Concat(Settings.Resolutions.Select(r => M(r, r == 2160 ? "4K" : r + "p"))).ToArray());
+            Options("OptResolution", v.resolution, x => { v.resolution = x; Settings.Save(); }, new[] { M(0, Auto(h.Resolution + "p")) }.Concat(Settings.Resolutions.Select(r => M(r, r == 2160 ? "4K (2160p)" : r + "p"))).ToArray());
             Options("OptCodec", v.codec, x => { v.codec = x; Settings.Save(); }, new[] { M("auto", Auto(Hardware.CodecName(h.Codec))) }.Concat(Settings.Codecs.Select(k => M(k, Hardware.CodecName(k)))).ToArray());
             Options("OptFps", v.fps, x => { v.fps = x; Settings.Save(); }, new[] { M(0, Auto(h.Fps.ToString())) }.Concat(Settings.FrameRates.Select(f => M(f, f.ToString()))).ToArray());
-            Options("OptDecoding", v.decoding, x => { v.decoding = x; Settings.Save(); }, M("auto", Auto(h.MaxResolution.Count == 0 ? T("cpu") : h.OnlyDxva2 ? "DXVA2" : "Direct3D 11")), M("d3d11", "Direct3D 11"), M("dxva2", "DXVA2"), M("cpu", T("cpu")));
-            // the card and its limits, then each screen with its resolution
+            Options("OptDecoding", v.decoding, x => { v.decoding = x; Settings.Save(); }, M("auto", Auto(h.AutoDecoding)), M("d3d11", "Direct3D 11"), M("dxva2", "DXVA2"), M("cpu", T("cpu")));
+            // the processor, the card and its limits, then each screen with its resolution (a number only when there are more)
             var screens = Hardware.Screens();
-            txtAdapter.Text = h.Limits + "\n" + string.Join("   ·   ", screens.Select((x, i) => Language.T("screen-n", i + 1) + ": " + x.Value));
+            txtAdapter.Text = "CPU: " + h.Processor + "\nGPU: " + h.Limits + "\n" + string.Join("   ·   ", screens.Select((x, i) =>
+                (screens.Count == 1 ? T("screen-alone") : Language.T("screen-n", i + 1)) + ": " + Language.T("pixels", x.Value.Replace("×", " × "))));
             Element<FrameworkElement>("ScreenPanel").Visibility = screens.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
             if (screens.Count > 1)
             {
@@ -1051,6 +1056,12 @@ namespace SimpleTube
                     // an error in a window handler must not bring the application down
                     app.DispatcherUnhandledException += (s, e) => { Files.Error("window: " + e.Exception); e.Handled = true; };
                     bool tray = arg.Contains("--tray");
+                    if (arg.Contains("--benchmark"))
+                    {
+                        // from the installer: only the test of this computer, then the program if the user wants it
+                        o.StartTest();
+                        return app.Run();
+                    }
                     if (File.Exists(MainWindow.ShowAfterRestart))
                     {
                         // after a restart for an update with the window open: show it again; the launcher waits for the file to go

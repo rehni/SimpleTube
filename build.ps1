@@ -87,7 +87,9 @@ try {
             & "$fw\csc.exe" $setup "/out:$tmp\SimpleTube\uninstall.exe" "$src\setup\Setup.cs"
             if ($LASTEXITCODE) { throw 'The uninstaller did not compile' }
             [IO.Compression.ZipFile]::CreateFromDirectory("$tmp\SimpleTube", "$tmp\package.zip", $optimal, $false)
-            & "$fw\csc.exe" $setup "/resource:$tmp\package.zip,package.zip" "/out:$(Join-Path $Release "SimpleTube-$shown-setup.exe")" "$src\setup\Setup.cs"
+            # the installer knows its version and where newer ones are (it tells about a newer release before installing)
+            [IO.File]::WriteAllText("$tmp\about.txt", "$Version`n$($about.repository)`n", $utf8)
+            & "$fw\csc.exe" $setup "/resource:$tmp\package.zip,package.zip" "/resource:$tmp\about.txt,about.txt" "/out:$(Join-Path $Release "SimpleTube-$shown-setup.exe")" "$src\setup\Setup.cs"
             if ($LASTEXITCODE) { throw 'The installer did not compile' }
         }
     }

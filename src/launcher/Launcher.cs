@@ -119,7 +119,7 @@ static partial class Launcher
             try
             {
                 Directory.CreateDirectory(updatesDir);
-                p = StartApp(arg.Contains("--tray") ? (arg.Contains("--autostart") ? " --tray --autostart" : " --tray") : "");
+                p = StartApp(arg.Contains("--benchmark") ? " --benchmark" : arg.Contains("--tray") ? (arg.Contains("--autostart") ? " --tray --autostart" : " --tray") : "");
                 if (p == null) return 0;
             }
             catch (UnauthorizedAccessException)
