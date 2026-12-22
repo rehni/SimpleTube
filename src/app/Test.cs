@@ -392,6 +392,18 @@ namespace SimpleTube
             Screenshot("window-search");
             Check("results with the search button", page == "find" && Element<UIElement>("BtnFind").IsVisible && !Element<UIElement>("BtnFindBack").IsVisible && Element<RadioButton>("MenuNew").IsChecked == true, page);
 
+            // the earlier searches are hidden until a click into the box
+            Check("earlier searches hidden", !recentPopup.IsOpen, "");
+            Action click = () => findBox.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = UIElement.PreviewMouseLeftButtonUpEvent });
+            click(); Win.UpdateLayout(); await Task.Delay(300);
+            var pills = Element<WrapPanel>("FindRecent").Children.Cast<RadioButton>().ToList();
+            Check("earlier searches after a click into the box", recentPopup.IsOpen && pills.Any(b => (string)b.Content == "lego build"), pills.Count + "");
+            var panel = (FrameworkElement)recentPopup.Child; Screenshot(panel, (int)panel.ActualWidth, (int)panel.ActualHeight, "window-recent");
+            findBox.Text = "zzz"; Win.UpdateLayout(); Check("writing hides the earlier searches", !recentPopup.IsOpen, "");
+            click(); pills = Element<WrapPanel>("FindRecent").Children.Cast<RadioButton>().ToList(); int before = findRun;
+            pills.First(b => (string)b.Content == "lego build").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); Win.UpdateLayout();
+            Check("a click on an earlier search looks for it and hides them", findRun == before + 1 && findBox.Text == "lego build" && !recentPopup.IsOpen, findBox.Text);
+
             // suggestions: earlier searches of this mode only, without blocked words
             SearchLog.Add("lego city");
             var log = SearchLog.Read(); log.Insert(0, new SearchEntry { query = "lego horror", time = "", mode = 1 }); log.Insert(0, new SearchEntry { query = "lego technic", time = "", mode = 0 });
@@ -400,6 +412,7 @@ namespace SimpleTube
             Check("suggestions", suggestions.Contains("lego build") && suggestions.Contains("lego city") && suggestPopup.IsOpen, string.Join(", ", suggestions) + "; focused " + findBox.IsKeyboardFocused);
             Check("no suggestions of another mode or with blocked words", !suggestions.Contains("lego technic") && !suggestions.Contains("lego horror"), string.Join(", ", suggestions));
             Screenshot("window-suggest");
+            suggestPopup.IsOpen = false;
             Check("clear button", Element<UIElement>("BtnFindClear").IsVisible, "");
             Element<Button>("BtnFindClear").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); Win.UpdateLayout();
             Check("cleared", findBox.Text == "" && !Element<UIElement>("BtnFindClear").IsVisible && !suggestPopup.IsOpen, findBox.Text);
@@ -408,7 +421,7 @@ namespace SimpleTube
             findBox.Text = "x"; Win.UpdateLayout(); Check("writing again: Search", Element<UIElement>("BtnFind").IsVisible && !Element<UIElement>("BtnFindBack").IsVisible, ""); findBox.Text = ""; Win.UpdateLayout();
             Find(findBox.Text); Win.UpdateLayout(); Check("Enter in the empty box goes back to the offer", page == "new", page); Show("find");
             Element<Button>("BtnFindBack").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); Win.UpdateLayout();
-            Check("Back goes to the offer", page == "new" && Element<UIElement>("BtnFind").IsVisible && !Element<UIElement>("BtnFindBack").IsVisible && found.Count == 0, page);
+            Check("Back goes to the offer", page == "new" && !recentPopup.IsOpen && Element<UIElement>("BtnFind").IsVisible && !Element<UIElement>("BtnFindBack").IsVisible && found.Count == 0, page);
             Show("find"); EndSearch(); Win.UpdateLayout();
             Check("back to the offer", page == "new" && !Element<UIElement>("BtnFindBack").IsVisible && found.Count == 0, page);
 

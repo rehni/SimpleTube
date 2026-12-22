@@ -358,7 +358,7 @@
     </DockPanel>
     <ScrollViewer x:Name="Scroller" Grid.Row="1" Grid.Column="1" VerticalScrollBarVisibility="Visible" PanningMode="VerticalOnly">
       <StackPanel x:Name="PageContent" Margin="18,8,0,20" HorizontalAlignment="Stretch">
-        <!-- the search on the New page (Search.cs): a box, a button (back to the offer when the box over the results is empty), and earlier searches to click again -->
+        <!-- the search on the New page (Search.cs): a box, a button (back to the offer when the box over the results is empty), and earlier searches to click again (after a click into the box) -->
         <StackPanel x:Name="SearchBar" Visibility="Collapsed" Margin="0,6,18,14">
           <WrapPanel>
             <Border Width="560" Height="52" CornerRadius="12" Background="{DynamicResource c.card}" BorderBrush="{DynamicResource c.accent}" BorderThickness="2">
@@ -372,6 +372,12 @@
                         Background="{DynamicResource c.hover}" Foreground="{DynamicResource c.text}" Visibility="Collapsed" ToolTip="{DynamicResource t.find-clear}">
                   <TextBlock Text="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="13"/>
                 </Button>
+                <!-- earlier searches as buttons, only after a click into the box (nobody else sees them, they take no room); over the videos, so these do not move under the mouse -->
+                <Popup x:Name="FindRecentPopup" Grid.ColumnSpan="2" PlacementTarget="{Binding ElementName=FindBox}" Placement="Bottom" VerticalOffset="6" HorizontalOffset="-2" AllowsTransparency="True" StaysOpen="False" Focusable="False">
+                  <Border Width="560" Background="{DynamicResource c.back}" BorderBrush="{DynamicResource c.line}" BorderThickness="1" CornerRadius="12" Padding="12,12,4,4">
+                    <WrapPanel x:Name="FindRecent"/>
+                  </Border>
+                </Popup>
                 <!-- earlier searches of this mode that begin like the text written (Search.cs, Suggest) -->
                 <Popup x:Name="FindSuggest" Grid.ColumnSpan="2" PlacementTarget="{Binding ElementName=FindBox}" Placement="Bottom" VerticalOffset="6" HorizontalOffset="-2" AllowsTransparency="True" StaysOpen="False" Focusable="False">
                   <Border Width="560" Background="{DynamicResource c.card}" BorderBrush="{DynamicResource c.line}" BorderThickness="1" CornerRadius="12" Padding="6">
@@ -394,7 +400,6 @@
               </StackPanel>
             </Button>
           </WrapPanel>
-          <WrapPanel x:Name="FindRecent" Margin="0,12,0,0"/>
         </StackPanel>
         <ItemsControl x:Name="Panel">
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>

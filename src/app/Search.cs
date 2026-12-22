@@ -1,7 +1,7 @@
 // The search box at the top of the New page: the user writes what to watch, the results replace the offer until Back. Offered in Unrestricted and Senior, and in Young when a parent turns it on in Settings;
 // and in Kids when a parent turns it on there; the results are checked like the catalog (YouTube's restricted mode and the word lists, Audience.Suitable).
 // In Kids also videos for everyone from channels that make videos for kids (YouTube marks few toy videos as made for kids, e.g. Lego).
-// Earlier searches stay as buttons, so that a search written once is only clicked next time.
+// Earlier searches stay as buttons, so that a search written once is only clicked next time. They are shown only after a click into the box (privacy, room for the videos).
 // Every search of every mode also goes to data\search-log.json, which the Overview shows to parents (SearchLog).
 // While writing, earlier searches of the same mode are suggested (never those of another mode, never with blocked words).
 using System;
@@ -33,16 +33,21 @@ namespace SimpleTube
             findBox = Element<TextBox>("FindBox");
             Element<Button>("BtnFind").Click += (s, e) => Find(findBox.Text);
             Element<Button>("BtnFindBack").Click += (s, e) => EndSearch();
-            Element<Button>("BtnFindClear").Click += (s, e) => { findBox.Text = ""; findBox.Focus(); };
+            Element<Button>("BtnFindClear").Click += (s, e) => { findBox.Text = ""; findBox.Focus(); ShowRecent(); };
+            // on the release of the button: the press closes an open list (StaysOpen)
+            findBox.PreviewMouseLeftButtonUp += (s, e) => { if (!suggestPopup.IsOpen) ShowRecent(); };
             findBox.PreviewKeyDown += (s, e) =>
             {
                 if ((e.Key == Key.Down || e.Key == Key.Up) && suggestPopup.IsOpen) { e.Handled = true; MarkSuggestion(suggestIndex + (e.Key == Key.Down ? 1 : -1)); }
                 else if (e.Key == Key.Enter) { e.Handled = true; Find(suggestPopup.IsOpen && suggestIndex >= 0 ? suggestions[suggestIndex] : findBox.Text); }
                 else if (e.Key == Key.Escape && suggestPopup.IsOpen) { e.Handled = true; suggestPopup.IsOpen = false; }
+                else if (e.Key == Key.Down && !recentPopup.IsOpen) { e.Handled = true; ShowRecent(); }
+                else if (e.Key == Key.Escape && recentPopup.IsOpen) { e.Handled = true; recentPopup.IsOpen = false; }
                 else if (e.Key == Key.Escape && page == "find") { e.Handled = true; EndSearch(); }
             };
             findBox.TextChanged += (s, e) => { ShowFindHint(); Suggest(); };
             suggestPopup = Element<System.Windows.Controls.Primitives.Popup>("FindSuggest");
+            recentPopup = Element<System.Windows.Controls.Primitives.Popup>("FindRecentPopup");
         }
         void ShowFindHint()
         {
@@ -56,7 +61,7 @@ namespace SimpleTube
 
         // Earlier searches of this mode only (the log and what the mode learned), which begin like the text or have a word that does.
         // Own blocked words never, and in Kids and Young neither the built-in ones (a child does not get them offered).
-        System.Windows.Controls.Primitives.Popup suggestPopup;
+        System.Windows.Controls.Primitives.Popup suggestPopup, recentPopup;
         List<string> suggestions = new List<string>();
         int suggestIndex = -1;
         const int Suggestions = 6;
@@ -89,6 +94,7 @@ namespace SimpleTube
                 item.MouseLeftButtonUp += (s, e) => { e.Handled = true; Find(query); };
                 list.Children.Add(item);
             }
+            if (text.Length > 0) recentPopup.IsOpen = false;
             suggestPopup.IsOpen = suggestions.Count > 0;
         }
         static bool Begins(string query, string text)
@@ -132,9 +138,10 @@ namespace SimpleTube
             Element<FrameworkElement>("SearchBar").Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
             if (page == "new" && findBox.Text.Length > 0 && !findBox.IsKeyboardFocused) findBox.Text = "";
             ShowFindHint();
-            if (shown) ShowRecent();
+            recentPopup.IsOpen = false;
         }
 
+        // the earlier searches of this mode under the box
         void ShowRecent()
         {
             var p = Element<WrapPanel>("FindRecent"); var style = (Style)Win.FindResource("Pill");
@@ -142,16 +149,17 @@ namespace SimpleTube
             foreach (var q in Recent())
             {
                 string query = q;
-                var b = new RadioButton { Style = style, Content = query, GroupName = "recent", IsChecked = string.Equals(query, findBox.Text.Trim(), StringComparison.CurrentCultureIgnoreCase) && found.Count > 0 };
-                b.Click += (s, e) => { findBox.Text = query; Find(query); };
+                var b = new RadioButton { Style = style, Content = query, GroupName = "recent", Focusable = false, IsChecked = string.Equals(query, findBox.Text.Trim(), StringComparison.CurrentCultureIgnoreCase) && found.Count > 0 };
+                b.Click += (s, e) => Find(query);
                 p.Children.Add(b);
             }
+            recentPopup.IsOpen = SearchAllowed && p.Children.Count > 0;
         }
 
         void Find(string query)
         {
             query = (query ?? "").Trim();
-            suggestPopup.IsOpen = false;
+            suggestPopup.IsOpen = recentPopup.IsOpen = false;
             // nothing to look for: from the results the same as Back
             if (query.Length == 0 && page == "find") { EndSearch(); return; }
             if (query.Length == 0 || !SearchAllowed) { findBox.Focus(); return; }
