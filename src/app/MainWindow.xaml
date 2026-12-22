@@ -61,11 +61,16 @@
           <ControlTemplate TargetType="RadioButton">
             <Border x:Name="b" Background="Transparent" BorderBrush="Transparent" BorderThickness="0,0,0,4" Padding="14,10,18,8" Margin="0,0,6,-1">
               <StackPanel Orientation="Horizontal">
-                <TextBlock x:Name="i" Text="{TemplateBinding Tag}" FontFamily="Segoe MDL2 Assets" FontSize="22" Foreground="{DynamicResource c.dim}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <!-- the crossed-out eye is an eye with a drawn line: its own sign (ED1A) is missing in the icon font of older Windows 10 -->
+                <Grid VerticalAlignment="Center" Margin="0,0,10,0">
+                  <TextBlock x:Name="i" Text="{TemplateBinding Tag}" FontFamily="Segoe MDL2 Assets" FontSize="22" Foreground="{DynamicResource c.dim}"/>
+                  <Line x:Name="slash" X1="3" Y1="3" X2="19" Y2="19" Stroke="{Binding Foreground, ElementName=i}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Visibility="Collapsed"/>
+                </Grid>
                 <TextBlock x:Name="t" Text="{TemplateBinding Content}" FontSize="19" FontWeight="SemiBold" Foreground="{DynamicResource c.dim}" VerticalAlignment="Center"/>
               </StackPanel>
             </Border>
             <ControlTemplate.Triggers>
+              <Trigger Property="Tag" Value="&#xE890;"><Setter TargetName="slash" Property="Visibility" Value="Visible"/></Trigger>
               <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{DynamicResource c.hover}"/></Trigger>
               <Trigger Property="IsChecked" Value="True">
                 <Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource c.accent}"/>
@@ -509,7 +514,7 @@
           <WrapPanel>
             <RadioButton x:Name="OvBtnWatched" Style="{StaticResource Tab}" GroupName="OverviewTabs" Tag="&#xE81C;" Content="{DynamicResource t.history}" IsChecked="True"/>
             <RadioButton x:Name="OvBtnSearches" Style="{StaticResource Tab}" GroupName="OverviewTabs" Tag="&#xE721;" Content="{DynamicResource t.ov-searches}"/>
-            <RadioButton x:Name="OvBtnHidden" Style="{StaticResource Tab}" GroupName="OverviewTabs" Tag="&#xED1A;" Content="{DynamicResource t.ov-hidden}"/>
+            <RadioButton x:Name="OvBtnHidden" Style="{StaticResource Tab}" GroupName="OverviewTabs" Tag="&#xE890;" Content="{DynamicResource t.ov-hidden}"/>
             <RadioButton x:Name="OvBtnWords" Style="{StaticResource Tab}" GroupName="OverviewTabs" Tag="&#xE71C;" Content="{DynamicResource t.ov-words}"/>
           </WrapPanel>
         </Border>

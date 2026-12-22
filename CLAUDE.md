@@ -55,6 +55,7 @@ Slogan: "A lightweight player for YouTube. Not just for kids and seniors."
   `tools\test-setup.ps1` (hidden, about a minute) builds a test release 1.1 with an older 1.0 and 0.25 and installs from it on the disk (`SIMPLETUBE_SETUP_SOURCE` = file:///…): pictures of the window and the lists, silent installations with each start with Windows choice, `--set` of a choice,
   an installation over an installed one, the hold, the removal (exit code = errors).
 - XAML is loaded at run time, so a mistake in it appears only after the start.
+- Icons are signs of the font Segoe MDL2 Assets. Older Windows 10 has fewer of them (an empty box instead, ED1A was one) and this computer does not show it: prefer signs the program already uses or codes up to E8FF, otherwise draw it.
 - One test mode in its own folder, hidden, with results and pictures: `tools\test-mode.ps1 -Mode <mode>`, the modes are listed at the top of the script (update check button, restarts for updates, old update status, settings dark and light, empty catalog).
 - The controls of the player (`files\player.lua`) can be seen without a window: `tools\render-player.ps1 -Out picture.jpg [-Volume 0] [-Keys 'DOWN']`.
   Use it after changing their look; mpv windows started for tests take the keyboard from the owner.
