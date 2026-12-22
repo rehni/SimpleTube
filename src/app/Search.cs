@@ -149,6 +149,8 @@ namespace SimpleTube
         {
             query = (query ?? "").Trim();
             suggestPopup.IsOpen = false;
+            // nothing to look for: from the results the same as Back
+            if (query.Length == 0 && page == "find") { EndSearch(); return; }
             if (query.Length == 0 || !SearchAllowed) { findBox.Focus(); return; }
             if (findBox.Text != query) { findBox.Text = query; suggestPopup.IsOpen = false; }
             findBox.CaretIndex = findBox.Text.Length;

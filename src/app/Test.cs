@@ -403,7 +403,9 @@ namespace SimpleTube
             Check("clear button", Element<UIElement>("BtnFindClear").IsVisible, "");
             Element<Button>("BtnFindClear").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); Win.UpdateLayout();
             Check("cleared", findBox.Text == "" && !Element<UIElement>("BtnFindClear").IsVisible && !suggestPopup.IsOpen, findBox.Text);
-            EndSearch(); Win.UpdateLayout();
+            Element<Button>("BtnFind").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); Win.UpdateLayout();
+            Check("empty search goes back to the offer", page == "new" && !Element<UIElement>("BtnFindBack").IsVisible && found.Count == 0, page);
+            Show("find"); EndSearch(); Win.UpdateLayout();
             Check("back to the offer", page == "new" && !Element<UIElement>("BtnFindBack").IsVisible && found.Count == 0, page);
 
             Settings.Current.kids = 2; ApplyTexts(); Check("no search in Kids", !SearchBarShown(), "");
