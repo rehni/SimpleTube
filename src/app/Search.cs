@@ -173,10 +173,13 @@ namespace SimpleTube
             found = new List<Video>(); findStatus = T("find-searching");
             Element<RadioButton>("MenuNew").IsChecked = true;
             Show("find");
+            var known = new Dictionary<string, string>();
+            foreach (var h in history) if (!string.IsNullOrEmpty(h.Value.audience)) known[h.Key] = h.Value.audience;
+            foreach (var v in catalog.Values) if (!string.IsNullOrEmpty(v.audience)) known[v.id] = v.audience;
             ThreadPool.QueueUserWorkItem(x =>
             {
                 List<Video> list = null;
-                try { list = Refresher.SearchNow(query, SearchResults); }
+                try { list = Refresher.SearchNow(query, SearchResults, known); }
                 catch (Exception e) { Files.Error("search: " + e.Message); }
                 Win.Dispatcher.BeginInvoke(new Action(() =>
                 {

@@ -186,7 +186,8 @@ namespace SimpleTube
             if (refresh != null) { refresh.Cancel(); refresh = null; }
             catalog = Database.ReadCatalog(Settings.CatalogFile);
             newOrder = Picker.Order(catalog, history, new List<string>());
-            if (CatalogAge() > 4 || (Settings.Kids && catalog.Values.Any(v => string.IsNullOrEmpty(v.audience)))) StartRefresh();
+            if (CatalogAge() > Refresher.RefreshHours) StartRefresh();
+            else if (Settings.Kids && catalog.Values.Any(v => string.IsNullOrEmpty(v.audience))) StartRefresh(true);
         }
 
         // ---------------- language and mode ----------------
@@ -436,7 +437,7 @@ namespace SimpleTube
         {
             if (page == "settingsPage" || page == "overview" || page == "account" || adding || scroller.VerticalOffset < scroller.ScrollableHeight - 1.5 * scroller.ViewportHeight) return;
             if (tiles.Count < videos.Count) AddTiles(tiles.Count + BatchSize);
-            else if (page == "new" && refresh == null && (DateTime.Now - lastRefresh).TotalMinutes >= 2) { StartRefresh(); Footer(); }
+            else if (page == "new" && refresh == null && (DateTime.Now - lastRefresh).TotalMinutes >= 30 && CatalogAge() > 0.5 && MayRefresh) { StartRefresh(); Footer(); }
         }
 
         static string Duration(int s)
@@ -479,12 +480,15 @@ namespace SimpleTube
         {
             return File.Exists(Settings.CatalogFile) ? (DateTime.Now - File.GetLastWriteTime(Settings.CatalogFile)).TotalHours : double.MaxValue;
         }
-        void StartRefresh()
+        // after YouTube asked for a sign-in nothing is asked in the background for some hours, only an empty offer is still filled
+        bool MayRefresh { get { return !YouTubePause.Active || catalog.Count == 0; } }
+        void StartRefresh(bool onlyAudience = false)
         {
-            if (refresh != null) return;
+            if (refresh != null || !MayRefresh) return;
             lastRefresh = DateTime.Now;
             Refresher o = null;
             o = refresh = new Refresher(new List<string>(newOrder), v => Win.Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => { if (refresh == o) AcceptCatalog(v); })));
+            refresh.OnlyAudience = onlyAudience;
             refresh.Start();
         }
         void AcceptCatalog(RefreshResult v)
@@ -552,6 +556,8 @@ namespace SimpleTube
             foreach (var r in WhyNotLoaded) a.Add(Quote("--script-opts-append=player-why-" + r + "=" + T("why-" + r)));
             // a video YouTube gives only to a signed-in user is tried once more with the YouTube sign-in (SignIn.cs); for adults only in Unrestricted and Senior
             if (SignIn.SignedIn) a.Add(Quote("--script-opts-append=player-signin=" + SignIn.CookiesFile));
+            // YouTube wanted it a while ago: with the sign-in at once, not one refused query before each video
+            if (SignIn.SignedIn && YouTubePause.Active) a.Add("--script-opts-append=player-signin-first=yes");
             if (!Settings.Kids && Settings.Current.signInAdult) a.Add("--script-opts-append=player-signin-age=yes");
             try { if (File.Exists(MpvLog)) File.Copy(MpvLog, Paths.InData("mpv-previous.log"), true); } catch { }
             Files.Log("playback.log", "Start: hwdec " + Settings.Current.Hwdec() + ", format " + Settings.Current.Format() + ", screen " + PlaybackScreen() + ", " + string.Join(" ", queue));
@@ -590,7 +596,7 @@ namespace SimpleTube
 #if !TEST
             Win.WindowState = WindowState.Maximized; Win.Activate();
 #endif
-            if (CatalogAge() > 1) StartRefresh();
+            if (CatalogAge() > Refresher.RefreshHours) StartRefresh();
             if (askSignIn != null) { string r = askSignIn; askSignIn = null; Win.Dispatcher.BeginInvoke(new Action(() => AskSignIn(r))); }
         }
 
@@ -690,12 +696,14 @@ namespace SimpleTube
         {
             if (!File.Exists(PlaybackLog)) return;
             DateTime current = DateTime.Now; int order = 0; Playback p = null; worst = null;
+            bool withSignIn = false;      // since a line SIGNIN the videos are played with it
             foreach (var r in File.ReadAllLines(PlaybackLog, Files.Utf8))
             {
                 var c = r.Split('\t');
                 if (c[0] == "START" && c.Length > 1)
                 {
                     SavePlayback(p);
+                    if (!withSignIn) YouTubePause.Clear();       // YouTube gives videos without questions again
                     WatchRecord z;
                     if (!history.TryGetValue(c[1], out z))
                     {
@@ -719,13 +727,20 @@ namespace SimpleTube
                     // DXVA2 directly or copied back: the settings name it (Hardware.Dxva2Name)
                     if ((p.Decoder == "dxva2" || p.Decoder == "dxva2-copy") ) { string card = Hardware.PrimaryAdapter(); if (p.Decoder != Settings.Current.dxva2Seen || card != Settings.Current.dxva2Card) { Settings.Current.dxva2Seen = p.Decoder; Settings.Current.dxva2Card = card; Settings.Save(); } }
                 }
-                else if (c[0] == "SIGNIN" && c.Length > 2) Files.Log("playback.log", "Tried again with the YouTube sign-in (" + c[2] + "): " + c[1]);
+                else if (c[0] == "SIGNIN" && c.Length > 2)
+                {
+                    withSignIn = true; if (c[2] == "bot") YouTubePause.Set("playback");
+                    Files.Log("playback.log", "Tried again with the YouTube sign-in (" + c[2] + "): " + c[1]);
+                }
                 else if (c[0] == "ERROR")
                 {
                     Files.Error("mpv: cannot load video " + (c.Length > 1 ? c[1] : "")); Files.Log("playback.log", "Cannot load " + (c.Length > 1 ? c[1] : ""));
                     // the clicked video itself: the reason stays in the status line. When the sign-in would help, player.lua closed at once
                     // and the window explains it (AskSignIn); other reasons the player showed itself.
                     string reason = c.Length > 2 && WhyNotLoaded.Contains(c[2]) ? c[2] : "other";
+                    if (reason == "bot") YouTubePause.Set("playback");
+                    // a later video of the queue refused by the robot check: the player closed too, without asking the others
+                    if (p != null && reason == "bot") notice = T("cannot-play") + ": " + T("why-bot");
                     if (p == null) { notice = T("cannot-play") + ": " + T("why-" + reason); if (WantsSignIn(reason)) askSignIn = reason; }
                 }
             }

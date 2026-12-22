@@ -158,14 +158,16 @@ namespace SimpleTube
             return t.Contains("YouTube Kids") ? "kids" : "general";
         }
 
-        // Calls done from several threads. Returns the number of detected videos.
-        public static int CheckAll(IList<string> videos, Func<bool> stop, Action<string, string> done)
+        static DateTime recognized = DateTime.MinValue;      // when the samples were last recognized, they are not asked for before each search again
+
+        // Calls done from several threads (parallel), each waits (pause, milliseconds) after a video. Returns the number of detected videos.
+        public static int CheckAll(IList<string> videos, Func<bool> stop, Action<string, string> done, int parallel, int pause)
         {
             if (videos.Count == 0) return 0;
-            int failures = 0; bool ok = false;
-            foreach (var v in samples)
+            int failures = 0; bool ok = (DateTime.Now - recognized).TotalHours < 6;
+            if (!ok) foreach (var v in samples)
             {
-                try { if (Detect(v) == "kids") { ok = true; break; } }
+                try { if (Detect(v) == "kids") { ok = true; recognized = DateTime.Now; break; } }
                 catch (Exception e)
                 {
                     if (++failures == samples.Length) Files.Error("audience detection: " + e.Message);
@@ -175,11 +177,11 @@ namespace SimpleTube
             Unavailable = !ok;
             if (!ok) return 0;
             int next = -1, n = 0, missing = 0;
-            var threads = Enumerable.Range(0, 3).Select(x => new Thread(() =>
+            var threads = Enumerable.Range(0, parallel).Select(x => new Thread(() =>
             {
                 for (int i; (i = Interlocked.Increment(ref next)) < videos.Count && !stop() && missing < 10; )
-                    try { done(videos[i], Detect(videos[i])); Interlocked.Increment(ref n); }
-                    catch (Exception) { Interlocked.Increment(ref missing); }
+                    try { done(videos[i], Detect(videos[i])); Interlocked.Increment(ref n); if (pause > 0) Thread.Sleep(pause); }
+                    catch (Exception e) { if (YouTubePause.Says(e)) { missing = 10; YouTubePause.Set("audience"); } else Interlocked.Increment(ref missing); }
             }) { IsBackground = true, Priority = ThreadPriority.BelowNormal, Name = "audience" }).ToList();
             threads.ForEach(t => t.Start()); threads.ForEach(t => t.Join());
             return n;

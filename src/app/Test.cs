@@ -206,6 +206,13 @@ namespace SimpleTube
                         Check("robot check offers the sign-in", askSignIn == "bot", askSignIn ?? "null");
                         askSignIn = null; File.WriteAllText(PlaybackLog, "ERROR\thttps://www.youtube.com/watch?v=test1\tprivate\nCLOSING\n"); ImportPlayback();
                         Check("private video does not offer the sign-in", askSignIn == null, askSignIn ?? "null");
+                        // the robot check stops the queries in the background, a video played without the sign-in allows them again
+                        Check("robot check pauses the refresh", YouTubePause.Active && !MayRefresh, ""); StartRefresh(); Check("no refresh in the pause", refresh == null, "");
+                        play(30); File.WriteAllText(PlaybackLog, "SIGNIN\tall\tfirst\n" + File.ReadAllText(PlaybackLog)); ImportPlayback(); Check("a video with the sign-in keeps the pause", YouTubePause.Active, "");
+                        play(30); ImportPlayback(); Check("a video without the sign-in ends the pause", !YouTubePause.Active && MayRefresh, "");
+                        play(30); File.AppendAllText(PlaybackLog, "ERROR\thttps://www.youtube.com/watch?v=test2\tbot\n"); ImportPlayback();
+                        Check("robot check later in the queue is told", notice.Contains(T("why-bot")) && YouTubePause.Active && askSignIn == null, notice); YouTubePause.Clear();
+                        Check("robot check recognized", YouTubePause.Says("ERROR: Sign in to confirm you're not a bot.") && !YouTubePause.Says("ERROR: Private video"), "");
                         notice = ""; play(30); File.AppendAllText(PlaybackLog, "ERROR\thttps://www.youtube.com/watch?v=test2\n"); ImportPlayback();
                         Check("later video not loaded is not told", notice == "", notice);
                         // the queue for the screen of the next video: titles and pictures in the size the file says (large, small dimmed)

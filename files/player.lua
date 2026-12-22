@@ -7,13 +7,14 @@
 --     (a raw BGRA picture in pixels of the screen, a smaller dimmed one in the same name with -small), player-next, player-stop, player-then = texts while the next video loads
 --     (its title large, the videos after it smaller, and a button to stop instead: the user knows what comes and can end it),
 --   player-signin = a file with the YouTube sign-in (cookies) for a video YouTube gives only to a signed-in user (robot check),
+--   player-signin-first=yes with the sign-in from the first video (YouTube wanted it a while ago),
 --   player-signin-age=yes also for adults (the window offers the sign-in for them)
 -- Written lines (separated by tabs):
 --   START     id
 --   POSITION  id position maximum duration watched        (every 30 s, so that nothing is lost when the computer is switched off)
 --   END       id position maximum duration watched reason
 --   FRAMES    id dropped fps height decoder                (before POSITION and END: frames the computer did not manage to show; decoder = hwdec-current, no = the processor)
---   SIGNIN    address reason                               (tried again with the YouTube sign-in)
+--   SIGNIN    address reason                               (tried again with the YouTube sign-in; "all" "first" = used from the start)
 --   CLOSING
 --   ERROR     address reason                               (a video that did not load; when it is the first one, the player says why and closes instead of playing another video,
 --                                                          or closes at once when the sign-in would help: the window of SimpleTube explains that)
@@ -417,7 +418,18 @@ end)
 -- why yt-dlp could not get the video, from its error message (mpv passes it on from the ytdl hook)
 last_error = ''
 signin, signin_age = mp.get_opt('player-signin'), mp.get_opt('player-signin-age') == 'yes'
-signin_tried, signin_used = {}, false
+signin_used = false
+local function use_signin()
+    if not signin_used then mp.commandv('change-list', 'ytdl-raw-options', 'append', 'cookies=' .. signin); signin_used = true end
+end
+-- mpv goes on to the next video before this script can close it or go back: that one must not ask YouTube (before the ytdl hook, which has 10)
+local retry_path
+mp.add_hook('on_load', 5, function()
+    local path = mp.get_property('path')
+    if retry_path == path then retry_path = nil
+    elseif retry_path or state == 'quit' then mp.set_property('stream-open-filename', 'null://') end
+end)
+if signin and mp.get_opt('player-signin-first') == 'yes' then use_signin(); log_line('SIGNIN', 'all', 'first') end
 -- mpv would end right after the last video failed, before it can be tried again with the sign-in: with a sign-in it stays,
 -- and closes once nothing plays for a moment
 if signin then
@@ -450,16 +462,16 @@ mp.register_event('end-file', function(ev)
     if cur_id then
         log_frames()
         log_line('END', cur_id, num(pos), num(max_pos), num(duration), num(watched), ev.reason or '?')
-    elseif ev.reason == 'error' then
+    elseif ev.reason == 'error' and state ~= 'quit' and not retry_path then
         local reason = why_of(last_error)
         local wants_signin = reason == 'bot' or reason == 'signin' or (reason == 'age' and signin_age)
         -- YouTube wants a signed-in user: the same video once more with the YouTube sign-in, and so every next one
-        if signin and cur_path and not signin_tried[cur_path] and wants_signin and reason ~= 'signin' then
-            signin_tried[cur_path] = true
+        if signin and cur_path and not signin_used and wants_signin and reason ~= 'signin' then
             log_line('SIGNIN', cur_path, reason)
-            if not signin_used then mp.commandv('change-list', 'ytdl-raw-options', 'append', 'cookies=' .. signin); signin_used = true end
+            use_signin()
             for i = 0, (mp.get_property_number('playlist-count', 0) or 0) - 1 do
                 if mp.get_property_number('playlist/' .. i .. '/id') == ev.playlist_entry_id then
+                    retry_path = cur_path
                     mp.commandv('playlist-play-index', tostring(i)); cur_id = nil; return
                 end
             end
@@ -467,7 +479,8 @@ mp.register_event('end-file', function(ev)
         log_line('ERROR', tostring(cur_path), reason)
         -- the clicked video did not load: another one would surprise the user. When the sign-in would help, close at once:
         -- the window of SimpleTube explains it and offers the sign-in. Otherwise say why, stop the queue, close after a while or a click.
-        if not loaded_any and state ~= 'quit' and wants_signin then
+        -- After the robot check the rest of the queue would only be refused too, and more queries make YouTube stricter.
+        if state ~= 'quit' and (reason == 'bot' or (not loaded_any and wants_signin)) then
             quit()
         elseif not loaded_any and state ~= 'quit' then
             state, failed_reason = 'failed', reason

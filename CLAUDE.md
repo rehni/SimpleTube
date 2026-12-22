@@ -75,6 +75,10 @@ Slogan: "A lightweight player for YouTube. Not just for kids and seniors."
   The speed makes each step decode exactly its frames per second (a 24 fps film at 1.25 for 30 fps). The result (`bench*` in `settings.json`) replaces the driver's estimate while the graphics card is the same;
   another card asks for a new test at the start. Reports say when and from where it ran. Test: test mode `benchmark` (with `SIMPLETUBE_MPV='--fs=no --geometry=640x360+20+20 --focus-on=never --ontop=no'` it stays small and leaves the keyboard alone; `SIMPLETUBE_ONLY_DXVA2=1` starts it low).
 - YouTube marks only a part of the videos as made for kids (about 28 % in a Czech sample). Detection is in `Audience` in `Settings.cs`; it reads an undocumented YouTube answer and can break. Then only words in titles decide.
+- YouTube must be asked little: too many queries from one address and it wants a sign-in for every video ("not a bot", happened on 2026-12-22 to the whole connection of the owner, the test runs may have helped it).
+  Refresh every 12 hours (`Refresher.RefreshHours`), a full catalog gets only a random part of the topics with pauses, audience queries are limited per refresh, known audiences are not asked again.
+  After a robot check or HTTP 429 `YouTubePause` (`data\youtube-pause.txt`) stops the background for 6 hours; a video played without the sign-in ends it. In the pause a signed-in user plays with the sign-in at once (`player-signin-first`).
+  The player stops the queue at the robot check. Do not run the test modes that ask YouTube (`search`, `kidssearch`, `empty`, readme-shots) again and again; `stutter` with `-Data` (a catalog) tests the pause offline.
 - The catalog must be saved continuously: the first version saved it only after the refresh (about 2 minutes) and lost everything when closed earlier.
 - `data\` is never touched by updates.
 - Modes by age (`kids` in `settings.json`): 2 = Kids (only videos YouTube marks for kids, and full-length fairy tales: `fairy-tales` topics of the language, `general` audience, 45 min+, `fairy-words` in the title, no `young-block` words), 1 = Young (what YouTube's restricted mode allows, without `little-words` and `young-block` words, own topics `search-young` of the language and of English, videos in other languages are kept, those in the chosen language come first), 3 = Senior (everything, own topics `search-senior`, search on, no parental lock offered), 0 = Unrestricted (the default, no badge in the header).
@@ -100,7 +104,7 @@ Slogan: "A lightweight player for YouTube. Not just for kids and seniors."
   WebView2 does not need Edge and never falls back to Internet Explorer.
 - Its YouTube cookies go to `data\youtube-signin.txt` (cookie file of yt-dlp), the name of the account to `data\youtube-account.txt`, the window's profile to `data\cache\webview`.
   They never go into reports (`Feedback.cs` says only yes or no). Signing out deletes all three.
-- `player.lua` tries a video once more with `cookies=` only when YouTube wants a signed-in user (robot check, a sign-in it no longer accepts, a video for adults when `signInAdult` and not Kids or Young).
+- `player.lua` uses `cookies=` (one more try) only when YouTube wants a signed-in user, or from the start in the hours after it did (robot check, a sign-in it no longer accepts, a video for adults when `signInAdult` and not Kids or Young).
   When that is the clicked video and it still fails, the player closes at once and the window explains it and offers the sign-in (`AskSignIn`).
 - Test: `tools\test-mode.ps1 -Mode signin` with `SIMPLETUBE_WEBVIEW_PROFILE` = a WebView2 profile already signed in to Google (it signs in by itself, finds the name).
 

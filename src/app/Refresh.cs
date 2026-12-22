@@ -14,8 +14,41 @@ namespace SimpleTube
 {
     public class RefreshResult { public Dictionary<string, Video> Catalog; public List<string> Order; public Dictionary<string, string> Audiences; public bool Finished; }
 
+    // YouTube asks "are you a robot" when too much comes from one internet address, and then no video plays without the sign-in.
+    // So SimpleTube asks little: a refresh twice a day with a part of the topics (Refresher), and after such a question
+    // nothing in the background for some hours (data\youtube-pause.txt, its time is the last question). A video that plays without the sign-in ends the pause.
+    public static class YouTubePause
+    {
+        public const double Hours = 6;
+        static string Mark { get { return Paths.InData("youtube-pause.txt"); } }
+        public static bool Active
+        {
+            get { try { return File.Exists(Mark) && Math.Abs((DateTime.Now - File.GetLastWriteTime(Mark)).TotalHours) < Hours; } catch { return false; } }
+        }
+        public static void Set(string why)
+        {
+            try { File.WriteAllText(Mark, why); Files.Log("refresh.log", "YouTube wants a sign-in or fewer queries (" + why + "): no refresh for " + Hours + " hours"); } catch { }
+        }
+        public static void Clear() { try { File.Delete(Mark); } catch { } }
+        // the answers of yt-dlp and of YouTube itself
+        public static bool Says(string error) { return error != null && (error.IndexOf("not a bot", StringComparison.OrdinalIgnoreCase) >= 0 || error.Contains("HTTP Error 429")); }
+        public static bool Says(Exception e)
+        {
+            var w = e as WebException; var r = w == null ? null : w.Response as HttpWebResponse;
+            return r != null && (int)r.StatusCode == 429;
+        }
+    }
+
     public class Refresher
     {
+        // hours between refreshes; a full catalog gets only a part of the topics each time, with pauses between the queries
+        public const double RefreshHours = 12;
+        const int FullCatalog = 200, PauseSeconds = 2;
+        // audience queries (one for each video) in one refresh, the rest next time
+        const int AudienceQueries = 120, AudienceQueriesEmpty = 400;
+        int audienceLeft;
+        bool full, limited;       // limited = YouTube refused, nothing more is asked
+        public bool OnlyAudience;       // the catalog is fresh, only the audience of some videos is missing
         const int MaxVideos = 800;
         // the strict kids mode keeps only about a quarter of the found videos, so it looks for more
         static int PerSource { get { return Settings.Current.kids == 2 ? 80 : Settings.Young ? 50 : 40; } }
@@ -68,14 +101,16 @@ namespace SimpleTube
         // Find out the audience of videos where it is not known yet
         void DetectAudience(bool includeHistory)
         {
-            if (!Settings.Kids || cancelled) return;
+            if (!Settings.Kids || cancelled || limited || audienceLeft <= 0) return;
             var order = new Dictionary<string, int>(); foreach (var id in previous) order[id] = order.Count;
             var id2 = new List<string>();
             if (includeHistory) id2.AddRange(history.Where(h => string.IsNullOrEmpty(h.Value.audience)).OrderByDescending(h => h.Value.Played).Select(h => h.Key));
             int x;
             id2.AddRange(catalog.Values.Where(v => string.IsNullOrEmpty(v.audience) && !id2.Contains(v.id)).OrderBy(v => order.TryGetValue(v.id, out x) ? x : int.MaxValue).Select(v => v.id).ToList());
             if (id2.Count == 0) return;
+            id2 = id2.Take(audienceLeft).ToList();
             int done = 0;
+            bool paused = YouTubePause.Active;
             int n = Audience.CheckAll(id2, () => cancelled, (id, audience) =>
             {
                 lock (sync)
@@ -86,7 +121,9 @@ namespace SimpleTube
                     SaveProgress();
                 }
                 if (showEarly) Report(false);
-            });
+            }, showEarly ? 3 : 1, showEarly ? 200 : 500);
+            audienceLeft -= n;
+            if (!paused && YouTubePause.Active) limited = true;
             Log("  audience detected for " + n + " of " + id2.Count + " videos" + (Audience.Unavailable ? " (the YouTube mark cannot be recognized, words in the title decide)" : ""));
         }
 
@@ -108,6 +145,7 @@ namespace SimpleTube
                 process = null;
                 exitCode = p.ExitCode;
                 string e = errors.Result.Trim();
+                if (YouTubePause.Says(e) && arguments.Contains("--flat-playlist")) { limited = true; YouTubePause.Set("search"); }
                 if (e.Length > 0 && !cancelled) Log("  error: " + string.Join(" ", e.Split('\n').Take(2)).Replace("\r", ""));
                 return output;
             }
@@ -135,7 +173,8 @@ namespace SimpleTube
         }
         void Find(string address, int count, string source, bool onlyLanguage)
         {
-            if (cancelled) return;
+            if (cancelled || limited) return;
+            if (full && !Files.Wait(PauseSeconds, () => cancelled)) return;
             int found = 0;
             List<Video> list;
             try { list = List(address, count, source); } catch (WebException) { list = new List<Video>(); }
@@ -163,13 +202,16 @@ namespace SimpleTube
 
         // The search page (Search.cs): videos for what the user wrote, in the modes for children with their audience detected.
         // Throws WebException when nothing could be loaded. Called from a background thread.
-        public static List<Video> SearchNow(string query, int count)
+        // known = audiences found before, YouTube is not asked about these videos again
+        public static List<Video> SearchNow(string query, int count, IDictionary<string, string> known = null)
         {
             var list = new Refresher(new List<string>(), x => { }).List("ytsearch" + count + ":" + query.Replace(":", " "), count, "search");
             if (Settings.Kids)
             {
                 var byId = list.GroupBy(v => v.id).ToDictionary(g => g.Key, g => g.First());
-                Audience.CheckAll(byId.Keys.ToList(), () => false, (id, audience) => { lock (byId) byId[id].audience = audience; });
+                string a;
+                if (known != null) foreach (var v in byId.Values) if (known.TryGetValue(v.id, out a)) v.audience = a;
+                Audience.CheckAll(byId.Values.Where(v => string.IsNullOrEmpty(v.audience)).Select(v => v.id).ToList(), () => false, (id, audience) => { lock (byId) byId[id].audience = audience; }, 3, 0);
             }
             return list;
         }
@@ -186,12 +228,15 @@ namespace SimpleTube
         {
             try
             {
-                Log("Refresh starts: " + Path.GetFileName(file));
+                Log("Refresh starts: " + Path.GetFileName(file) + (OnlyAudience ? ", only the audience" : ""));
                 catalog = Database.ReadCatalog(file);
                 history = Database.ReadHistory();
                 showEarly = catalog.Values.Count(Suitable) < 30;
+                full = catalog.Values.Count(Suitable) >= FullCatalog;
+                audienceLeft = showEarly ? AudienceQueriesEmpty : AudienceQueries;
                 DetectAudience(true);
                 SaveProgress();
+                if (OnlyAudience) { Report(true); return; }
                 if (audiences.Count > 0 || showEarly) Report(false);
                 // YouTube changes often, so update yt-dlp once a day
                 string updatesDir = Paths.InData("yt-dlp-update.txt");
@@ -209,13 +254,16 @@ namespace SimpleTube
 
                 var queries = Language.T(Settings.Young ? "search-young" : Settings.Senior ? "search-senior" : "search").Split(';').Select(q => q.Trim()).ToList();
                 if (Settings.Young && Language.Code != "en") queries.AddRange(Language.All["en"]["search-young"].Split(';').Select(q => q.Trim()));       // and the English topics
-                foreach (var q in queries) Search(q, "search");
+                // a full catalog needs only a few topics each time, others the next time
+                var random = new Random();
+                Func<IEnumerable<string>, int, List<string>> some = (all, n) => full ? all.OrderBy(q => random.Next()).Take(n).ToList() : all.ToList();
+                foreach (var q in some(queries, 3)) Search(q, "search");
                 // full-length fairy tales for children (Audience.Suitable lets them into the Kids mode)
-                if (Settings.Kids) foreach (var q in Language.T("fairy-tales").Split(';').Select(q => q.Trim()).Where(q => q.Length > 0)) Search(q, "fairy");
+                if (Settings.Kids) foreach (var q in some(Language.T("fairy-tales").Split(';').Select(q => q.Trim()).Where(q => q.Length > 0), 1)) Search(q, "fairy");
                 // channels a parent allowed in the Kids mode
-                if (Settings.Kids && !Settings.Young) foreach (var k in AllowedChannels.Ids) Find("https://www.youtube.com/channel/" + k + "/videos", 30, "source", false);
+                if (Settings.Kids && !Settings.Young) foreach (var k in some(AllowedChannels.Ids, 3)) Find("https://www.youtube.com/channel/" + k + "/videos", 30, "source", false);
                 // what the user often searches for (Interests.cs)
-                foreach (var q in Interests.Top(4)) { Log("learned: " + q); Search(q, "learned"); }
+                foreach (var q in some(Interests.Top(4), 2)) { Log("learned: " + q); Search(q, "learned"); }
                 foreach (var r0 in File.ReadAllLines(Path.Combine(Paths.AppDir, "sources.txt"), Files.Utf8))
                 {
                     var m = Regex.Match(r0.Trim(), @"^(\w+)\s*:\s*(.+)$");
@@ -235,15 +283,14 @@ namespace SimpleTube
                 // similar videos: channels and shows of the favorites
                 foreach (var v in audiences) history[v.Key].audience = v.Value;
                 var favorites = history.Values.Where(z => z.plays > 0 && z.ForThisMode && Audience.Suitable(z.audience, z.title, z.channel, z.channelId, z.duration)).OrderByDescending(z => z.Preference()).Take(6).ToList();
-                foreach (var k in favorites.Select(z => z.channelId).Where(x => !Paths.NoChannel(x)).Distinct().Take(3))
+                foreach (var k in some(favorites.Select(z => z.channelId).Where(x => !Paths.NoChannel(x)).Distinct().Take(3), 2))
                     Find("https://www.youtube.com/channel/" + k + "/videos", 30, "similar", false);
                 var shows = favorites.Select(z => ShowName(z.title)).Where(x => x != null).Distinct().Take(3).ToList();
-                foreach (var p in shows) Search(p, "similar");
+                foreach (var p in some(shows, 1)) Search(p, "similar");
 
                 // widening the offer: shows of a few random videos
-                var random = new Random();
                 foreach (var p in catalog.Values.Where(v => Suitable(v) && Picker.InLanguage(v)).OrderBy(v => random.Next()).Take(12)
-                    .Select(v => ShowName(v.title)).Where(x => x != null && !shows.Contains(x)).Distinct().Take(3).ToList()) Search(p, "search");
+                    .Select(v => ShowName(v.title)).Where(x => x != null && !shows.Contains(x)).Distinct().Take(full ? 1 : 3).ToList()) Search(p, "search");
                 if (cancelled) return;
 
                 // remove the oldest videos that were never played, first those that are not offered anyway
