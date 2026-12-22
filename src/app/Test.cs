@@ -390,7 +390,7 @@ namespace SimpleTube
             Check("search results", found.Count > 0 && found.All(v => Audience.Suitable(v.audience, v.title, v.channel, v.channelId, v.duration)), findStatus);
             while ((adding || tiles.Take(10).Any(d => d.Image == null)) && sw.Elapsed.TotalSeconds < 120) await Task.Delay(100);
             Screenshot("window-search");
-            Check("results with Back", page == "find" && Element<UIElement>("BtnFindBack").IsVisible && Element<RadioButton>("MenuNew").IsChecked == true, page);
+            Check("results with the search button", page == "find" && Element<UIElement>("BtnFind").IsVisible && !Element<UIElement>("BtnFindBack").IsVisible && Element<RadioButton>("MenuNew").IsChecked == true, page);
 
             // suggestions: earlier searches of this mode only, without blocked words
             SearchLog.Add("lego city");
@@ -403,8 +403,12 @@ namespace SimpleTube
             Check("clear button", Element<UIElement>("BtnFindClear").IsVisible, "");
             Element<Button>("BtnFindClear").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); Win.UpdateLayout();
             Check("cleared", findBox.Text == "" && !Element<UIElement>("BtnFindClear").IsVisible && !suggestPopup.IsOpen, findBox.Text);
-            Element<Button>("BtnFind").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); Win.UpdateLayout();
-            Check("empty search goes back to the offer", page == "new" && !Element<UIElement>("BtnFindBack").IsVisible && found.Count == 0, page);
+            Check("emptied box: Back to Home in place of Search", page == "find" && Element<UIElement>("BtnFindBack").IsVisible && !Element<UIElement>("BtnFind").IsVisible, page);
+            Screenshot("window-search-empty");
+            findBox.Text = "x"; Win.UpdateLayout(); Check("writing again: Search", Element<UIElement>("BtnFind").IsVisible && !Element<UIElement>("BtnFindBack").IsVisible, ""); findBox.Text = ""; Win.UpdateLayout();
+            Find(findBox.Text); Win.UpdateLayout(); Check("Enter in the empty box goes back to the offer", page == "new", page); Show("find");
+            Element<Button>("BtnFindBack").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); Win.UpdateLayout();
+            Check("Back goes to the offer", page == "new" && Element<UIElement>("BtnFind").IsVisible && !Element<UIElement>("BtnFindBack").IsVisible && found.Count == 0, page);
             Show("find"); EndSearch(); Win.UpdateLayout();
             Check("back to the offer", page == "new" && !Element<UIElement>("BtnFindBack").IsVisible && found.Count == 0, page);
 

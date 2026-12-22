@@ -48,6 +48,10 @@ namespace SimpleTube
         {
             Element<FrameworkElement>("FindHint").Visibility = findBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
             Element<FrameworkElement>("BtnFindClear").Visibility = findBox.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+            // over the results with the box emptied there is nothing to search for: the search button turns into Back to Home
+            bool back = page == "find" && findBox.Text.Trim().Length == 0;
+            Element<FrameworkElement>("BtnFindBack").Visibility = back ? Visibility.Visible : Visibility.Collapsed;
+            Element<FrameworkElement>("BtnFind").Visibility = back ? Visibility.Collapsed : Visibility.Visible;
         }
 
         // Earlier searches of this mode only (the log and what the mode learned), which begin like the text or have a word that does.
@@ -126,7 +130,6 @@ namespace SimpleTube
         {
             bool shown = SearchAllowed && (page == "new" || page == "find");
             Element<FrameworkElement>("SearchBar").Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
-            Element<FrameworkElement>("BtnFindBack").Visibility = page == "find" ? Visibility.Visible : Visibility.Collapsed;
             if (page == "new" && findBox.Text.Length > 0 && !findBox.IsKeyboardFocused) findBox.Text = "";
             ShowFindHint();
             if (shown) ShowRecent();

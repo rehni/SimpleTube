@@ -358,7 +358,7 @@
     </DockPanel>
     <ScrollViewer x:Name="Scroller" Grid.Row="1" Grid.Column="1" VerticalScrollBarVisibility="Visible" PanningMode="VerticalOnly">
       <StackPanel x:Name="PageContent" Margin="18,8,0,20" HorizontalAlignment="Stretch">
-        <!-- the search on the New page (Search.cs): a box, a button, back to the offer from the results, and earlier searches to click again -->
+        <!-- the search on the New page (Search.cs): a box, a button (back to the offer when the box over the results is empty), and earlier searches to click again -->
         <StackPanel x:Name="SearchBar" Visibility="Collapsed" Margin="0,6,18,14">
           <WrapPanel>
             <Border Width="560" Height="52" CornerRadius="12" Background="{DynamicResource c.card}" BorderBrush="{DynamicResource c.accent}" BorderThickness="2">
@@ -386,10 +386,11 @@
                 <TextBlock Text="{DynamicResource t.find}" FontSize="20" VerticalAlignment="Center"/>
               </StackPanel>
             </Button>
+            <!-- in place of the search button when the box over the results is empty -->
             <Button x:Name="BtnFindBack" Style="{StaticResource ActionButton}" Margin="12,0,0,0" Padding="20,0" Height="52" Background="{DynamicResource c.hover}" Foreground="{DynamicResource c.text}" Visibility="Collapsed">
               <StackPanel Orientation="Horizontal">
-                <TextBlock Text="&#xE72B;" FontFamily="Segoe MDL2 Assets" FontSize="18" VerticalAlignment="Center" Margin="0,2,10,0"/>
-                <TextBlock Text="{DynamicResource t.find-back}" FontSize="18" VerticalAlignment="Center"/>
+                <TextBlock Text="&#xE72B;" FontFamily="Segoe MDL2 Assets" FontSize="20" VerticalAlignment="Center" Margin="0,2,10,0"/>
+                <TextBlock Text="{DynamicResource t.find-back}" FontSize="20" VerticalAlignment="Center"/>
               </StackPanel>
             </Button>
           </WrapPanel>
