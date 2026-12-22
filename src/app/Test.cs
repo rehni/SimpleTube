@@ -288,6 +288,17 @@ namespace SimpleTube
                             Interests.Boost("Parní vlaky na Šumavě", words) + " / " + Interests.Boost("Fotbal dnes", words));
                         Check("interests file", File.Exists(Paths.InData("interests" + Settings.ModeSuffix + ".json")), Settings.ModeSuffix);
                     }
+                    else if (co == "refresh")
+                    {
+                        // one real refresh of the catalog given with -Data (asks YouTube, only a few queries)
+                        while (refresh != null) await Task.Delay(200);
+                        int before = catalog.Count; var ids = new HashSet<string>(catalog.Keys); var sw = Stopwatch.StartNew();
+                        StartRefresh(); Check("refresh started", refresh != null, "");
+                        while (refresh != null && sw.Elapsed.TotalSeconds < 150) await Task.Delay(200);
+                        int queries = File.ReadAllLines(Paths.InData("refresh.log")).Count(x => x.Contains(" videos: "));
+                        Check("refresh of a full catalog", refresh == null && !YouTubePause.Active && catalog.Keys.Any(k => !ids.Contains(k)) && (before < 200 || queries <= 12),
+                            before + " -> " + catalog.Count + " videos, " + catalog.Keys.Count(k => !ids.Contains(k)) + " new, " + queries + " queries in " + (int)sw.Elapsed.TotalSeconds + " s");
+                    }
                     else await TestAll();
                 }
                 catch (Exception x) { L("ERROR in the test: " + x); }

@@ -187,7 +187,7 @@ English · Čeština · Slovenčina · Deutsch · Français · Español · Portu
 <td width="50%" align="center"><img src="docs/screenshots/kids-question.jpg" alt="A question: Unrestricted? Videos that are not meant for children will be offered too."><br><sub><b>Clear questions.</b> Nothing important changes without asking.</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/screenshots/search.jpg" alt="Search on Home: a box with the words lego build, an earlier search to click again, Back to Home and a grid of found videos"><br><sub><b>Search when you want it.</b> Right on Home: write, click, watch. Earlier searches stay to click again and are suggested while you write.</sub></td>
+<td width="50%"><img src="docs/screenshots/search.jpg" alt="Search on Home: a box with the words lego build, the search button and a grid of found videos"><br><sub><b>Search when you want it.</b> Right on Home: write, click, watch. Earlier searches wait under the box: they show only when you click into it.</sub></td>
 <td width="50%" valign="top"><br><sub><b>Always up to date.</b> Updates come by themselves. Impatient? <b>Check for a new version</b> in Settings, tab Program.</sub></td>
 </tr>
 </table>
